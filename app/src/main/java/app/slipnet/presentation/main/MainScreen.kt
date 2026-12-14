@@ -2320,10 +2320,10 @@ private fun AddMenuGridItem(
 private fun shareGithubLink(context: Context) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "SlipNet VPN")
-        putExtra(Intent.EXTRA_TEXT, "Download SlipNet VPN:\nhttps://github.com/anonvector/SlipNet/releases/latest")
+        putExtra(Intent.EXTRA_SUBJECT, "Trames")
+        putExtra(Intent.EXTRA_TEXT, "Download Trames:\nhttps://github.com/the-martin-sash/SlipNet/releases")
     }
-    context.startActivity(Intent.createChooser(intent, "Share SlipNet"))
+    context.startActivity(Intent.createChooser(intent, "Share Trames"))
 }
 
 private fun shareTelegramLink(context: Context) {

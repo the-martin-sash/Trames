@@ -1,10 +1,19 @@
 name: APK Build
 
+# Trames: build on every push to main or a trames/* branch, on v* tags and by hand.
 on:
   push:
+    branches:
+      - main
+      - 'trames/**'
     tags:
       - 'v*'
   workflow_dispatch:
+
+# A newer push to the same branch cancels the build still running for it
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   OPENSSL_VERSION: "3.0.15"
@@ -12,13 +21,23 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          token: ${{ secrets.SUBMODULE_TOKEN }}
+          # All submodules are public; the built-in token is enough for the fork
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+
+      - name: Read app version
+        id: version
+        run: |
+          version=$(sed -n 's/^val appVersionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          test -n "$version" || { echo "appVersionName not found in app/build.gradle.kts"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -114,6 +133,8 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > slipnet-release.keystore
             echo "KEYSTORE_DECODED=true" >> $GITHUB_ENV
+          else
+            echo "::warning::KEYSTORE_BASE64 secret is not set: the APK will be signed with a temporary debug key"
           fi
 
       - name: Create keystore.properties
@@ -148,8 +169,10 @@ jobs:
       - name: Collect release APKs
         run: |
           mkdir -p release-apks
-          cp app/build/outputs/apk/full/release/SlipNet-*-full-*.apk release-apks/ 2>/dev/null || true
-          cp app/build/outputs/apk/lite/release/SlipNet-*-lite-*.apk release-apks/ 2>/dev/null || true
+          cp app/build/outputs/apk/full/release/Trames-*-full-*.apk release-apks/ 2>/dev/null || true
+          cp app/build/outputs/apk/lite/release/Trames-*-lite-*.apk release-apks/ 2>/dev/null || true
+          ls release-apks/*.apk >/dev/null 2>&1 || { echo "No APKs were produced"; exit 1; }
+          ls -la release-apks/
 
       - name: Upload Release APKs
         uses: actions/upload-artifact@v4
@@ -178,5 +201,36 @@ jobs:
           files: ./artifacts/*.apk
           generate_release_notes: true
           prerelease: ${{ contains(github.ref, 'beta') || contains(github.ref, 'alpha') || contains(github.ref, 'rc') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Trames: every branch build becomes a pre-release, so test APKs are easy to
+  # download from the Releases page. Pre-releases never trigger the in-app update check.
+  test-build:
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/heads/')
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: app-release
+          path: ./artifacts
+
+      - name: Publish test build
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Trames ${{ needs.build.outputs.version }} test build ${{ github.run_number }} (${{ github.ref_name }})
+          body: |
+            Test build from branch `${{ github.ref_name }}`, commit ${{ github.sha }}.
+            Install the `full` APK on the phone. It is a test build, not a stable release.
+          files: ./artifacts/*.apk
+          prerelease: true
+          make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

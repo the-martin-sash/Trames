@@ -14,8 +14,9 @@ plugins {
 }
 
 val minSdkVersion = 24
-val appVersionName = "2.5.6"
-val appVersionCode = 81
+// Trames: own version line (based on SlipNet 2.5.6)
+val appVersionName = "0.1.0"
+val appVersionCode = 1
 val cargoProfile = (findProperty("CARGO_PROFILE") as String?) ?: run {
     val isRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
     if (isRelease) "release" else "debug"
@@ -81,7 +82,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.slipnet"
+        applicationId = "app.trames"
         minSdk = minSdkVersion
         targetSdk = 35
         versionCode = appVersionCode
@@ -112,7 +113,15 @@ android {
             isShrinkResources = true
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            // Trames: without keystore.properties (no signing secrets yet) sign
+            // with the debug key so the build still produces an installable APK.
+            // Such APKs cannot be updated in place by a properly signed build.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("keystore.properties not found: signing release with the DEBUG key")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -126,7 +135,7 @@ android {
             val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
             val abiFilter = output.getFilter("ABI")
             val abi = abiFilter ?: "universal"
-            output.outputFileName = "SlipNet-v${appVersionName}-${flavorName}-${buildType.name}-${abi}.apk"
+            output.outputFileName = "Trames-v${appVersionName}-${flavorName}-${buildType.name}-${abi}.apk"
         }
     }
 

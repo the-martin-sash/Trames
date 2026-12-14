@@ -2321,7 +2321,7 @@ private fun shareGithubLink(context: Context) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, "Trames")
-        putExtra(Intent.EXTRA_TEXT, "Download Trames:\nhttps://github.com/the-martin-sash/SlipNet/releases")
+        putExtra(Intent.EXTRA_TEXT, "Download Trames:\nhttps://github.com/the-martin-sash/Trames/releases")
     }
     context.startActivity(Intent.createChooser(intent, "Share Trames"))
 }

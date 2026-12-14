@@ -52,11 +52,11 @@ fun AboutDialogContent() {
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "github.com/the-martin-sash/SlipNet",
+            text = "github.com/the-martin-sash/Trames",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable {
-                uriHandler.openUri("https://github.com/the-martin-sash/SlipNet")
+                uriHandler.openUri("https://github.com/the-martin-sash/Trames")
             }
         )
         Text(

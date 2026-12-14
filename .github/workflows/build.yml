@@ -27,10 +27,14 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          # All submodules are public; the built-in token is enough for the fork
-          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+
+      # Trames: upstream's dnstt-mobile submodule is a private repository that this
+      # fork cannot read. The build does not need it (DNSTT ships prebuilt in
+      # app/libs/golibs.aar), so every submodule except it is fetched.
+      - name: Fetch submodules (without private dnstt-mobile)
+        run: |
+          git -c submodule.dnstt-mobile.update=none submodule update --init --recursive --jobs 4
+          git submodule status --recursive
 
       - name: Read app version
         id: version

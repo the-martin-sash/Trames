@@ -237,9 +237,18 @@ data class EditProfileUiState(
     // Trames: Xray / Hysteria 2 profiles are edited as their share link
     val shareLink: String = "",
     val shareLinkError: String? = null,
+    // Trames: WARP endpoint scanner
+    val scanRunning: Boolean = false,
+    val scanDone: Int = 0,
+    val scanTotal: Int = 0,
+    val scanResults: List<app.slipnet.trames.WarpScanResult> = emptyList(),
+    val scanError: String? = null,
 ) {
     val isCoreLink: Boolean
-        get() = tunnelType == TunnelType.XRAY || tunnelType == TunnelType.HYSTERIA2
+        get() = tunnelType == TunnelType.XRAY || tunnelType == TunnelType.HYSTERIA2 || tunnelType == TunnelType.AMNEZIAWG
+
+    val isAwg: Boolean
+        get() = tunnelType == TunnelType.AMNEZIAWG
 
     val useSsh: Boolean
         get() = tunnelType == TunnelType.SSH || tunnelType == TunnelType.DNSTT_SSH || tunnelType == TunnelType.SLIPSTREAM_SSH || tunnelType == TunnelType.NAIVE_SSH || tunnelType == TunnelType.NOIZDNS_SSH || tunnelType == TunnelType.VAYDNS_SSH || tunnelType == TunnelType.SOAR_SSH
@@ -489,7 +498,116 @@ class EditProfileViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(shareLink = link, shareLinkError = null)
     }
 
+    private fun saveAwgProfile() {
+        val state = _uiState.value
+        var hasError = false
+        if (state.name.isBlank()) {
+            _uiState.value = _uiState.value.copy(nameError = tr(R.string.edit_profile_view_model_name_is_required))
+            hasError = true
+        }
+        val conf = try {
+            app.slipnet.trames.core.AwgConf.parse(state.shareLink)
+        } catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(shareLinkError = tr(R.string.trames_invalid_config, e.message ?: ""))
+            null
+        }
+        if (hasError || conf == null) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true)
+            try {
+                val base = loadedProfile ?: ServerProfile(name = state.name.trim())
+                val savedId = saveProfileUseCase(
+                    base.copy(
+                        id = state.profileId ?: base.id,
+                        name = state.name.trim(),
+                        domain = conf.endpointHost,
+                        tunnelType = TunnelType.AMNEZIAWG,
+                        shareLink = state.shareLink.trim()
+                    )
+                )
+                setActiveProfileUseCase(savedId)
+                val connState = connectionManager.connectionState.value
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    saveSuccess = true,
+                    showRestartVpnMessage = connState is ConnectionState.Connected || connState is ConnectionState.Connecting
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    error = e.message ?: tr(R.string.edit_profile_view_model_failed_to_save_profile)
+                )
+            }
+        }
+    }
+
+    // ── Trames: WARP endpoint scanner ──────────────────────────────────
+
+    private var scanJob: kotlinx.coroutines.Job? = null
+
+    /** [detailed]: all known ports on fewer addresses, otherwise the 4 main ports. */
+    fun startWarpScan(detailed: Boolean) {
+        val conf = app.slipnet.trames.core.AwgConf.parseOrNull(_uiState.value.shareLink)
+        if (conf == null) {
+            _uiState.value = _uiState.value.copy(scanError = tr(R.string.trames_invalid_config, ""))
+            return
+        }
+        scanJob?.cancel()
+        val ep = app.slipnet.trames.core.WarpEndpoints
+        val targets = if (detailed) {
+            ep.targets(ep.PRIMARY_PORTS + ep.EXTENDED_PORTS, perPrefix = 2)
+        } else {
+            ep.targets(ep.PRIMARY_PORTS, perPrefix = 4)
+        }
+        _uiState.value = _uiState.value.copy(
+            scanRunning = true, scanDone = 0, scanTotal = targets.size,
+            scanResults = emptyList(), scanError = null
+        )
+        scanJob = viewModelScope.launch {
+            try {
+                app.slipnet.trames.AwgTools.scan(context, conf, targets, jobs = 16, timeoutMs = 2500)
+                    .collect { r ->
+                        val s = _uiState.value
+                        _uiState.value = s.copy(
+                            scanDone = s.scanDone + 1,
+                            scanResults = if (r.ok) (s.scanResults + r).sortedBy { it.rttMs }.take(50) else s.scanResults
+                        )
+                    }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(scanError = e.message ?: e.javaClass.simpleName)
+            } finally {
+                _uiState.value = _uiState.value.copy(scanRunning = false)
+            }
+        }
+    }
+
+    fun stopWarpScan() {
+        scanJob?.cancel()
+        scanJob = null
+        _uiState.value = _uiState.value.copy(scanRunning = false)
+    }
+
+    fun clearWarpScan() {
+        stopWarpScan()
+        _uiState.value = _uiState.value.copy(scanResults = emptyList(), scanDone = 0, scanTotal = 0, scanError = null)
+    }
+
+    /** Put a scanned endpoint into the config text (saved with the profile). */
+    fun useScannedEndpoint(endpoint: String) {
+        val text = _uiState.value.shareLink
+        val conf = app.slipnet.trames.core.AwgConf.parseOrNull(text) ?: return
+        val host = endpoint.substringBeforeLast(':').removePrefix("[").removeSuffix("]")
+        val port = endpoint.substringAfterLast(':').toIntOrNull() ?: return
+        _uiState.value = _uiState.value.copy(shareLink = conf.withEndpoint(text, host, port), shareLinkError = null)
+    }
+
     private fun saveCoreProfile() {
+        if (_uiState.value.isAwg) {
+            saveAwgProfile()
+            return
+        }
         val state = _uiState.value
         var hasError = false
         if (state.name.isBlank()) {

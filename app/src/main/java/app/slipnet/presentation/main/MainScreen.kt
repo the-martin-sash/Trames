@@ -209,6 +209,9 @@ fun MainScreen(
     var showLogSheet by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    // Trames: WARP registration dialog
+    var showWarpDialog by remember { mutableStateOf(false) }
+    var warpLicense by remember { mutableStateOf("") }
     var importText by remember { mutableStateOf("") }
     var showExportAllEncryptedDialog by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
@@ -543,6 +546,20 @@ fun MainScreen(
                                     showOverflowMenu = false
                                     showImportDialog = true
                                 }
+                            )
+                            // Trames: free Cloudflare WARP account as an AmneziaWG profile
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (uiState.warpBusy) tr(R.string.trames_warp_getting)
+                                        else tr(R.string.trames_get_warp)
+                                    )
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showWarpDialog = true
+                                },
+                                enabled = !uiState.warpBusy
                             )
                             // Trames: re-download 3x-ui / Marzban subscriptions
                             if (uiState.profiles.any { it.subscriptionUrl.isNotBlank() }) {
@@ -1743,6 +1760,39 @@ fun MainScreen(
                         importText = ""
                     }
                 ) { Text(tr(R.string.main_screen_cancel)) }
+            }
+        )
+    }
+
+    // Trames: get a WARP config
+    if (showWarpDialog) {
+        AlertDialog(
+            onDismissRequest = { showWarpDialog = false },
+            title = { Text(tr(R.string.trames_get_warp)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = tr(R.string.trames_warp_explain),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = warpLicense,
+                        onValueChange = { warpLicense = it.trim() },
+                        label = { Text(tr(R.string.trames_warp_license)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showWarpDialog = false
+                    viewModel.createWarpProfile(warpLicense.ifBlank { null })
+                    warpLicense = ""
+                }) { Text(tr(R.string.trames_warp_get_button)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWarpDialog = false }) { Text(tr(R.string.main_screen_cancel)) }
             }
         )
     }

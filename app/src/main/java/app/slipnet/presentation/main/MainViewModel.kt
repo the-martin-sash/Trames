@@ -100,11 +100,14 @@ data class MainUiState(
     // DNS pool scan progress (per-profile pool feature)
     val dnsPoolScan: app.slipnet.tunnel.DnsPoolScanState = app.slipnet.tunnel.DnsPoolScanState(),
     // Trames: a subscription is being downloaded
-    val subscriptionBusy: Boolean = false
+    val subscriptionBusy: Boolean = false,
+    // Trames: a WARP account is being registered
+    val warpBusy: Boolean = false
 )
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val connectionManager: VpnConnectionManager,
     private val getProfilesUseCase: GetProfilesUseCase,
     private val getActiveProfileUseCase: GetActiveProfileUseCase,
@@ -707,6 +710,40 @@ class MainViewModel @Inject constructor(
         return added to removed
     }
 
+    /** Trames: register a free WARP device and add it as an AmneziaWG profile. */
+    fun createWarpProfile(license: String?) {
+        if (_uiState.value.warpBusy) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(warpBusy = true)
+            try {
+                val result = app.slipnet.trames.WarpRegistrar.register(appContext, license)
+                val conf = app.slipnet.trames.core.AwgConf.parse(result.config)
+                val count = profileRepository.getAllProfiles().first().count { it.name.startsWith("WARP") }
+                saveProfileUseCase(
+                    ServerProfile(
+                        name = if (count == 0) "WARP" else "WARP ${count + 1}",
+                        domain = conf.endpointHost,
+                        tunnelType = TunnelType.AMNEZIAWG,
+                        shareLink = result.config
+                    )
+                )
+                _uiState.value = _uiState.value.copy(
+                    warpBusy = false,
+                    error = if (result.licenseError != null) {
+                        tr(R.string.trames_warp_created_license_failed, result.licenseError)
+                    } else {
+                        tr(R.string.trames_warp_created)
+                    }
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    warpBusy = false,
+                    error = tr(R.string.trames_warp_failed, e.message ?: e.javaClass.simpleName)
+                )
+            }
+        }
+    }
+
     /** Download every subscription again and sync its profiles. */
     fun updateSubscriptions() {
         if (_uiState.value.subscriptionBusy) return
@@ -842,8 +879,8 @@ class MainViewModel @Inject constructor(
          *  (Soar's server is only reachable through recursive resolvers). */
         private val PING_UNSUPPORTED_TYPES = setOf(
             TunnelType.SNOWFLAKE, TunnelType.SOAR, TunnelType.SOAR_SSH,
-            // Trames: Hysteria 2 is UDP/QUIC, a TCP ping says nothing about it
-            TunnelType.HYSTERIA2
+            // Trames: Hysteria 2 and AmneziaWG are UDP, a TCP ping says nothing about them
+            TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG
         )
         private const val E2E_TEST_URL = "http://www.gstatic.com/generate_204"
         /** Per-resolver E2E test timeout. With HTTP verification removed and

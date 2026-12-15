@@ -987,7 +987,8 @@ class VpnRepositoryImpl @Inject constructor(
         val proxyAuthEnabled = preferencesDataStore.proxyAuthEnabled.first()
         // Trames: Xray / Hysteria 2 speak standard SOCKS5 UDP ASSOCIATE, not the
         // FWD_UDP-over-TCP extension the built-in bridges use.
-        val enableUdpTunneling = profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2
+        val enableUdpTunneling = profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2 &&
+            profile.tunnelType != TunnelType.AMNEZIAWG
         val socksUsername = if (proxyAuthEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
         val socksPassword = if (proxyAuthEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
 
@@ -1007,7 +1008,8 @@ class VpnRepositoryImpl @Inject constructor(
         // silent-drop timeouts. DOH is excluded because DohBridge forwards
         // non-DNS UDP directly via DatagramSocket.
         val rejectNonDnsUdp = profile.tunnelType != TunnelType.DOH &&
-            profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2
+            profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2 &&
+            profile.tunnelType != TunnelType.AMNEZIAWG
 
         val hevResult = HevSocks5Tunnel.start(
             tunFd = pfd,
@@ -1127,7 +1129,7 @@ class VpnRepositoryImpl @Inject constructor(
                 SshTunnelBridge.stop()
                 SoarBridge.stopClient()
             }
-            TunnelType.XRAY, TunnelType.HYSTERIA2 -> {
+            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> {
                 Log.d(TAG, "Stopping core")
                 app.slipnet.tunnel.CoreBridge.stop()
             }

@@ -176,7 +176,8 @@ data class ServerProfile(
     // "on" (TCP alongside UDP), "only" (TCP alone), "off"
     val soarTcpMode: String = "auto",
     // Trames: standard share link (vless://, vmess://, trojan://, ss://, hysteria2://)
-    // used by the XRAY and HYSTERIA2 tunnel types. The link is the profile's
+    // used by the XRAY and HYSTERIA2 tunnel types; for AMNEZIAWG the whole
+    // wg-quick configuration text. The link is the profile's
     // whole server configuration; the other fields above stay at defaults.
     val shareLink: String = "",
     // Trames: subscription URL this profile was imported from ("" = added by hand).
@@ -224,7 +225,9 @@ enum class TunnelType(val value: String, val displayName: String) {
     // Trames: official Xray-core (VLESS/VMess/Trojan/Shadowsocks, REALITY, XHTTP, gRPC, WS)
     XRAY("xray", "Xray"),
     // Trames: official Hysteria 2 client
-    HYSTERIA2("hysteria2", "Hysteria 2");
+    HYSTERIA2("hysteria2", "Hysteria 2"),
+    // Trames: WireGuard / AmneziaWG 1.0–3.x through amneziawg-go (config text in shareLink)
+    AMNEZIAWG("amneziawg", "AmneziaWG");
 
     companion object {
         fun fromValue(value: String): TunnelType {

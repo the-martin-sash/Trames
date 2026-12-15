@@ -120,6 +120,9 @@ jobs:
         working-directory: gomobile-build
         run: make build-full
 
+      - name: Build AmneziaWG helper (libawg.so)
+        run: bash tools/awg/build-helper.sh
+
       - name: Cache Gradle packages
         uses: actions/cache@v4
         with:

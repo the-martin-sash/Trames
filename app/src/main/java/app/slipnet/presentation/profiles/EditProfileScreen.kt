@@ -1228,9 +1228,13 @@ fun EditProfileScreen(
                 )
             }
         } else if (uiState.isCoreLink) {
-            // Trames: an Xray / Hysteria 2 profile is its share link
-            val parsed = remember(uiState.shareLink) {
-                app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
+            // Trames: Xray / Hysteria 2 profiles are their share link,
+            // AmneziaWG profiles their wg-quick config text
+            val parsedLink = remember(uiState.shareLink, uiState.isAwg) {
+                if (uiState.isAwg) null else app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
+            }
+            val parsedAwg = remember(uiState.shareLink, uiState.isAwg) {
+                if (uiState.isAwg) app.slipnet.trames.core.AwgConf.parseOrNull(uiState.shareLink) else null
             }
             Column(
                 modifier = Modifier
@@ -1253,16 +1257,28 @@ fun EditProfileScreen(
                 OutlinedTextField(
                     value = uiState.shareLink,
                     onValueChange = { viewModel.updateShareLink(it) },
-                    label = { Text(tr(R.string.trames_share_link)) },
+                    label = {
+                        Text(if (uiState.isAwg) tr(R.string.trames_awg_config) else tr(R.string.trames_share_link))
+                    },
                     isError = uiState.shareLinkError != null,
                     supportingText = {
-                        Text(uiState.shareLinkError ?: tr(R.string.trames_share_link_hint))
+                        Text(
+                            uiState.shareLinkError
+                                ?: if (uiState.isAwg) tr(R.string.trames_awg_config_hint) else tr(R.string.trames_share_link_hint)
+                        )
                     },
-                    minLines = 3,
-                    maxLines = 8,
+                    textStyle = if (uiState.isAwg) {
+                        MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+                    } else {
+                        MaterialTheme.typography.bodyLarge
+                    },
+                    minLines = if (uiState.isAwg) 8 else 3,
+                    maxLines = if (uiState.isAwg) 24 else 8,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (parsed != null) {
+                val cardTitle = parsedLink?.label ?: parsedAwg?.label
+                val cardEndpoint = parsedLink?.endpoint ?: parsedAwg?.endpoint
+                if (cardTitle != null && cardEndpoint != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -1275,25 +1291,32 @@ fun EditProfileScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = parsed.label,
+                                text = cardTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = parsed.endpoint,
+                                text = cardEndpoint,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = tr(
                                     R.string.trames_runs_on_core,
-                                    if (parsed.protocol.usesXray) "Xray-core" else "Hysteria 2"
+                                    when {
+                                        parsedAwg != null -> "amneziawg-go"
+                                        parsedLink?.protocol?.usesXray == true -> "Xray-core"
+                                        else -> "Hysteria 2"
+                                    }
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
+                }
+                if (parsedAwg != null && parsedAwg.isWarp) {
+                    WarpScannerSection(uiState = uiState, viewModel = viewModel)
                 }
             }
         } else {
@@ -3856,6 +3879,85 @@ private fun SoarSettings(
                 label = { Text(mode.replaceFirstChar { it.uppercase() }) },
                 modifier = Modifier.padding(end = 4.dp)
             )
+        }
+    }
+}
+
+/** Trames: WARP endpoint scanner (real handshakes with this profile's keys). */
+@Composable
+private fun WarpScannerSection(uiState: EditProfileUiState, viewModel: EditProfileViewModel) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = tr(R.string.trames_scan_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = tr(R.string.trames_scan_explain),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (uiState.scanRunning) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { if (uiState.scanTotal > 0) uiState.scanDone.toFloat() / uiState.scanTotal else 0f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = tr(R.string.trames_scan_progress, uiState.scanDone, uiState.scanTotal, uiState.scanResults.size),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedButton(onClick = { viewModel.stopWarpScan() }) {
+                    Text(tr(R.string.trames_scan_stop))
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { viewModel.startWarpScan(detailed = false) }) {
+                        Text(tr(R.string.trames_scan_quick))
+                    }
+                    OutlinedButton(onClick = { viewModel.startWarpScan(detailed = true) }) {
+                        Text(tr(R.string.trames_scan_full))
+                    }
+                }
+                if (uiState.scanTotal > 0) {
+                    Text(
+                        text = tr(R.string.trames_scan_finished, uiState.scanResults.size, uiState.scanDone),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            uiState.scanError?.let {
+                Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            uiState.scanResults.take(20).forEachIndexed { i, r ->
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = r.endpoint,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                        )
+                        Text(
+                            text = tr(R.string.trames_scan_rtt, r.rttMs),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { viewModel.useScannedEndpoint(r.endpoint) }) {
+                        Text(tr(R.string.trames_scan_use))
+                    }
+                }
+            }
         }
     }
 }

@@ -18,4 +18,24 @@
     <string name="trames_share_link">Server link</string>
     <string name="trames_share_link_hint">vless://, vmess://, trojan://, ss://, hysteria2://</string>
     <string name="trames_runs_on_core">Runs on the official %1$s core</string>
+    <string name="trames_get_warp">Get WARP config</string>
+    <string name="trames_warp_getting">Getting WARP config…</string>
+    <string name="trames_warp_explain">Trames registers a free Cloudflare WARP device directly with Cloudflare, like the official 1.1.1.1 app, and creates an AmneziaWG profile with junk packets. Keys are generated on this phone. If you have a WARP+ key, enter it below.</string>
+    <string name="trames_warp_license">WARP+ key (optional)</string>
+    <string name="trames_warp_get_button">Get</string>
+    <string name="trames_warp_created">WARP profile created</string>
+    <string name="trames_warp_created_license_failed">WARP profile created, but the WARP+ key was not accepted: %1$s</string>
+    <string name="trames_warp_failed">Could not get a WARP config: %1$s</string>
+    <string name="trames_invalid_config">Invalid config: %1$s</string>
+    <string name="trames_awg_config">WireGuard / AmneziaWG config</string>
+    <string name="trames_awg_config_hint">[Interface] … [Peer] …, as in a .conf file</string>
+    <string name="trames_scan_title">WARP endpoint scanner</string>
+    <string name="trames_scan_explain">Tries a real handshake with this profile on WARP addresses and ports and lists those that answer on your network, fastest first.</string>
+    <string name="trames_scan_quick">Quick scan</string>
+    <string name="trames_scan_full">All ports</string>
+    <string name="trames_scan_stop">Stop</string>
+    <string name="trames_scan_progress">Checked %1$d of %2$d, working: %3$d</string>
+    <string name="trames_scan_finished">Working endpoints: %1$d of %2$d checked</string>
+    <string name="trames_scan_rtt">handshake %1$d ms</string>
+    <string name="trames_scan_use">Use</string>
 </resources>

@@ -1,6 +1,7 @@
 package app.slipnet.data.export
 
 import android.util.Base64
+import app.slipnet.trames.core.AwgConf
 import app.slipnet.trames.core.Base64Lite
 import app.slipnet.trames.core.CoreLink
 import app.slipnet.trames.core.CoreProtocol
@@ -145,6 +146,19 @@ class ConfigImporter @Inject constructor() {
         private const val VLESS_SCHEME = "vless://"
         private const val MODE_XRAY = "xray"
         private const val MODE_HYSTERIA2 = "hysteria2"
+        private const val MODE_AMNEZIAWG = "amneziawg"
+    }
+
+    /** Trames: profile for a WireGuard / AmneziaWG config text. */
+    private fun awgProfile(text: String, subscriptionUrl: String): ServerProfile {
+        val conf = AwgConf.parse(text)
+        return ServerProfile(
+            name = conf.name.ifBlank { "${conf.label} ${conf.endpointHost}" }.take(80),
+            domain = conf.endpointHost,
+            tunnelType = TunnelType.AMNEZIAWG,
+            shareLink = text,
+            subscriptionUrl = subscriptionUrl
+        )
     }
 
     /** Trames: profile for a parsed share link. */
@@ -199,6 +213,15 @@ class ConfigImporter @Inject constructor() {
             trimmedInput
         }
 
+        // Trames: a whole WireGuard / AmneziaWG config (.conf file or pasted text)
+        if (AwgConf.looksLikeConf(expanded)) {
+            return try {
+                ImportResult.Success(listOf(awgProfile(expanded.trim(), subscriptionUrl)), emptyList())
+            } catch (e: Exception) {
+                ImportResult.Error("Invalid WireGuard / AmneziaWG config: ${e.message}")
+            }
+        }
+
         val lines = expanded.lines().filter { it.isNotBlank() }
 
         if (lines.isEmpty()) {
@@ -218,6 +241,20 @@ class ConfigImporter @Inject constructor() {
                     profiles.add(coreProfile(ShareLinks.parse(trimmedLine), subscriptionUrl))
                 } catch (e: Exception) {
                     warnings.add("Line ${index + 1}: ${e.message ?: "Invalid link"}, skipping")
+                }
+                continue
+            }
+            // Trames: AmneziaVPN keys
+            if (trimmedLine.startsWith("vpn://", ignoreCase = true)) {
+                val text = AwgConf.fromAmneziaKey(trimmedLine)
+                if (text == null) {
+                    warnings.add("Line ${index + 1}: no WireGuard / AmneziaWG config in this AmneziaVPN key, skipping")
+                } else {
+                    try {
+                        profiles.add(awgProfile(text, subscriptionUrl))
+                    } catch (e: Exception) {
+                        warnings.add("Line ${index + 1}: ${e.message ?: "Invalid config"}, skipping")
+                    }
                 }
                 continue
             }
@@ -313,6 +350,22 @@ class ConfigImporter @Inject constructor() {
         // field 84. Parse the common fields (name, lock, expiry…) through the
         // SOCKS5 path, then swap in the real type and link.
         val rawFields = data.split(FIELD_DELIMITER)
+        if (rawFields.size > 1 && rawFields[1] == MODE_AMNEZIAWG) {
+            val text = try {
+                String(Base64.decode(rawFields.getOrNull(84) ?: "", Base64.NO_WRAP), Charsets.UTF_8)
+            } catch (e: Exception) {
+                ""
+            }
+            val conf = AwgConf.parseOrNull(text)
+                ?: return ProfileParseResult.Warning("Line $lineNum: Missing or invalid AmneziaWG config, skipping")
+            val substituted = rawFields.toMutableList().also { it[1] = MODE_SOCKS5 }.joinToString(FIELD_DELIMITER)
+            return when (val r = parseProfileInner(substituted, lineNum)) {
+                is ProfileParseResult.Success -> ProfileParseResult.Success(
+                    r.profile.copy(tunnelType = TunnelType.AMNEZIAWG, domain = conf.endpointHost, shareLink = text)
+                )
+                else -> r
+            }
+        }
         if (rawFields.size > 1 && (rawFields[1] == MODE_XRAY || rawFields[1] == MODE_HYSTERIA2)) {
             val linkB64 = rawFields.getOrNull(84) ?: ""
             val link = try {

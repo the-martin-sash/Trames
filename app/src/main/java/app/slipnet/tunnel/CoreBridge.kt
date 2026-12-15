@@ -1,8 +1,8 @@
 package app.slipnet.tunnel
 
 import android.content.Context
+import app.slipnet.trames.core.AwgConf
 import app.slipnet.trames.core.CoreLink
-import app.slipnet.trames.core.CoreProtocol
 import app.slipnet.trames.core.HysteriaConfig
 import app.slipnet.trames.core.LocalSocks
 import app.slipnet.trames.core.XrayConfig
@@ -17,20 +17,20 @@ import java.net.ServerSocket
 import java.net.Socket
 
 /**
- * Trames: runs the official Xray-core or Hysteria 2 client as a child process.
+ * Trames: runs an external core as a child process with one local SOCKS5
+ * inbound (TCP + UDP): the official Xray-core or Hysteria 2 client, or the
+ * AmneziaWG helper (amneziawg-go on a userspace stack).
  *
- * Both binaries ship in jniLibs as libxray.so / libhysteria.so (downloaded and
- * hash-checked by CI from the projects' own GitHub releases) and are started
- * from nativeLibraryDir, like NaiveProxy. Each exposes one local SOCKS5
- * inbound (TCP + UDP); nothing else listens — no API, no stats.
- *
- * The child runs under the app's UID, so the VPN's addDisallowedApplication(self)
- * keeps its own sockets out of the tunnel.
+ * The binaries ship in jniLibs (libxray.so, libhysteria.so, libawg.so) and are
+ * started from nativeLibraryDir, like NaiveProxy. The child runs under the
+ * app's UID, so the VPN's addDisallowedApplication(self) keeps its sockets out
+ * of the tunnel.
  */
 object CoreBridge {
     private const val TAG = "CoreBridge"
-    private const val XRAY_BINARY = "libxray.so"
-    private const val HYSTERIA_BINARY = "libhysteria.so"
+    const val XRAY_BINARY = "libxray.so"
+    const val HYSTERIA_BINARY = "libhysteria.so"
+    const val AWG_BINARY = "libawg.so"
     private const val START_TIMEOUT_MS = 15_000L
 
     private val ansi = Regex("\u001B\\[[0-9;]*m")
@@ -39,21 +39,81 @@ object CoreBridge {
     @Volatile var isReady = false
         private set
     @Volatile private var lastLines = ArrayDeque<String>()
-    @Volatile var activeProtocol: CoreProtocol? = null
+    @Volatile var activeName: String? = null
         private set
 
-    /**
-     * Start the core for [link] and wait until its SOCKS5 inbound accepts
-     * connections. Blocking: call from Dispatchers.IO.
-     */
+    /** Xray / Hysteria 2 for a share link. Blocking: call from Dispatchers.IO. */
     fun start(context: Context, link: CoreLink, socks: LocalSocks, debug: Boolean = false): Result<Unit> {
         stop()
         val useXray = link.protocol.usesXray
-        val binaryName = if (useXray) XRAY_BINARY else HYSTERIA_BINARY
         val coreName = if (useXray) "Xray" else "Hysteria 2"
-
         Log.i(TAG, "Starting $coreName: ${link.label} -> ${link.endpoint}, SOCKS ${socks.host}:${socks.port}")
+        val serverIp = try {
+            resolve(link.host)
+        } catch (e: Exception) {
+            return Result.failure(RuntimeException("Cannot resolve server '${link.host}'"))
+        }
+        val config = try {
+            if (useXray) XrayConfig.build(link, serverIp, socks, if (debug) "info" else "warning")
+            else HysteriaConfig.build(link, serverIp, socks)
+        } catch (e: Exception) {
+            return Result.failure(RuntimeException("Bad link: ${e.message}"))
+        }
+        return launch(
+            context = context,
+            coreName = coreName,
+            binaryName = if (useXray) XRAY_BINARY else HYSTERIA_BINARY,
+            configName = if (useXray) "xray.json" else "hysteria.json",
+            config = config,
+            args = { path ->
+                if (useXray) listOf("run", "-c", path)
+                else listOf("client", "-c", path, "--disable-update-check")
+            },
+            socks = socks,
+            readyMarker = null,
+            debug = debug
+        )
+    }
 
+    /** AmneziaWG / WireGuard. Ready only after a completed handshake. */
+    fun startAwg(context: Context, conf: AwgConf, socks: LocalSocks, debug: Boolean = false): Result<Unit> {
+        stop()
+        Log.i(TAG, "Starting AmneziaWG: ${conf.label} -> ${conf.endpoint}, SOCKS ${socks.host}:${socks.port}")
+        val serverIp = try {
+            resolve(conf.endpointHost)
+        } catch (e: Exception) {
+            if (conf.isWarp) {
+                // WARP's API name is often filtered; its anycast address is stable.
+                "162.159.192.1"
+            } else {
+                return Result.failure(RuntimeException("Cannot resolve server '${conf.endpointHost}'"))
+            }
+        }
+        val config = conf.toRunJson(serverIp, socks, if (debug) "verbose" else "error")
+        return launch(
+            context = context,
+            coreName = conf.version,
+            binaryName = AWG_BINARY,
+            configName = "awg.json",
+            config = config,
+            args = { path -> listOf("run", "-c", path) },
+            socks = socks,
+            readyMarker = "READY",
+            debug = debug
+        )
+    }
+
+    private fun launch(
+        context: Context,
+        coreName: String,
+        binaryName: String,
+        configName: String,
+        config: String,
+        args: (String) -> List<String>,
+        socks: LocalSocks,
+        readyMarker: String?,
+        debug: Boolean
+    ): Result<Unit> {
         val binary = File(context.applicationInfo.nativeLibraryDir, binaryName)
         if (!binary.exists()) {
             return Result.failure(RuntimeException("$coreName core is missing from this build ($binaryName)"))
@@ -62,38 +122,14 @@ object CoreBridge {
         if (!waitForPortAvailable(socks.port)) {
             return Result.failure(RuntimeException("Port ${socks.port} is in use"))
         }
-
-        // Resolve here: Go's resolver can't read the system DNS on Android.
-        val serverIp = try {
-            resolve(link.host)
-        } catch (e: Exception) {
-            return Result.failure(RuntimeException("Cannot resolve server '${link.host}'"))
-        }
-        Log.i(TAG, "Resolved ${link.host} -> $serverIp")
-
-        val dir = File(context.noBackupFilesDir, "core").apply { mkdirs() }
-        val configFile = File(dir, if (useXray) "xray.json" else "hysteria.json")
-        val config = try {
-            if (useXray) {
-                XrayConfig.build(link, serverIp, socks, if (debug) "info" else "warning")
-            } else {
-                HysteriaConfig.build(link, serverIp, socks)
-            }
-        } catch (e: Exception) {
-            return Result.failure(RuntimeException("Bad link: ${e.message}"))
-        }
+        val dir = coreDir(context)
+        val configFile = File(dir, configName)
         configFile.writeText(config)
         configFile.setReadable(false, false)
         configFile.setReadable(true, true)
 
-        val args = if (useXray) {
-            listOf(binary.absolutePath, "run", "-c", configFile.absolutePath)
-        } else {
-            listOf(binary.absolutePath, "client", "-c", configFile.absolutePath, "--disable-update-check")
-        }
-
         return try {
-            val pb = ProcessBuilder(args)
+            val pb = ProcessBuilder(listOf(binary.absolutePath) + args(configFile.absolutePath))
                 .directory(dir)
                 .redirectErrorStream(true)
             pb.environment()["XRAY_LOCATION_ASSET"] = dir.absolutePath
@@ -101,9 +137,10 @@ object CoreBridge {
             pb.environment()["NO_COLOR"] = "1"
             isReady = false
             lastLines = ArrayDeque()
+            val markerSeen = java.util.concurrent.atomic.AtomicBoolean(false)
             val proc = pb.start()
             process = proc
-            activeProtocol = link.protocol
+            activeName = coreName
             writePid(context, proc)
 
             Thread({
@@ -114,7 +151,10 @@ object CoreBridge {
                             val line = raw.replace(ansi, "")
                             if (line.isBlank()) continue
                             remember(line)
-                            if (debug || line.contains("rror") || line.contains("FATAL") || line.contains("arning")) {
+                            if (readyMarker != null && line.startsWith(readyMarker)) markerSeen.set(true)
+                            if (debug || line.contains("rror") || line.contains("FATAL") ||
+                                line.contains("arning") || line.startsWith("HANDSHAKE") || line.startsWith("READY")
+                            ) {
                                 Log.d(TAG, line)
                             }
                         }
@@ -124,15 +164,16 @@ object CoreBridge {
                 }
             }, "core-output").also { it.isDaemon = true; it.start() }
 
-            // Wait for the SOCKS inbound
             val deadline = System.currentTimeMillis() + START_TIMEOUT_MS
             while (System.currentTimeMillis() < deadline) {
                 if (!proc.isAlive) {
+                    Thread.sleep(100) // let the reader drain the last lines
                     val reason = lastError() ?: "exit code ${proc.exitValue()}"
                     stop()
-                    return Result.failure(RuntimeException("$coreName stopped: $reason"))
+                    configFile.delete()
+                    return Result.failure(RuntimeException("$coreName: $reason"))
                 }
-                if (canConnect(socks.port)) {
+                if ((readyMarker == null || markerSeen.get()) && canConnect(socks.port)) {
                     isReady = true
                     break
                 }
@@ -158,7 +199,7 @@ object CoreBridge {
         val p = process
         process = null
         isReady = false
-        activeProtocol = null
+        activeName = null
         if (p != null) {
             try {
                 p.destroy()
@@ -181,6 +222,8 @@ object CoreBridge {
     /** Last lines of core output, for error reports. */
     fun recentOutput(): List<String> = synchronized(this) { lastLines.toList() }
 
+    fun coreDir(context: Context): File = File(context.noBackupFilesDir, "core").apply { mkdirs() }
+
     private fun remember(line: String) {
         synchronized(this) {
             lastLines.addLast(line.take(300))
@@ -190,22 +233,22 @@ object CoreBridge {
 
     private fun lastError(): String? {
         val lines = recentOutput()
-        val hit = lines.lastOrNull {
-            it.contains("Failed", true) || it.contains("error", true) || it.contains("FATAL") || it.contains("fatal")
-        } ?: lines.lastOrNull()
+        val hit = lines.lastOrNull { it.startsWith("ERROR ") }?.removePrefix("ERROR ")
+            ?: lines.lastOrNull {
+                it.contains("Failed", true) || it.contains("error", true) || it.contains("FATAL") || it.contains("fatal")
+            } ?: lines.lastOrNull()
         return hit?.let { cleanup(it) }
     }
 
     private fun cleanup(line: String): String {
-        // Drop timestamps and level prefixes; keep the message readable in a snackbar
         return line
             .replace(Regex("^\\d{4}[-/]\\d{2}[-/]\\d{2}[T ][0-9:.+\\-]+\\s*"), "")
             .replace(Regex("^(\\[\\w+]|INFO|WARN|ERROR|FATAL)\\s*"), "")
             .trim()
-            .take(200)
+            .take(240)
     }
 
-    private fun resolve(host: String): String {
+    fun resolve(host: String): String {
         if (CoreLink.isIpLiteral(host)) return host
         val all = InetAddress.getAllByName(host)
         val chosen = all.firstOrNull { it is Inet4Address } ?: all.firstOrNull()
@@ -235,7 +278,7 @@ object CoreBridge {
     }
 
     // A core left over from a crashed app process would keep the port busy.
-    private fun pidFile(context: Context) = File(File(context.noBackupFilesDir, "core"), "core.pid")
+    private fun pidFile(context: Context) = File(coreDir(context), "core.pid")
 
     private fun writePid(context: Context, proc: Process) {
         val pid = pidOf(proc) ?: return
@@ -248,7 +291,7 @@ object CoreBridge {
         f.delete()
         try {
             val cmdline = File("/proc/$pid/cmdline").readText()
-            if (cmdline.contains(XRAY_BINARY) || cmdline.contains(HYSTERIA_BINARY)) {
+            if (cmdline.contains(XRAY_BINARY) || cmdline.contains(HYSTERIA_BINARY) || cmdline.contains(AWG_BINARY)) {
                 android.os.Process.killProcess(pid)
                 Log.w(TAG, "Killed stale core process $pid")
                 Thread.sleep(200)
@@ -257,7 +300,7 @@ object CoreBridge {
         }
     }
 
-    private fun pidOf(proc: Process): Int? = try {
+    fun pidOf(proc: Process): Int? = try {
         val field = proc.javaClass.getDeclaredField("pid")
         field.isAccessible = true
         field.getInt(proc)

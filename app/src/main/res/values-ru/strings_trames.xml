@@ -18,4 +18,24 @@
     <string name="trames_share_link">Ссылка на сервер</string>
     <string name="trames_share_link_hint">vless://, vmess://, trojan://, ss://, hysteria2://</string>
     <string name="trames_runs_on_core">Работает на официальном ядре %1$s</string>
+    <string name="trames_get_warp">Получить конфиг WARP</string>
+    <string name="trames_warp_getting">Получение конфига WARP…</string>
+    <string name="trames_warp_explain">Trames зарегистрирует бесплатное устройство Cloudflare WARP напрямую у Cloudflare, как официальное приложение 1.1.1.1, и создаст профиль AmneziaWG с мусорными пакетами. Ключи создаются на этом телефоне. Если у вас есть ключ WARP+, введите его ниже.</string>
+    <string name="trames_warp_license">Ключ WARP+ (необязательно)</string>
+    <string name="trames_warp_get_button">Получить</string>
+    <string name="trames_warp_created">Профиль WARP создан</string>
+    <string name="trames_warp_created_license_failed">Профиль WARP создан, но ключ WARP+ не принят: %1$s</string>
+    <string name="trames_warp_failed">Не удалось получить конфиг WARP: %1$s</string>
+    <string name="trames_invalid_config">Неверная конфигурация: %1$s</string>
+    <string name="trames_awg_config">Конфигурация WireGuard / AmneziaWG</string>
+    <string name="trames_awg_config_hint">[Interface] … [Peer] …, как в файле .conf</string>
+    <string name="trames_scan_title">Сканер эндпоинтов WARP</string>
+    <string name="trames_scan_explain">Пробует настоящее рукопожатие с этим профилем на адресах и портах WARP и показывает те, что отвечают в вашей сети, — самые быстрые сверху.</string>
+    <string name="trames_scan_quick">Быстрый поиск</string>
+    <string name="trames_scan_full">Все порты</string>
+    <string name="trames_scan_stop">Остановить</string>
+    <string name="trames_scan_progress">Проверено %1$d из %2$d, рабочих: %3$d</string>
+    <string name="trames_scan_finished">Рабочих эндпоинтов: %1$d из %2$d проверенных</string>
+    <string name="trames_scan_rtt">рукопожатие %1$d мс</string>
+    <string name="trames_scan_use">Выбрать</string>
 </resources>

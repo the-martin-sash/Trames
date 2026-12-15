@@ -53,6 +53,7 @@ class ConfigExporter @Inject constructor() {
         const val MODE_SOAR_SSH = "soar_ssh"
         const val MODE_XRAY = "xray"
         const val MODE_HYSTERIA2 = "hysteria2"
+        const val MODE_AMNEZIAWG = "amneziawg"
         private const val FIELD_DELIMITER = "|"
         private const val RESOLVER_DELIMITER = ","
         private const val RESOLVER_PART_DELIMITER = ":"
@@ -179,6 +180,7 @@ class ConfigExporter @Inject constructor() {
             TunnelType.SOAR_SSH -> MODE_SOAR_SSH
             TunnelType.XRAY -> MODE_XRAY
             TunnelType.HYSTERIA2 -> MODE_HYSTERIA2
+            TunnelType.AMNEZIAWG -> MODE_AMNEZIAWG
         }
 
         // When hideResolvers is true, leave position 4 empty so old versions (v1-v16)

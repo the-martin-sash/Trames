@@ -555,6 +555,13 @@ class SlipNetVpnService : VpnService() {
                         profile,
                         if (DomainRouter.isIpAddress(remoteDns)) remoteDns else dnsServer
                     )
+                    TunnelType.AMNEZIAWG -> connectCore(
+                        profile,
+                        // The config's own DNS first: WARP and many servers expect it
+                        app.slipnet.trames.core.AwgConf.parseOrNull(profile.shareLink)?.dns
+                            ?.firstOrNull { DomainRouter.isIpAddress(it) && !it.contains(':') }
+                            ?: if (DomainRouter.isIpAddress(remoteDns)) remoteDns else dnsServer
+                    )
                 }
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -3360,6 +3367,7 @@ class SlipNetVpnService : VpnService() {
      * SOCKS5 inbound on the app's local proxy port (TCP + UDP).
      */
     private suspend fun startCoreProxy(profile: app.slipnet.domain.model.ServerProfile): Result<Unit> {
+        if (profile.tunnelType == TunnelType.AMNEZIAWG) return startAwgProxy(profile)
         val link = try {
             app.slipnet.trames.core.ShareLinks.parse(profile.shareLink)
         } catch (e: Exception) {
@@ -3375,6 +3383,29 @@ class SlipNetVpnService : VpnService() {
             CoreBridge.start(
                 this@SlipNetVpnService,
                 link,
+                app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass),
+                debug
+            )
+        }
+    }
+
+    /** Trames: AmneziaWG / WireGuard through the libawg.so helper. */
+    private suspend fun startAwgProxy(profile: app.slipnet.domain.model.ServerProfile): Result<Unit> {
+        val conf = try {
+            app.slipnet.trames.core.AwgConf.parse(profile.shareLink)
+        } catch (e: Exception) {
+            return Result.failure(Exception("Bad AmneziaWG config: ${e.message}"))
+        }
+        val proxyPort = preferencesDataStore.proxyListenPort.first()
+        val proxyHost = preferencesDataStore.proxyListenAddress.first()
+        val authEnabled = preferencesDataStore.proxyAuthEnabled.first()
+        val user = if (authEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
+        val pass = if (authEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
+        val debug = preferencesDataStore.debugLogging.first()
+        return withContext(Dispatchers.IO) {
+            CoreBridge.startAwg(
+                this@SlipNetVpnService,
+                conf,
                 app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass),
                 debug
             )
@@ -3719,7 +3750,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.SOCKS5 -> Socks5ProxyBridge.isRunning()
             TunnelType.VLESS -> VlessBridge.isRunning()
             TunnelType.SOAR, TunnelType.SOAR_SSH -> SoarBridge.isRunning()
-            TunnelType.XRAY, TunnelType.HYSTERIA2 -> CoreBridge.isRunning()
+            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> CoreBridge.isRunning()
         }
         Log.e(TAG, "Proxy failed to become ready on port $port, nativeRunning=$nativeRunning")
 
@@ -3967,7 +3998,7 @@ class SlipNetVpnService : VpnService() {
                     }
                     TunnelType.VLESS -> VlessBridge.isRunning()
                     TunnelType.SOAR, TunnelType.SOAR_SSH -> SoarBridge.isRunning()
-                    TunnelType.XRAY, TunnelType.HYSTERIA2 -> CoreBridge.isRunning()
+                    TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> CoreBridge.isRunning()
                 }
 
                 if (!nativeRunning) {
@@ -5126,7 +5157,7 @@ class SlipNetVpnService : VpnService() {
                             val snowflakePtPort = proxyPort + 2
                             vpnRepository.startSnowflakeProxy(profile, snowflakePtPort, torSocksPort, proxyPort)
                         }
-                        TunnelType.XRAY, TunnelType.HYSTERIA2 -> startCoreProxy(profile)
+                        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> startCoreProxy(profile)
                         else -> Result.success(Unit) // handled above
                     }
                     if (proxyResult.isFailure) {
@@ -5357,7 +5388,7 @@ class SlipNetVpnService : VpnService() {
                 SshTunnelBridge.stop()
                 SoarBridge.stopClient()
             }
-            TunnelType.XRAY, TunnelType.HYSTERIA2 -> {
+            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> {
                 Log.d(TAG, "Stopping core")
                 CoreBridge.stop()
             }
@@ -5385,7 +5416,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.SOCKS5 -> { /* SOCKS5: no bridge reference to clear */ }
             TunnelType.VLESS -> { /* VLESS: no VpnService reference to clear */ }
             TunnelType.SOAR, TunnelType.SOAR_SSH -> { /* Soar: no VpnService reference to clear */ }
-            TunnelType.XRAY, TunnelType.HYSTERIA2 -> { /* separate process: nothing to clear */ }
+            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> { /* separate process: nothing to clear */ }
         }
     }
 
@@ -5417,7 +5448,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.VLESS -> VlessBridge.isRunning() && VlessBridge.isClientHealthy()
             TunnelType.SOAR -> SoarBridge.isClientHealthy() && Socks5ProxyBridge.isClientHealthy()
             TunnelType.SOAR_SSH -> SoarBridge.isClientHealthy() && SshTunnelBridge.isClientHealthy()
-            TunnelType.XRAY, TunnelType.HYSTERIA2 -> CoreBridge.isClientHealthy()
+            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> CoreBridge.isClientHealthy()
         }
     }
 
@@ -5468,7 +5499,8 @@ class SlipNetVpnService : VpnService() {
                 currentTunnelType == TunnelType.SOAR ||
                 currentTunnelType == TunnelType.SOAR_SSH ||
                 currentTunnelType == TunnelType.XRAY ||
-                currentTunnelType == TunnelType.HYSTERIA2
+                currentTunnelType == TunnelType.HYSTERIA2 ||
+                currentTunnelType == TunnelType.AMNEZIAWG
 
         val splitEnabled = preferencesDataStore.splitTunnelingEnabled.first()
         val splitMode = preferencesDataStore.splitTunnelingMode.first()

@@ -989,8 +989,13 @@ class VpnRepositoryImpl @Inject constructor(
         // FWD_UDP-over-TCP extension the built-in bridges use.
         val enableUdpTunneling = profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2 &&
             profile.tunnelType != TunnelType.AMNEZIAWG
-        val socksUsername = if (proxyAuthEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
-        val socksPassword = if (proxyAuthEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
+        val coreType = profile.tunnelType == TunnelType.XRAY || profile.tunnelType == TunnelType.HYSTERIA2 ||
+            profile.tunnelType == TunnelType.AMNEZIAWG
+        // Trames: cores use the per-session login from CoreSession
+        val socksUsername = if (coreType) app.slipnet.trames.CoreSession.username
+            else if (proxyAuthEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
+        val socksPassword = if (coreType) app.slipnet.trames.CoreSession.password
+            else if (proxyAuthEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
 
         val mtu = try { preferencesDataStore.vpnMtu.first() } catch (_: Exception) { PreferencesDataStore.DEFAULT_MTU }
 

@@ -19,9 +19,34 @@ import (
 // socksServer is a small SOCKS5 server (RFC 1928/1929): CONNECT and
 // UDP ASSOCIATE, both carried through the tunnel's network stack.
 type socksServer struct {
-	tnet     *netstack.Net
+	tnet     dialer
 	username string
 	password string
+}
+
+// dialer is where the SOCKS server sends traffic: the tunnel's network
+// stack (*netstack.Net) or, in tests, the host network.
+type dialer interface {
+	DialContext(ctx context.Context, network, address string) (net.Conn, error)
+	DialUDPAddrPort(laddr, raddr netip.AddrPort) (net.Conn, error)
+	LookupContextHost(ctx context.Context, host string) ([]string, error)
+}
+
+// netstackDialer adapts *netstack.Net (its UDP dial returns a concrete type).
+type netstackDialer struct{ n *netstack.Net }
+
+func (d netstackDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	return d.n.DialContext(ctx, network, address)
+}
+func (d netstackDialer) DialUDPAddrPort(laddr, raddr netip.AddrPort) (net.Conn, error) {
+	c, err := d.n.DialUDPAddrPort(laddr, raddr)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+func (d netstackDialer) LookupContextHost(ctx context.Context, host string) ([]string, error) {
+	return d.n.LookupContextHost(ctx, host)
 }
 
 const (

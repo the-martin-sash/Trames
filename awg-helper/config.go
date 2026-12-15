@@ -24,6 +24,14 @@ type Config struct {
 	LogLevel   string            `json:"log_level"` // "error" (default), "verbose", "silent"
 	// How long to wait for the first handshake before giving up (ms).
 	HandshakeTimeoutMs int `json:"handshake_timeout_ms"`
+	// Upstream SOCKS5 proxy for the tunnel's own UDP (chains); nil = direct.
+	Upstream *UpstreamConfig `json:"upstream,omitempty"`
+}
+
+type UpstreamConfig struct {
+	Address  string `json:"address"` // host:port
+	Username string `json:"username"`
+	Password string `json:"password"`
 }
 
 type PeerConfig struct {

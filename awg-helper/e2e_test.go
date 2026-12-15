@@ -281,7 +281,7 @@ func TestAmneziaWGVersions(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer ln.Close()
-			s := &socksServer{tnet: tun.tnet, username: "u", password: "p"}
+			s := &socksServer{tnet: netstackDialer{tun.tnet}, username: "u", password: "p"}
 			go s.serve(ln)
 
 			body := httpViaSocks(t, ln.Addr().String(), "u", "p")
@@ -292,6 +292,66 @@ func TestAmneziaWGVersions(t *testing.T) {
 				t.Fatalf("udp got %q", got)
 			}
 		})
+	}
+}
+
+// hostDialer: a SOCKS server that sends traffic out of the host itself,
+// standing in for an upstream chain layer (Xray etc.).
+type hostDialer struct{}
+
+func (hostDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	var d net.Dialer
+	return d.DialContext(ctx, network, address)
+}
+func (hostDialer) DialUDPAddrPort(laddr, raddr netip.AddrPort) (net.Conn, error) {
+	return net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(raddr))
+}
+func (hostDialer) LookupContextHost(ctx context.Context, host string) ([]string, error) {
+	return net.DefaultResolver.LookupHost(ctx, host)
+}
+
+// AmneziaWG behind an upstream SOCKS5 proxy (UDP ASSOCIATE): the chain case.
+func TestThroughUpstreamSocks(t *testing.T) {
+	sPriv, sPub, _ := generateKeyPair()
+	cPriv, cPub, _ := generateKeyPair()
+	awgParams := map[string]string{"s1": "15", "s2": "68", "h1": "1234567", "h2": "2345678", "h3": "3456789", "h4": "4567890"}
+	srv := startServer(t, sPriv, cPub, awgParams)
+
+	upLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer upLn.Close()
+	go (&socksServer{tnet: hostDialer{}, username: "up", password: "pw"}).serve(upLn)
+
+	awg := map[string]string{"jc": "3", "jmin": "40", "jmax": "70"}
+	for k, v := range awgParams {
+		awg[k] = v
+	}
+	cfg := &Config{
+		PrivateKey: cPriv, Addresses: []string{"10.9.0.2/32"}, DNS: []string{"10.9.0.1"}, MTU: 1280, AWG: awg,
+		Peer: PeerConfig{PublicKey: sPub, Endpoint: fmt.Sprintf("127.0.0.1:%d", srv.port), AllowedIPs: []string{"10.9.0.0/24"}},
+	}
+	tun, err := startTunnel(cfg, newSocksBind(upLn.Addr().String(), "up", "pw"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tun.Close()
+	if !waitHandshake(context.Background(), tun.dev, 8*time.Second) {
+		t.Fatal("no handshake through the upstream proxy")
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go (&socksServer{tnet: netstackDialer{tun.tnet}}).serve(ln)
+	body := httpViaSocks(t, ln.Addr().String(), "", "")
+	if !strings.HasPrefix(body, "HELLO-AWG ") || len(body) != 10+100000 {
+		t.Fatalf("http body len %d", len(body))
+	}
+	if got := udpViaSocks(t, ln.Addr().String(), "", ""); got != "ECHO:ping-udp" {
+		t.Fatalf("udp got %q", got)
 	}
 }
 

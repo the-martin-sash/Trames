@@ -287,9 +287,11 @@ class AutoController @Inject constructor(
     private suspend fun checkActive(): CoreProbe.Result {
         val host = prefs.proxyListenAddress.first()
         val port = prefs.proxyListenPort.first()
+        val coreActive = _state.value.phase == Phase.ACTIVE
         val auth = prefs.proxyAuthEnabled.first()
-        val user = if (auth) prefs.proxyAuthUsername.first() else null
-        val pass = if (auth) prefs.proxyAuthPassword.first() else null
+        // Cores use the per-session login; DNS tunnels the user's settings
+        val user = if (coreActive) CoreSession.username else if (auth) prefs.proxyAuthUsername.first() else null
+        val pass = if (coreActive) CoreSession.password else if (auth) prefs.proxyAuthPassword.first() else null
         return withContext(Dispatchers.IO) { CoreProbe.checkSocks(host, port, user, pass) }
     }
 

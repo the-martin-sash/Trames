@@ -3369,56 +3369,58 @@ class SlipNetVpnService : VpnService() {
     }
 
     /**
-     * Trames: start the official Xray-core / Hysteria 2 client for [profile] with its
-     * SOCKS5 inbound on the app's local proxy port (TCP + UDP).
+     * Trames: start the Xray-core / Hysteria 2 / AmneziaWG core for [profile] with
+     * its SOCKS5 inbound on the app's local proxy port (TCP + UDP), then make one
+     * real request through it: "connected" means traffic actually passes.
+     *
+     * Without user-set proxy credentials the inbound gets a random per-session
+     * login (VPN mode), so other apps on the phone can't use the tunnel or learn
+     * the server's address through it.
      */
     private suspend fun startCoreProxy(profile: app.slipnet.domain.model.ServerProfile): Result<Unit> {
-        if (profile.tunnelType == TunnelType.AMNEZIAWG) return startAwgProxy(profile)
-        val link = try {
-            app.slipnet.trames.core.ShareLinks.parse(profile.shareLink)
-        } catch (e: Exception) {
-            return Result.failure(Exception("Bad share link: ${e.message}"))
-        }
         val proxyPort = preferencesDataStore.proxyListenPort.first()
         val proxyHost = preferencesDataStore.proxyListenAddress.first()
         val authEnabled = preferencesDataStore.proxyAuthEnabled.first()
-        val user = if (authEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
-        val pass = if (authEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
+        val (user, pass) = app.slipnet.trames.CoreSession.begin(
+            authEnabled,
+            preferencesDataStore.proxyAuthUsername.first(),
+            preferencesDataStore.proxyAuthPassword.first(),
+            isProxyOnly
+        )
         val debug = preferencesDataStore.debugLogging.first()
         val ipPref = preferencesDataStore.tramesServerIp.first()
+        val socks = app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass)
         return withContext(Dispatchers.IO) {
-            CoreBridge.start(
-                this@SlipNetVpnService,
-                link,
-                app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass),
-                debug,
-                ipPref
-            )
-        }
-    }
+            val started = if (profile.tunnelType == TunnelType.AMNEZIAWG) {
+                val conf = try {
+                    app.slipnet.trames.core.AwgConf.parse(profile.shareLink)
+                } catch (e: Exception) {
+                    return@withContext Result.failure(Exception("Bad AmneziaWG config: ${e.message}"))
+                }
+                CoreBridge.startAwg(this@SlipNetVpnService, conf, socks, debug, ipPref)
+            } else {
+                val link = try {
+                    app.slipnet.trames.core.ShareLinks.parse(profile.shareLink)
+                } catch (e: Exception) {
+                    return@withContext Result.failure(Exception("Bad share link: ${e.message}"))
+                }
+                CoreBridge.start(this@SlipNetVpnService, link, socks, debug, ipPref)
+            }
+            if (started.isFailure) return@withContext started
 
-    /** Trames: AmneziaWG / WireGuard through the libawg.so helper. */
-    private suspend fun startAwgProxy(profile: app.slipnet.domain.model.ServerProfile): Result<Unit> {
-        val conf = try {
-            app.slipnet.trames.core.AwgConf.parse(profile.shareLink)
-        } catch (e: Exception) {
-            return Result.failure(Exception("Bad AmneziaWG config: ${e.message}"))
-        }
-        val proxyPort = preferencesDataStore.proxyListenPort.first()
-        val proxyHost = preferencesDataStore.proxyListenAddress.first()
-        val authEnabled = preferencesDataStore.proxyAuthEnabled.first()
-        val user = if (authEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
-        val pass = if (authEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
-        val debug = preferencesDataStore.debugLogging.first()
-        val ipPref = preferencesDataStore.tramesServerIp.first()
-        return withContext(Dispatchers.IO) {
-            CoreBridge.startAwg(
-                this@SlipNetVpnService,
-                conf,
-                app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass),
-                debug,
-                ipPref
-            )
+            // Honest "connected": one request through the tunnel (two targets)
+            val first = app.slipnet.trames.core.SocksCheck.check(proxyHost, proxyPort, user, pass)
+            val ok = first.ok || app.slipnet.trames.core.SocksCheck.check(
+                proxyHost, proxyPort, user, pass, targetHost = "www.gstatic.com"
+            ).ok
+            if (ok) {
+                Log.i(TAG, "Tunnel check passed (${first.latencyMs} ms)")
+                Result.success(Unit)
+            } else {
+                Log.w(TAG, "Tunnel check failed: ${first.error}")
+                CoreBridge.stop()
+                Result.failure(Exception(app.slipnet.util.tr(app.slipnet.R.string.trames_tunnel_no_traffic, first.error ?: "")))
+            }
         }
     }
 

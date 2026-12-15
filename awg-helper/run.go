@@ -131,7 +131,11 @@ func cmdRun(args []string) error {
 		return fmt.Errorf("socks.listen is required")
 	}
 	// The app deletes the file once we are up; read everything first.
-	t, err := startTunnel(&c, nil)
+	var bind conn.Bind
+	if c.Upstream != nil && c.Upstream.Address != "" {
+		bind = newSocksBind(c.Upstream.Address, c.Upstream.Username, c.Upstream.Password)
+	}
+	t, err := startTunnel(&c, bind)
 	if err != nil {
 		return err
 	}
@@ -152,7 +156,7 @@ func cmdRun(args []string) error {
 	if err != nil {
 		return fmt.Errorf("socks listen: %w", err)
 	}
-	srv := &socksServer{tnet: t.tnet, username: c.Socks.Username, password: c.Socks.Password}
+	srv := &socksServer{tnet: netstackDialer{t.tnet}, username: c.Socks.Username, password: c.Socks.Password}
 	go srv.serve(ln)
 	fmt.Printf("READY socks5://%s\n", c.Socks.Listen)
 

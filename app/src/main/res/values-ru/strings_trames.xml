@@ -65,4 +65,16 @@
     <string name="trames_no_ipv4">У сервера %1$s нет IPv4-адреса</string>
     <string name="trames_no_ipv6">У сервера %1$s нет IPv6-адреса</string>
     <string name="trames_scan_ipv6">Искать IPv6-адреса</string>
+    <string name="trames_auto_title">Автовыбор подключения</string>
+    <string name="trames_auto_idle">Нажмите «Подключить» — будет выбрано и поддерживаться самое быстрое рабочее подключение</string>
+    <string name="trames_auto_probing">Проверяю подключения… осталось %1$d</string>
+    <string name="trames_auto_connecting">Подключаюсь: %1$s</string>
+    <string name="trames_auto_active">Работает: %1$s</string>
+    <string name="trames_auto_active_ms">Работает: %1$s · %2$d мс</string>
+    <string name="trames_auto_fallback">Резерв (DNS-туннель): %1$s; ищу обычное подключение</string>
+    <string name="trames_auto_none">Нет рабочих подключений, повтор через минуту</string>
+    <string name="trames_auto_no_profiles">Нет профилей для автовыбора: добавьте Xray, Hysteria 2, AmneziaWG или DNS-туннель</string>
+    <string name="trames_auto_exclude">Не использовать в автовыборе</string>
+    <string name="trames_auto_include">Использовать в автовыборе</string>
+    <string name="trames_badge_no_auto">без автовыбора</string>
 </resources>

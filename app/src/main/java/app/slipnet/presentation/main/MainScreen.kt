@@ -789,6 +789,8 @@ fun MainScreen(
                                 }
                             }
 
+                            AutoModeBar(uiState = uiState, onToggle = { viewModel.setAutoMode(it) })
+
                             LazyColumn(
                                 state = lazyListState,
                                 contentPadding = PaddingValues(
@@ -841,6 +843,8 @@ fun MainScreen(
                                         onPinClick = { viewModel.togglePinProfile(profile) },
                                         onPingClick = { viewModel.pingSingleProfile(profile) },
                                         isPingRunning = uiState.isPingRunning,
+                                        autoIncluded = autoIncludedFor(profile, uiState),
+                                        onAutoToggle = { viewModel.toggleAutoExcluded(profile) },
                                         modifier = Modifier
                                             .longPressDraggableHandle()
                                             .shadow(elevation, RoundedCornerShape(12.dp))
@@ -2491,4 +2495,66 @@ private fun shareApk(context: Context) {
             context.startActivity(Intent.createChooser(intent, tr(R.string.main_screen_share_trames)))
         }
     } catch (_: Exception) { }
+}
+
+// ── Trames: automatic choice ───────────────────────────────────────────────
+
+/** null: the profile type takes no part in automatic choice. */
+private fun autoIncludedFor(profile: ServerProfile, uiState: MainUiState): Boolean? =
+    if (profile.tunnelType in app.slipnet.trames.CoreProbe.PROBE_TYPES ||
+        profile.tunnelType in app.slipnet.trames.AutoController.DNS_TUNNEL_TYPES
+    ) profile.id !in uiState.autoExcluded else null
+
+@Composable
+private fun AutoModeBar(uiState: MainUiState, onToggle: (Boolean) -> Unit) {
+    val auto = uiState.auto
+    val status: String? = when {
+        !uiState.autoMode -> null
+        !auto.running -> tr(R.string.trames_auto_idle)
+        else -> when (auto.phase) {
+            app.slipnet.trames.AutoController.Phase.PROBING ->
+                tr(R.string.trames_auto_probing, auto.probing)
+            app.slipnet.trames.AutoController.Phase.CONNECTING ->
+                tr(R.string.trames_auto_connecting, auto.currentName ?: "")
+            app.slipnet.trames.AutoController.Phase.ACTIVE ->
+                if (auto.currentLatencyMs != null) tr(R.string.trames_auto_active_ms, auto.currentName ?: "", auto.currentLatencyMs)
+                else tr(R.string.trames_auto_active, auto.currentName ?: "")
+            app.slipnet.trames.AutoController.Phase.FALLBACK ->
+                tr(R.string.trames_auto_fallback, auto.currentName ?: "")
+            app.slipnet.trames.AutoController.Phase.NONE_ALIVE -> tr(R.string.trames_auto_none)
+            app.slipnet.trames.AutoController.Phase.IDLE -> tr(R.string.trames_auto_idle)
+        }
+    }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (uiState.autoMode) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            else MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr(R.string.trames_auto_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (status != null) {
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                }
+            }
+            Switch(checked = uiState.autoMode, onCheckedChange = onToggle)
+        }
+    }
 }

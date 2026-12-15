@@ -16,6 +16,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 
+
 /**
  * Trames: runs an external core as a child process with one local SOCKS5
  * inbound (TCP + UDP): the official Xray-core or Hysteria 2 client, or the
@@ -27,13 +28,74 @@ import java.net.Socket
  * of the tunnel.
  */
 object CoreBridge {
-    private const val TAG = "CoreBridge"
     const val XRAY_BINARY = "libxray.so"
     const val HYSTERIA_BINARY = "libhysteria.so"
     const val AWG_BINARY = "libawg.so"
-    private const val START_TIMEOUT_MS = 15_000L
+    internal const val START_TIMEOUT_MS = 15_000L
+    internal val ansi = Regex("\u001B\\[[0-9;]*m")
 
-    private val ansi = Regex("\u001B\\[[0-9;]*m")
+    /** The core the VPN is using. */
+    private val main = CoreProcess("core", primary = true)
+
+    val isReady: Boolean get() = main.isReady
+    val activeName: String? get() = main.activeName
+
+    fun start(context: Context, link: CoreLink, socks: LocalSocks, debug: Boolean = false, ipPreference: String = "auto") =
+        main.start(context, link, socks, debug, ipPreference)
+
+    fun startAwg(context: Context, conf: AwgConf, socks: LocalSocks, debug: Boolean = false, ipPreference: String = "auto") =
+        main.startAwg(context, conf, socks, debug, ipPreference)
+
+    fun stop() = main.stop()
+    fun isRunning(): Boolean = main.isRunning()
+    fun isClientHealthy(): Boolean = main.isClientHealthy()
+    fun recentOutput(): List<String> = main.recentOutput()
+
+    fun coreDir(context: Context): File = File(context.noBackupFilesDir, "core").apply { mkdirs() }
+
+    /**
+     * Server address for [preference]: "auto" (IPv4 first), "prefer_v6",
+     * "v4" (IPv4 only) or "v6" (IPv6 only).
+     */
+    fun resolve(host: String, preference: String = "auto"): String {
+        if (CoreLink.isIpLiteral(host)) {
+            val v6 = host.contains(':')
+            if (preference == "v6" && !v6) throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_ip_literal_v4, host))
+            if (preference == "v4" && v6) throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_ip_literal_v6, host))
+            return host
+        }
+        val all = try {
+            InetAddress.getAllByName(host).toList()
+        } catch (e: Exception) {
+            throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_cannot_resolve, host))
+        }
+        val v4 = all.filterIsInstance<Inet4Address>()
+        val v6 = all.filterIsInstance<java.net.Inet6Address>()
+        val chosen = when (preference) {
+            "v4" -> v4.firstOrNull() ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_no_ipv4, host))
+            "v6" -> v6.firstOrNull() ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_no_ipv6, host))
+            "prefer_v6" -> v6.firstOrNull() ?: v4.firstOrNull()
+            else -> v4.firstOrNull() ?: v6.firstOrNull()
+        } ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_cannot_resolve, host))
+        // Drop any %scope suffix of a link-local address
+        return (chosen.hostAddress ?: throw RuntimeException("No addresses")).substringBefore('%')
+    }
+
+    fun pidOf(proc: Process): Int? = try {
+        val field = proc.javaClass.getDeclaredField("pid")
+        field.isAccessible = true
+        field.getInt(proc)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/**
+ * One external core process (see [CoreBridge]). The VPN uses the primary
+ * instance; connection probes start short-lived extra ones on other ports.
+ */
+class CoreProcess(private val tag: String, private val primary: Boolean = false) {
+    private val TAG = "Core[$tag]"
 
     @Volatile private var process: Process? = null
     @Volatile var isReady = false
@@ -49,7 +111,7 @@ object CoreBridge {
         val coreName = if (useXray) "Xray" else "Hysteria 2"
         Log.i(TAG, "Starting $coreName: ${link.label} -> ${link.endpoint}, SOCKS ${socks.host}:${socks.port}")
         val serverIp = try {
-            resolve(link.host, ipPreference)
+            CoreBridge.resolve(link.host, ipPreference)
         } catch (e: Exception) {
             return Result.failure(RuntimeException(e.message ?: "Cannot resolve server '${link.host}'"))
         }
@@ -62,7 +124,7 @@ object CoreBridge {
         return launch(
             context = context,
             coreName = coreName,
-            binaryName = if (useXray) XRAY_BINARY else HYSTERIA_BINARY,
+            binaryName = if (useXray) CoreBridge.XRAY_BINARY else CoreBridge.HYSTERIA_BINARY,
             configName = if (useXray) "xray.json" else "hysteria.json",
             config = config,
             args = { path ->
@@ -85,7 +147,7 @@ object CoreBridge {
                 // An IPv4 WARP endpoint with "IPv6 only": use WARP's IPv6 anycast address
                 warpV6
             } else {
-                resolve(conf.endpointHost, ipPreference)
+                CoreBridge.resolve(conf.endpointHost, ipPreference)
             }
         } catch (e: Exception) {
             if (conf.isWarp) {
@@ -99,7 +161,7 @@ object CoreBridge {
         return launch(
             context = context,
             coreName = conf.version,
-            binaryName = AWG_BINARY,
+            binaryName = CoreBridge.AWG_BINARY,
             configName = "awg.json",
             config = config,
             args = { path -> listOf("run", "-c", path) },
@@ -124,12 +186,12 @@ object CoreBridge {
         if (!binary.exists()) {
             return Result.failure(RuntimeException("$coreName core is missing from this build ($binaryName)"))
         }
-        killStale(context)
+        if (primary) killStale(context)
         if (!waitForPortAvailable(socks.port)) {
             return Result.failure(RuntimeException("Port ${socks.port} is in use"))
         }
-        val dir = coreDir(context)
-        val configFile = File(dir, configName)
+        val dir = CoreBridge.coreDir(context)
+        val configFile = File(dir, if (primary) configName else "$tag-$configName")
         configFile.writeText(config)
         configFile.setReadable(false, false)
         configFile.setReadable(true, true)
@@ -147,14 +209,14 @@ object CoreBridge {
             val proc = pb.start()
             process = proc
             activeName = coreName
-            writePid(context, proc)
+            if (primary) writePid(context, proc)
 
             Thread({
                 try {
                     BufferedReader(InputStreamReader(proc.inputStream)).use { reader ->
                         while (true) {
                             val raw = reader.readLine() ?: break
-                            val line = raw.replace(ansi, "")
+                            val line = raw.replace(CoreBridge.ansi, "")
                             if (line.isBlank()) continue
                             remember(line)
                             if (readyMarker != null && line.startsWith(readyMarker)) markerSeen.set(true)
@@ -170,7 +232,7 @@ object CoreBridge {
                 }
             }, "core-output").also { it.isDaemon = true; it.start() }
 
-            val deadline = System.currentTimeMillis() + START_TIMEOUT_MS
+            val deadline = System.currentTimeMillis() + CoreBridge.START_TIMEOUT_MS
             while (System.currentTimeMillis() < deadline) {
                 if (!proc.isAlive) {
                     Thread.sleep(100) // let the reader drain the last lines
@@ -228,8 +290,6 @@ object CoreBridge {
     /** Last lines of core output, for error reports. */
     fun recentOutput(): List<String> = synchronized(this) { lastLines.toList() }
 
-    fun coreDir(context: Context): File = File(context.noBackupFilesDir, "core").apply { mkdirs() }
-
     private fun remember(line: String) {
         synchronized(this) {
             lastLines.addLast(line.take(300))
@@ -254,34 +314,6 @@ object CoreBridge {
             .take(240)
     }
 
-    /**
-     * Server address for [preference]: "auto" (IPv4 first), "prefer_v6",
-     * "v4" (IPv4 only) or "v6" (IPv6 only).
-     */
-    fun resolve(host: String, preference: String = "auto"): String {
-        if (CoreLink.isIpLiteral(host)) {
-            val v6 = host.contains(':')
-            if (preference == "v6" && !v6) throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_ip_literal_v4, host))
-            if (preference == "v4" && v6) throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_ip_literal_v6, host))
-            return host
-        }
-        val all = try {
-            InetAddress.getAllByName(host).toList()
-        } catch (e: Exception) {
-            throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_cannot_resolve, host))
-        }
-        val v4 = all.filterIsInstance<Inet4Address>()
-        val v6 = all.filterIsInstance<java.net.Inet6Address>()
-        val chosen = when (preference) {
-            "v4" -> v4.firstOrNull() ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_no_ipv4, host))
-            "v6" -> v6.firstOrNull() ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_no_ipv6, host))
-            "prefer_v6" -> v6.firstOrNull() ?: v4.firstOrNull()
-            else -> v4.firstOrNull() ?: v6.firstOrNull()
-        } ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_cannot_resolve, host))
-        // Drop any %scope suffix of a link-local address
-        return (chosen.hostAddress ?: throw RuntimeException("No addresses")).substringBefore('%')
-    }
-
     private fun canConnect(port: Int): Boolean = try {
         Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 300); true }
     } catch (_: Exception) {
@@ -304,10 +336,10 @@ object CoreBridge {
     }
 
     // A core left over from a crashed app process would keep the port busy.
-    private fun pidFile(context: Context) = File(coreDir(context), "core.pid")
+    private fun pidFile(context: Context) = File(CoreBridge.coreDir(context), "core.pid")
 
     private fun writePid(context: Context, proc: Process) {
-        val pid = pidOf(proc) ?: return
+        val pid = CoreBridge.pidOf(proc) ?: return
         try { pidFile(context).writeText(pid.toString()) } catch (_: Exception) {}
     }
 
@@ -317,7 +349,7 @@ object CoreBridge {
         f.delete()
         try {
             val cmdline = File("/proc/$pid/cmdline").readText()
-            if (cmdline.contains(XRAY_BINARY) || cmdline.contains(HYSTERIA_BINARY) || cmdline.contains(AWG_BINARY)) {
+            if (cmdline.contains(CoreBridge.XRAY_BINARY) || cmdline.contains(CoreBridge.HYSTERIA_BINARY) || cmdline.contains(CoreBridge.AWG_BINARY)) {
                 android.os.Process.killProcess(pid)
                 Log.w(TAG, "Killed stale core process $pid")
                 Thread.sleep(200)
@@ -326,11 +358,4 @@ object CoreBridge {
         }
     }
 
-    fun pidOf(proc: Process): Int? = try {
-        val field = proc.javaClass.getDeclaredField("pid")
-        field.isAccessible = true
-        field.getInt(proc)
-    } catch (_: Exception) {
-        null
-    }
 }

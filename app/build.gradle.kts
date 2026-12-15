@@ -15,8 +15,8 @@ plugins {
 
 val minSdkVersion = 24
 // Trames: own version line (based on SlipNet 2.5.6)
-val appVersionName = "0.4.2"
-val appVersionCode = 6
+val appVersionName = "0.5.0"
+val appVersionCode = 7
 val cargoProfile = (findProperty("CARGO_PROFILE") as String?) ?: run {
     val isRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
     if (isRelease) "release" else "debug"

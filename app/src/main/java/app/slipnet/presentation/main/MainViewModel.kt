@@ -102,12 +102,17 @@ data class MainUiState(
     // Trames: a subscription is being downloaded
     val subscriptionBusy: Boolean = false,
     // Trames: a WARP account is being registered
-    val warpBusy: Boolean = false
+    val warpBusy: Boolean = false,
+    // Trames: automatic connection choice
+    val autoMode: Boolean = false,
+    val auto: app.slipnet.trames.AutoController.State = app.slipnet.trames.AutoController.State(),
+    val autoExcluded: Set<Long> = emptySet()
 )
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
+    private val autoController: app.slipnet.trames.AutoController,
     private val connectionManager: VpnConnectionManager,
     private val getProfilesUseCase: GetProfilesUseCase,
     private val getActiveProfileUseCase: GetActiveProfileUseCase,
@@ -133,6 +138,7 @@ class MainViewModel @Inject constructor(
     private var pingJob: Job? = null
 
     init {
+        observeAuto()
         observeConnectionState()
         observeDnsWarning()
         observeDnsPoolScan()
@@ -360,6 +366,8 @@ class MainViewModel @Inject constructor(
     }
 
     fun connect(profile: ServerProfile? = null) {
+        // A profile picked by hand ends automatic choice
+        if (profile != null) autoController.stop()
         val targetProfile = profile ?: _uiState.value.activeProfile ?: _uiState.value.profiles.firstOrNull()
         if (targetProfile == null) {
             _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_no_profile_available_to_connect))
@@ -379,10 +387,22 @@ class MainViewModel @Inject constructor(
     }
 
     fun disconnect() {
+        autoController.stop()
         connectionManager.disconnect()
     }
 
     fun toggleConnection() {
+        if (_uiState.value.autoMode) {
+            // Trames: in auto mode the button starts / stops automatic choice
+            if (autoController.isRunning()) {
+                disconnect()
+            } else when (_uiState.value.connectionState) {
+                is ConnectionState.Connected, is ConnectionState.Connecting -> disconnect()
+                is ConnectionState.Disconnecting -> {}
+                else -> startAuto()
+            }
+            return
+        }
         when (_uiState.value.connectionState) {
             is ConnectionState.Connected,
             is ConnectionState.Connecting,
@@ -390,6 +410,61 @@ class MainViewModel @Inject constructor(
             is ConnectionState.Disconnecting -> { /* ignore — already disconnecting */ }
             else -> connect()
         }
+    }
+
+    // ── Trames: automatic choice ───────────────────────────────────────
+
+    private fun startAuto() {
+        val pool = _uiState.value.profiles.filter {
+            it.id !in _uiState.value.autoExcluded &&
+                (it.tunnelType in app.slipnet.trames.CoreProbe.PROBE_TYPES ||
+                    it.tunnelType in app.slipnet.trames.AutoController.DNS_TUNNEL_TYPES)
+        }
+        if (pool.isEmpty()) {
+            _uiState.value = _uiState.value.copy(error = tr(R.string.trames_auto_no_profiles))
+            return
+        }
+        autoController.start()
+    }
+
+    fun setAutoMode(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesDataStore.setTramesAutoMode(enabled)
+            if (!enabled) autoController.stop()
+        }
+    }
+
+    fun toggleAutoExcluded(profile: ServerProfile) {
+        viewModelScope.launch {
+            preferencesDataStore.setTramesAutoExcluded(profile.id, profile.id !in _uiState.value.autoExcluded)
+        }
+    }
+
+    private fun observeAuto() {
+        viewModelScope.launch {
+            preferencesDataStore.tramesAutoMode.collect {
+                _uiState.value = _uiState.value.copy(autoMode = it)
+            }
+        }
+        viewModelScope.launch {
+            preferencesDataStore.tramesAutoExcluded.collect { ids ->
+                _uiState.value = _uiState.value.copy(autoExcluded = ids.mapNotNull { it.toLongOrNull() }.toSet())
+            }
+        }
+        viewModelScope.launch {
+            autoController.state.collect { st ->
+                // Probe results double as real-delay values in the list
+                val merged = _uiState.value.pingResults + st.results.mapValues { (_, r) ->
+                    if (r.ok) PingResult.Success(r.latencyMs) else PingResult.Error(r.error ?: "—")
+                }
+                _uiState.value = _uiState.value.copy(auto = st, pingResults = merged)
+            }
+        }
+    }
+
+    private suspend fun probeCore(profile: ServerProfile): PingResult {
+        val r = app.slipnet.trames.CoreProbe.probe(appContext, profile, preferencesDataStore.tramesServerIp.first())
+        return if (r.ok) PingResult.Success(r.latencyMs) else PingResult.Error(r.error ?: "—")
     }
 
     private fun observeChains() {
@@ -908,7 +983,7 @@ class MainViewModel @Inject constructor(
         val profiles = _uiState.value.profiles
         if (profiles.isEmpty()) return
 
-        val skipped = PING_UNSUPPORTED_TYPES
+        val skipped = PING_UNSUPPORTED_TYPES - app.slipnet.trames.CoreProbe.PROBE_TYPES
         val initial = profiles.associate { profile ->
             profile.id to if (profile.tunnelType in skipped) {
                 PingResult.Skipped
@@ -923,8 +998,22 @@ class MainViewModel @Inject constructor(
                 pingingViaGlobalDns = preferencesDataStore.parsedGlobalResolvers()
             )
             try {
+                // Trames: real requests through each core, three at a time
+                val coreProfiles = profiles.filter { it.tunnelType in app.slipnet.trames.CoreProbe.PROBE_TYPES }
+                val gate = kotlinx.coroutines.sync.Semaphore(3)
+                val coreJobs = coreProfiles.map { profile ->
+                    launch {
+                        val result = gate.acquire().let {
+                            try { probeCore(profile) } finally { gate.release() }
+                        }
+                        _uiState.value = _uiState.value.copy(
+                            pingResults = _uiState.value.pingResults + (profile.id to result)
+                        )
+                    }
+                }
                 val tcpProfiles = profiles.filter {
-                    it.tunnelType !in skipped && it.tunnelType !in E2E_TUNNEL_TYPES
+                    it.tunnelType !in skipped && it.tunnelType !in E2E_TUNNEL_TYPES &&
+                        it.tunnelType !in app.slipnet.trames.CoreProbe.PROBE_TYPES
                 }
                 val e2eProfiles = profiles.filter {
                     it.tunnelType in E2E_TUNNEL_TYPES
@@ -955,6 +1044,7 @@ class MainViewModel @Inject constructor(
 
                 tcpJobs.forEach { it.join() }
                 e2eJob.join()
+                coreJobs.forEach { it.join() }
             } finally {
                 _uiState.value = _uiState.value.copy(isPingRunning = false)
             }
@@ -1045,6 +1135,19 @@ class MainViewModel @Inject constructor(
     }
 
     fun pingSingleProfile(profile: ServerProfile) {
+        // Trames: Xray / Hysteria 2 / AmneziaWG get a real request through their core
+        if (profile.tunnelType in app.slipnet.trames.CoreProbe.PROBE_TYPES) {
+            _uiState.value = _uiState.value.copy(
+                pingResults = _uiState.value.pingResults + (profile.id to PingResult.Testing("…"))
+            )
+            viewModelScope.launch {
+                val result = probeCore(profile)
+                _uiState.value = _uiState.value.copy(
+                    pingResults = _uiState.value.pingResults + (profile.id to result)
+                )
+            }
+            return
+        }
         if (profile.tunnelType in PING_UNSUPPORTED_TYPES) return
 
         _uiState.value = _uiState.value.copy(

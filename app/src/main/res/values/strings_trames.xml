@@ -65,4 +65,16 @@
     <string name="trames_no_ipv4">Server %1$s has no IPv4 address</string>
     <string name="trames_no_ipv6">Server %1$s has no IPv6 address</string>
     <string name="trames_scan_ipv6">Scan IPv6 addresses</string>
+    <string name="trames_auto_title">Automatic choice</string>
+    <string name="trames_auto_idle">Press connect: the fastest working connection will be chosen and kept</string>
+    <string name="trames_auto_probing">Checking connections… %1$d left</string>
+    <string name="trames_auto_connecting">Connecting: %1$s</string>
+    <string name="trames_auto_active">Using %1$s</string>
+    <string name="trames_auto_active_ms">Using %1$s · %2$d ms</string>
+    <string name="trames_auto_fallback">Reserve (DNS tunnel): %1$s; looking for a normal connection</string>
+    <string name="trames_auto_none">No working connection; retrying in a minute</string>
+    <string name="trames_auto_no_profiles">No profiles for automatic choice: add Xray, Hysteria 2, AmneziaWG or DNS tunnel profiles</string>
+    <string name="trames_auto_exclude">Leave out of automatic choice</string>
+    <string name="trames_auto_include">Use in automatic choice</string>
+    <string name="trames_badge_no_auto">no auto</string>
 </resources>

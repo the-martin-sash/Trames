@@ -67,6 +67,9 @@ fun ProfileListItem(
     onPinClick: () -> Unit,
     onPingClick: () -> Unit,
     isPingRunning: Boolean = false,
+    // Trames: null = not part of automatic choice; true/false = in / left out
+    autoIncluded: Boolean? = null,
+    onAutoToggle: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showExportMenu by remember { mutableStateOf(false) }
@@ -315,7 +318,8 @@ fun ProfileListItem(
                             } else {
                                 app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)?.label
                             } ?: profile.tunnelType.displayName
-                            if (profile.subscriptionUrl.isNotBlank()) "$label · ${tr(R.string.trames_badge_subscription)}" else label
+                            (if (profile.subscriptionUrl.isNotBlank()) "$label · ${tr(R.string.trames_badge_subscription)}" else label) +
+                                (if (autoIncluded == false) " · ${tr(R.string.trames_badge_no_auto)}" else "")
                         }
                         else -> profile.tunnelType.displayName
                     },
@@ -396,6 +400,23 @@ fun ProfileListItem(
                                 },
                                 leadingIcon = {
                                     Icon(Icons.Default.QrCode2, contentDescription = null)
+                                }
+                            )
+                        }
+                        if (autoIncluded != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (autoIncluded) tr(R.string.trames_auto_exclude)
+                                        else tr(R.string.trames_auto_include)
+                                    )
+                                },
+                                onClick = {
+                                    showExportMenu = false
+                                    onAutoToggle()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.NetworkPing, contentDescription = null)
                                 }
                             )
                         }

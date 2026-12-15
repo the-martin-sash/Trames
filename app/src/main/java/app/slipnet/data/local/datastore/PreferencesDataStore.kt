@@ -53,6 +53,9 @@ class PreferencesDataStore @Inject constructor(
         val TRAMES_IPV6_TUNNEL = stringPreferencesKey("trames_ipv6_tunnel")
         // Trames: IP version used to reach the server ("auto" | "prefer_v6" | "v4" | "v6")
         val TRAMES_SERVER_IP = stringPreferencesKey("trames_server_ip")
+        // Trames: automatic connection choice
+        val TRAMES_AUTO_MODE = androidx.datastore.preferences.core.booleanPreferencesKey("trames_auto_mode")
+        val TRAMES_AUTO_EXCLUDED = androidx.datastore.preferences.core.stringSetPreferencesKey("trames_auto_excluded")
         val VPN_MTU = intPreferencesKey("vpn_mtu")
         // Network Optimization Keys
         val DNS_TIMEOUT = intPreferencesKey("dns_timeout")
@@ -338,6 +341,27 @@ class PreferencesDataStore @Inject constructor(
 
     suspend fun setTramesServerIp(mode: String) {
         dataStore.edit { prefs -> prefs[Keys.TRAMES_SERVER_IP] = mode }
+    }
+
+    // Trames: automatic connection choice
+    val tramesAutoMode: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[Keys.TRAMES_AUTO_MODE] ?: false
+    }
+
+    suspend fun setTramesAutoMode(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.TRAMES_AUTO_MODE] = enabled }
+    }
+
+    /** Profile ids (as strings) left out of automatic choice. */
+    val tramesAutoExcluded: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[Keys.TRAMES_AUTO_EXCLUDED] ?: emptySet()
+    }
+
+    suspend fun setTramesAutoExcluded(profileId: Long, excluded: Boolean) {
+        dataStore.edit { prefs ->
+            val cur = prefs[Keys.TRAMES_AUTO_EXCLUDED] ?: emptySet()
+            prefs[Keys.TRAMES_AUTO_EXCLUDED] = if (excluded) cur + profileId.toString() else cur - profileId.toString()
+        }
     }
 
     // VPN MTU

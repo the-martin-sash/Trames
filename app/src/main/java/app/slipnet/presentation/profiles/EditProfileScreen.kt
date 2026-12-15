@@ -1228,97 +1228,7 @@ fun EditProfileScreen(
                 )
             }
         } else if (uiState.isCoreLink) {
-            // Trames: Xray / Hysteria 2 profiles are their share link,
-            // AmneziaWG profiles their wg-quick config text
-            val parsedLink = remember(uiState.shareLink, uiState.isAwg) {
-                if (uiState.isAwg) null else app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
-            }
-            val parsedAwg = remember(uiState.shareLink, uiState.isAwg) {
-                if (uiState.isAwg) app.slipnet.trames.core.AwgConf.parseOrNull(uiState.shareLink) else null
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .imePadding()
-                    .verticalScroll(scrollState)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                OutlinedTextField(
-                    value = uiState.name,
-                    onValueChange = { viewModel.updateName(it) },
-                    label = { Text(tr(R.string.edit_profile_screen_profile_name)) },
-                    isError = uiState.nameError != null,
-                    supportingText = uiState.nameError?.let { { Text(it) } },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = uiState.shareLink,
-                    onValueChange = { viewModel.updateShareLink(it) },
-                    label = {
-                        Text(if (uiState.isAwg) tr(R.string.trames_awg_config) else tr(R.string.trames_share_link))
-                    },
-                    isError = uiState.shareLinkError != null,
-                    supportingText = {
-                        Text(
-                            uiState.shareLinkError
-                                ?: if (uiState.isAwg) tr(R.string.trames_awg_config_hint) else tr(R.string.trames_share_link_hint)
-                        )
-                    },
-                    textStyle = if (uiState.isAwg) {
-                        MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
-                    } else {
-                        MaterialTheme.typography.bodyLarge
-                    },
-                    minLines = if (uiState.isAwg) 8 else 3,
-                    maxLines = if (uiState.isAwg) 24 else 8,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val cardTitle = parsedLink?.label ?: parsedAwg?.label
-                val cardEndpoint = parsedLink?.endpoint ?: parsedAwg?.endpoint
-                if (cardTitle != null && cardEndpoint != null) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = cardTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = cardEndpoint,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = tr(
-                                    R.string.trames_runs_on_core,
-                                    when {
-                                        parsedAwg != null -> "amneziawg-go"
-                                        parsedLink?.protocol?.usesXray == true -> "Xray-core"
-                                        else -> "Hysteria 2"
-                                    }
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                if (parsedAwg != null && parsedAwg.isWarp) {
-                    WarpScannerSection(uiState = uiState, viewModel = viewModel)
-                }
-            }
+            CoreLinkEditor(uiState, viewModel, paddingValues, scrollState)
         } else {
             Column(
                 modifier = Modifier
@@ -3958,6 +3868,107 @@ private fun WarpScannerSection(uiState: EditProfileUiState, viewModel: EditProfi
                     }
                 }
             }
+        }
+    }
+}
+
+/** Trames: editor for Xray / Hysteria 2 links and AmneziaWG configs (kept out of the big screen lambda). */
+@Composable
+private fun CoreLinkEditor(
+    uiState: EditProfileUiState,
+    viewModel: EditProfileViewModel,
+    paddingValues: androidx.compose.foundation.layout.PaddingValues,
+    scrollState: androidx.compose.foundation.ScrollState
+) {
+    // Trames: Xray / Hysteria 2 profiles are their share link,
+    // AmneziaWG profiles their wg-quick config text
+    val parsedLink = remember(uiState.shareLink, uiState.isAwg) {
+        if (uiState.isAwg) null else app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
+    }
+    val parsedAwg = remember(uiState.shareLink, uiState.isAwg) {
+        if (uiState.isAwg) app.slipnet.trames.core.AwgConf.parseOrNull(uiState.shareLink) else null
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(paddingValues)
+            .imePadding()
+            .verticalScroll(scrollState)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        OutlinedTextField(
+            value = uiState.name,
+            onValueChange = { viewModel.updateName(it) },
+            label = { Text(tr(R.string.edit_profile_screen_profile_name)) },
+            isError = uiState.nameError != null,
+            supportingText = uiState.nameError?.let { { Text(it) } },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = uiState.shareLink,
+            onValueChange = { viewModel.updateShareLink(it) },
+            label = {
+                Text(if (uiState.isAwg) tr(R.string.trames_awg_config) else tr(R.string.trames_share_link))
+            },
+            isError = uiState.shareLinkError != null,
+            supportingText = {
+                Text(
+                    uiState.shareLinkError
+                        ?: if (uiState.isAwg) tr(R.string.trames_awg_config_hint) else tr(R.string.trames_share_link_hint)
+                )
+            },
+            textStyle = if (uiState.isAwg) {
+                MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+            } else {
+                MaterialTheme.typography.bodyLarge
+            },
+            minLines = if (uiState.isAwg) 8 else 3,
+            maxLines = if (uiState.isAwg) 24 else 8,
+            modifier = Modifier.fillMaxWidth()
+        )
+        val cardTitle = parsedLink?.label ?: parsedAwg?.label
+        val cardEndpoint = parsedLink?.endpoint ?: parsedAwg?.endpoint
+        if (cardTitle != null && cardEndpoint != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = cardTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = cardEndpoint,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = tr(
+                            R.string.trames_runs_on_core,
+                            when {
+                                parsedAwg != null -> "amneziawg-go"
+                                parsedLink?.protocol?.usesXray == true -> "Xray-core"
+                                else -> "Hysteria 2"
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        if (parsedAwg != null && parsedAwg.isWarp) {
+            WarpScannerSection(uiState = uiState, viewModel = viewModel)
         }
     }
 }

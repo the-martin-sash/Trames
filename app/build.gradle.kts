@@ -15,8 +15,8 @@ plugins {
 
 val minSdkVersion = 24
 // Trames: own version line (based on SlipNet 2.5.6)
-val appVersionName = "0.2.0"
-val appVersionCode = 2
+val appVersionName = "0.3.0"
+val appVersionCode = 3
 val cargoProfile = (findProperty("CARGO_PROFILE") as String?) ?: run {
     val isRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
     if (isRelease) "release" else "debug"
@@ -146,6 +146,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // Trames: official Xray / Hysteria release binaries are already stripped;
+            // ship them byte-for-byte as published.
+            keepDebugSymbols += setOf("**/libxray.so", "**/libhysteria.so")
         }
     }
 

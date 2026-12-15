@@ -98,7 +98,9 @@ data class MainUiState(
     // DNS warning
     val dnsWarning: String? = null,
     // DNS pool scan progress (per-profile pool feature)
-    val dnsPoolScan: app.slipnet.tunnel.DnsPoolScanState = app.slipnet.tunnel.DnsPoolScanState()
+    val dnsPoolScan: app.slipnet.tunnel.DnsPoolScanState = app.slipnet.tunnel.DnsPoolScanState(),
+    // Trames: a subscription is being downloaded
+    val subscriptionBusy: Boolean = false
 )
 
 @HiltViewModel
@@ -613,6 +615,11 @@ class MainViewModel @Inject constructor(
     }
 
     fun parseImportConfig(json: String, bundlePassword: String? = null) {
+        // Trames: a pasted http(s) link is a subscription to download
+        if (bundlePassword == null && app.slipnet.trames.SubscriptionFetcher.isSubscriptionUrl(json)) {
+            importSubscription(json.trim())
+            return
+        }
         val result = configImporter.parseAndImport(
             json, connectionManager.getDeviceId(), bundlePassword
         )
@@ -636,11 +643,119 @@ class MainViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(pendingEncryptedImport = null)
     }
 
+    // ── Trames: subscriptions ──────────────────────────────────────────
+
+    private fun importSubscription(url: String) {
+        if (_uiState.value.subscriptionBusy) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(subscriptionBusy = true)
+            try {
+                val sub = withContext(Dispatchers.IO) { app.slipnet.trames.SubscriptionFetcher.fetch(url) }
+                when (val result = configImporter.parseAndImport(sub.body, connectionManager.getDeviceId(), null, url)) {
+                    is ImportResult.Success -> {
+                        val profiles = result.profiles.map { it.copy(subscriptionUrl = url) }
+                        _uiState.value = _uiState.value.copy(
+                            importPreview = ImportPreview(profiles, result.warnings),
+                            pendingEncryptedImport = null
+                        )
+                    }
+                    is ImportResult.Error -> _uiState.value = _uiState.value.copy(
+                        error = tr(R.string.trames_subscription_failed, result.message)
+                    )
+                    ImportResult.NeedsPassword -> _uiState.value = _uiState.value.copy(
+                        error = tr(R.string.trames_subscription_failed, "encrypted")
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    error = tr(R.string.trames_subscription_failed, e.message ?: e.javaClass.simpleName)
+                )
+            } finally {
+                _uiState.value = _uiState.value.copy(subscriptionBusy = false)
+            }
+        }
+    }
+
+    /**
+     * Replace the profiles of subscription [url] with [fresh]: keep profiles whose
+     * link is unchanged (same id, order, pin), add new ones, remove the rest —
+     * except the one currently connected.
+     * @return added to removed
+     */
+    private suspend fun syncSubscription(url: String, fresh: List<ServerProfile>): Pair<Int, Int> {
+        val existing = profileRepository.getAllProfiles().first().filter { it.subscriptionUrl == url }
+        val existingByLink = existing.associateBy { it.shareLink }
+        val freshLinks = fresh.map { it.shareLink }.toSet()
+        val connectedId = _uiState.value.connectedProfileId
+        var removed = 0
+        var added = 0
+        for (p in existing) {
+            if (p.shareLink !in freshLinks && p.id != connectedId) {
+                deleteProfileUseCase(p.id)
+                removed++
+            }
+        }
+        for (p in fresh.reversed()) {
+            val old = existingByLink[p.shareLink]
+            if (old == null) {
+                saveProfileUseCase(p.copy(subscriptionUrl = url))
+                added++
+            } else if (old.name != p.name) {
+                saveProfileUseCase(old.copy(name = p.name))
+            }
+        }
+        return added to removed
+    }
+
+    /** Download every subscription again and sync its profiles. */
+    fun updateSubscriptions() {
+        if (_uiState.value.subscriptionBusy) return
+        viewModelScope.launch {
+            val urls = profileRepository.getAllProfiles().first()
+                .map { it.subscriptionUrl }.filter { it.isNotBlank() }.distinct()
+            if (urls.isEmpty()) {
+                _uiState.value = _uiState.value.copy(error = tr(R.string.trames_no_subscriptions))
+                return@launch
+            }
+            _uiState.value = _uiState.value.copy(subscriptionBusy = true)
+            var added = 0
+            var removed = 0
+            var failed = 0
+            for (url in urls) {
+                try {
+                    val sub = withContext(Dispatchers.IO) { app.slipnet.trames.SubscriptionFetcher.fetch(url) }
+                    val result = configImporter.parseAndImport(sub.body, connectionManager.getDeviceId(), null, url)
+                    if (result is ImportResult.Success && result.profiles.isNotEmpty()) {
+                        val (a, r) = syncSubscription(url, result.profiles)
+                        added += a
+                        removed += r
+                    } else {
+                        failed++
+                    }
+                } catch (e: Exception) {
+                    failed++
+                }
+            }
+            _uiState.value = _uiState.value.copy(
+                subscriptionBusy = false,
+                error = if (failed > 0) {
+                    tr(R.string.trames_subscriptions_updated_with_errors, added, removed, failed)
+                } else {
+                    tr(R.string.trames_subscriptions_updated, added, removed)
+                }
+            )
+        }
+    }
+
     fun confirmImport() {
         val preview = _uiState.value.importPreview ?: return
         viewModelScope.launch {
             try {
-                for (profile in preview.profiles.reversed()) {
+                val subUrl = preview.profiles.firstOrNull()?.subscriptionUrl.orEmpty()
+                if (subUrl.isNotEmpty() && preview.profiles.all { it.subscriptionUrl == subUrl }) {
+                    // Importing a subscription again updates it instead of duplicating
+                    syncSubscription(subUrl, preview.profiles)
+                } else for (profile in preview.profiles.reversed()) {
                     saveProfileUseCase(profile)
                 }
                 _uiState.value = _uiState.value.copy(
@@ -726,7 +841,9 @@ class MainViewModel @Inject constructor(
         /** Tunnel types ping can't test: no server reachable over plain TCP, and no E2E probe
          *  (Soar's server is only reachable through recursive resolvers). */
         private val PING_UNSUPPORTED_TYPES = setOf(
-            TunnelType.SNOWFLAKE, TunnelType.SOAR, TunnelType.SOAR_SSH
+            TunnelType.SNOWFLAKE, TunnelType.SOAR, TunnelType.SOAR_SSH,
+            // Trames: Hysteria 2 is UDP/QUIC, a TCP ping says nothing about it
+            TunnelType.HYSTERIA2
         )
         private const val E2E_TEST_URL = "http://www.gstatic.com/generate_204"
         /** Per-resolver E2E test timeout. With HTTP verification removed and
@@ -1039,6 +1156,8 @@ class MainViewModel @Inject constructor(
                 host to 443
             }
             TunnelType.SOCKS5 -> profile.domain to profile.socks5ServerPort
+            TunnelType.XRAY -> app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)
+                ?.let { it.host to it.port }
             TunnelType.VLESS -> {
                 // Test reachability to the CDN edge — that's what the TLS/WS
                 // handshake will hit. Fall back to the configured domain on

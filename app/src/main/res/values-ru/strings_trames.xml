@@ -7,4 +7,15 @@
     <string name="layout_vpn_toggle">Переключить VPN</string>
     <string name="layout_vpn_status">Состояние VPN</string>
     <string name="layout_disconnected">Отключено</string>
+    <string name="trames_subscription_failed">Ошибка подписки: %1$s</string>
+    <string name="trames_no_subscriptions">Подписок пока нет. Вставьте ссылку подписки в «Импорт».</string>
+    <string name="trames_subscriptions_updated">Подписки обновлены: добавлено %1$d, удалено %2$d</string>
+    <string name="trames_subscriptions_updated_with_errors">Подписки обновлены: добавлено %1$d, удалено %2$d, ошибок %3$d</string>
+    <string name="trames_update_subscriptions">Обновить подписки</string>
+    <string name="trames_updating_subscriptions">Обновление подписок…</string>
+    <string name="trames_badge_subscription">подписка</string>
+    <string name="trames_invalid_link">Неверная ссылка: %1$s</string>
+    <string name="trames_share_link">Ссылка на сервер</string>
+    <string name="trames_share_link_hint">vless://, vmess://, trojan://, ss://, hysteria2://</string>
+    <string name="trames_runs_on_core">Работает на официальном ядре %1$s</string>
 </resources>

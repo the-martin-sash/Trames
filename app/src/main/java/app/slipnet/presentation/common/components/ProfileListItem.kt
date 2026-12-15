@@ -291,6 +291,8 @@ fun ProfileListItem(
                             TunnelType.NAIVE_SSH -> tr(R.string.profile_list_item_via_ssh_2, profile.domain, profile.naivePort)
                             TunnelType.NAIVE -> "${profile.domain}:${profile.naivePort}"
                             TunnelType.SNOWFLAKE -> tr(R.string.profile_list_item_tor_network)
+                            TunnelType.XRAY, TunnelType.HYSTERIA2 ->
+                                app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)?.endpoint ?: profile.domain
                             else -> profile.domain
                         }
                     },
@@ -304,6 +306,12 @@ fun ProfileListItem(
                 Text(
                     text = when (profile.tunnelType) {
                         TunnelType.SNOWFLAKE -> EditProfileViewModel.detectBridgeType(profile.torBridgeLines).displayName
+                        // Trames: protocol badge, e.g. "VLESS · Reality · XHTTP"
+                        TunnelType.XRAY, TunnelType.HYSTERIA2 -> {
+                            val label = app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)?.label
+                                ?: profile.tunnelType.displayName
+                            if (profile.subscriptionUrl.isNotBlank()) "$label · ${tr(R.string.trames_badge_subscription)}" else label
+                        }
                         else -> profile.tunnelType.displayName
                     },
                     style = MaterialTheme.typography.bodySmall,

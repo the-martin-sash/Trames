@@ -284,5 +284,13 @@ data class ProfileEntity(
 
     // Soar: TCP/53 paths — "auto", "on", "only" or "off"
     @ColumnInfo(name = "soar_tcp_mode", defaultValue = "auto")
-    val soarTcpMode: String = "auto"
+    val soarTcpMode: String = "auto",
+
+    // Trames: share link for XRAY / HYSTERIA2 profiles
+    @ColumnInfo(name = "share_link", defaultValue = "")
+    val shareLink: String = "",
+
+    // Trames: subscription the profile came from ("" = none)
+    @ColumnInfo(name = "subscription_url", defaultValue = "")
+    val subscriptionUrl: String = ""
 )

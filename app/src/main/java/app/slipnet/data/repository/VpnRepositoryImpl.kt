@@ -985,7 +985,9 @@ class VpnRepositoryImpl @Inject constructor(
         val disableQuic = preferencesDataStore.disableQuic.first()
         // Local proxy auth: hev-socks5-tunnel authenticates with the bridge
         val proxyAuthEnabled = preferencesDataStore.proxyAuthEnabled.first()
-        val enableUdpTunneling = true
+        // Trames: Xray / Hysteria 2 speak standard SOCKS5 UDP ASSOCIATE, not the
+        // FWD_UDP-over-TCP extension the built-in bridges use.
+        val enableUdpTunneling = profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2
         val socksUsername = if (proxyAuthEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
         val socksPassword = if (proxyAuthEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
 
@@ -1004,7 +1006,8 @@ class VpnRepositoryImpl @Inject constructor(
         // (e.g. WhatsApp) fall back to TCP instantly instead of waiting for
         // silent-drop timeouts. DOH is excluded because DohBridge forwards
         // non-DNS UDP directly via DatagramSocket.
-        val rejectNonDnsUdp = profile.tunnelType != TunnelType.DOH
+        val rejectNonDnsUdp = profile.tunnelType != TunnelType.DOH &&
+            profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2
 
         val hevResult = HevSocks5Tunnel.start(
             tunFd = pfd,
@@ -1124,9 +1127,14 @@ class VpnRepositoryImpl @Inject constructor(
                 SshTunnelBridge.stop()
                 SoarBridge.stopClient()
             }
+            TunnelType.XRAY, TunnelType.HYSTERIA2 -> {
+                Log.d(TAG, "Stopping core")
+                app.slipnet.tunnel.CoreBridge.stop()
+            }
             null -> {
                 // Try to stop all just in case
                 Log.d(TAG, "No tunnel type set, stopping all proxies")
+                app.slipnet.tunnel.CoreBridge.stop()
                 SlipstreamSocksBridge.stop()
                 SlipstreamBridge.stopClient()
                 DnsttBridge.stopClient()

@@ -174,7 +174,14 @@ data class ServerProfile(
     val soarDiscoveryCustom: String = "",
     // Soar: TCP/53 paths — "auto" (TCP for resolvers whose UDP never answers),
     // "on" (TCP alongside UDP), "only" (TCP alone), "off"
-    val soarTcpMode: String = "auto"
+    val soarTcpMode: String = "auto",
+    // Trames: standard share link (vless://, vmess://, trojan://, ss://, hysteria2://)
+    // used by the XRAY and HYSTERIA2 tunnel types. The link is the profile's
+    // whole server configuration; the other fields above stay at defaults.
+    val shareLink: String = "",
+    // Trames: subscription URL this profile was imported from ("" = added by hand).
+    // Updating the subscription replaces every profile carrying the same URL.
+    val subscriptionUrl: String = ""
 ) {
     val isExpired: Boolean get() = expirationDate > 0 && System.currentTimeMillis() > expirationDate
 }
@@ -213,7 +220,11 @@ enum class TunnelType(val value: String, val displayName: String) {
     VAYDNS_SSH("vaydns_ssh", "VayDNS + SSH"),
     VLESS("vless", "VLESS"),
     SOAR("soar", "Soar"),
-    SOAR_SSH("soar_ssh", "Soar + SSH");
+    SOAR_SSH("soar_ssh", "Soar + SSH"),
+    // Trames: official Xray-core (VLESS/VMess/Trojan/Shadowsocks, REALITY, XHTTP, gRPC, WS)
+    XRAY("xray", "Xray"),
+    // Trames: official Hysteria 2 client
+    HYSTERIA2("hysteria2", "Hysteria 2");
 
     companion object {
         fun fromValue(value: String): TunnelType {

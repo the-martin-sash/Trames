@@ -21,6 +21,7 @@ import app.slipnet.util.AppLog as Log
 import app.slipnet.data.local.datastore.PreferencesDataStore
 import app.slipnet.data.local.datastore.SplitTunnelingMode
 import app.slipnet.data.local.datastore.SshCipher
+import app.slipnet.tunnel.CoreBridge
 import app.slipnet.tunnel.DomainRouter
 import app.slipnet.tunnel.GeoBypassCountry
 import app.slipnet.tunnel.GeoBypassData
@@ -550,6 +551,10 @@ class SlipNetVpnService : VpnService() {
                     TunnelType.VLESS -> connectVless(profile, dnsServer)
                     TunnelType.SOAR -> connectSoar(profile, dnsServer, remoteDns, globalResolverOverride)
                     TunnelType.SOAR_SSH -> connectSoarSsh(profile, dnsServer, remoteDns, remoteDnsFallback, globalResolverOverride)
+                    TunnelType.XRAY, TunnelType.HYSTERIA2 -> connectCore(
+                        profile,
+                        if (DomainRouter.isIpAddress(remoteDns)) remoteDns else dnsServer
+                    )
                 }
 
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -3351,6 +3356,90 @@ class SlipNetVpnService : VpnService() {
     }
 
     /**
+     * Trames: start the official Xray-core / Hysteria 2 client for [profile] with its
+     * SOCKS5 inbound on the app's local proxy port (TCP + UDP).
+     */
+    private suspend fun startCoreProxy(profile: app.slipnet.domain.model.ServerProfile): Result<Unit> {
+        val link = try {
+            app.slipnet.trames.core.ShareLinks.parse(profile.shareLink)
+        } catch (e: Exception) {
+            return Result.failure(Exception("Bad share link: ${e.message}"))
+        }
+        val proxyPort = preferencesDataStore.proxyListenPort.first()
+        val proxyHost = preferencesDataStore.proxyListenAddress.first()
+        val authEnabled = preferencesDataStore.proxyAuthEnabled.first()
+        val user = if (authEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
+        val pass = if (authEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
+        val debug = preferencesDataStore.debugLogging.first()
+        return withContext(Dispatchers.IO) {
+            CoreBridge.start(
+                this@SlipNetVpnService,
+                link,
+                app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass),
+                debug
+            )
+        }
+    }
+
+    /**
+     * Trames: connect through Xray-core or Hysteria 2.
+     * App -> TUN -> hev-socks5-tunnel (standard SOCKS5 UDP) -> core SOCKS5 (proxyPort) -> server
+     */
+    private suspend fun connectCore(profile: app.slipnet.domain.model.ServerProfile, dnsServer: String) {
+        vpnRepository.setCurrentTunnelType(profile.tunnelType)
+
+        if (isProxyOnly) {
+            val result = startCoreProxy(profile)
+            if (result.isFailure) {
+                connectionManager.onVpnError(result.exceptionOrNull()?.message ?: "Failed to start core")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return
+            }
+            vpnRepository.setProxyConnected(profile)
+            Log.i(TAG, "Proxy-only mode: ${profile.tunnelType.displayName} ready")
+            finishConnection()
+            return
+        }
+
+        // Step 1: VPN interface (the app itself is excluded, so the core's sockets bypass it)
+        vpnInterface = establishVpnInterface(dnsServer)
+        if (vpnInterface == null) {
+            connectionManager.onVpnError("Failed to establish VPN interface")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        delay(200)
+
+        // Step 2: core
+        val result = startCoreProxy(profile)
+        if (result.isFailure) {
+            connectionManager.onVpnError(result.exceptionOrNull()?.message ?: "Failed to start core")
+            vpnInterface?.close()
+            vpnInterface = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+
+        // Step 3: tun2socks
+        val tun2socksResult = vpnRepository.startTun2Socks(profile, vpnInterface!!)
+        if (tun2socksResult.isFailure) {
+            connectionManager.onVpnError(tun2socksResult.exceptionOrNull()?.message ?: "Failed to start tunnel")
+            CoreBridge.stop()
+            vpnInterface?.close()
+            vpnInterface = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+
+        Log.d(TAG, "${profile.tunnelType.displayName} tunnel started")
+        finishConnection()
+    }
+
+    /**
      * Connect using VLESS tunnel type with SNI fragmentation.
      * Traffic flow:
      * App -> TUN -> hev-socks5-tunnel -> VlessBridge SOCKS5 (proxyPort)
@@ -3630,6 +3719,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.SOCKS5 -> Socks5ProxyBridge.isRunning()
             TunnelType.VLESS -> VlessBridge.isRunning()
             TunnelType.SOAR, TunnelType.SOAR_SSH -> SoarBridge.isRunning()
+            TunnelType.XRAY, TunnelType.HYSTERIA2 -> CoreBridge.isRunning()
         }
         Log.e(TAG, "Proxy failed to become ready on port $port, nativeRunning=$nativeRunning")
 
@@ -3877,6 +3967,7 @@ class SlipNetVpnService : VpnService() {
                     }
                     TunnelType.VLESS -> VlessBridge.isRunning()
                     TunnelType.SOAR, TunnelType.SOAR_SSH -> SoarBridge.isRunning()
+                    TunnelType.XRAY, TunnelType.HYSTERIA2 -> CoreBridge.isRunning()
                 }
 
                 if (!nativeRunning) {
@@ -5035,6 +5126,7 @@ class SlipNetVpnService : VpnService() {
                             val snowflakePtPort = proxyPort + 2
                             vpnRepository.startSnowflakeProxy(profile, snowflakePtPort, torSocksPort, proxyPort)
                         }
+                        TunnelType.XRAY, TunnelType.HYSTERIA2 -> startCoreProxy(profile)
                         else -> Result.success(Unit) // handled above
                     }
                     if (proxyResult.isFailure) {
@@ -5265,6 +5357,10 @@ class SlipNetVpnService : VpnService() {
                 SshTunnelBridge.stop()
                 SoarBridge.stopClient()
             }
+            TunnelType.XRAY, TunnelType.HYSTERIA2 -> {
+                Log.d(TAG, "Stopping core")
+                CoreBridge.stop()
+            }
         }
     }
 
@@ -5289,6 +5385,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.SOCKS5 -> { /* SOCKS5: no bridge reference to clear */ }
             TunnelType.VLESS -> { /* VLESS: no VpnService reference to clear */ }
             TunnelType.SOAR, TunnelType.SOAR_SSH -> { /* Soar: no VpnService reference to clear */ }
+            TunnelType.XRAY, TunnelType.HYSTERIA2 -> { /* separate process: nothing to clear */ }
         }
     }
 
@@ -5320,6 +5417,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.VLESS -> VlessBridge.isRunning() && VlessBridge.isClientHealthy()
             TunnelType.SOAR -> SoarBridge.isClientHealthy() && Socks5ProxyBridge.isClientHealthy()
             TunnelType.SOAR_SSH -> SoarBridge.isClientHealthy() && SshTunnelBridge.isClientHealthy()
+            TunnelType.XRAY, TunnelType.HYSTERIA2 -> CoreBridge.isClientHealthy()
         }
     }
 
@@ -5337,7 +5435,7 @@ class SlipNetVpnService : VpnService() {
     private suspend fun establishVpnInterface(dnsServer: String): ParcelFileDescriptor? {
         val mtu = try { preferencesDataStore.vpnMtu.first() } catch (_: Exception) { VPN_MTU }
         val builder = Builder()
-            .setSession("SlipNet VPN")
+            .setSession("Trames")
             .setMtu(mtu)
             .addAddress(VPN_ADDRESS, 32)
             .addDnsServer(dnsServer)
@@ -5368,7 +5466,9 @@ class SlipNetVpnService : VpnService() {
                 currentTunnelType == TunnelType.SOCKS5 ||
                 currentTunnelType == TunnelType.VLESS ||
                 currentTunnelType == TunnelType.SOAR ||
-                currentTunnelType == TunnelType.SOAR_SSH
+                currentTunnelType == TunnelType.SOAR_SSH ||
+                currentTunnelType == TunnelType.XRAY ||
+                currentTunnelType == TunnelType.HYSTERIA2
 
         val splitEnabled = preferencesDataStore.splitTunnelingEnabled.first()
         val splitMode = preferencesDataStore.splitTunnelingMode.first()

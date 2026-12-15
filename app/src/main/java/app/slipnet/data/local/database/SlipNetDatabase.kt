@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ProfileEntity::class, ChainEntity::class],
-    version = 44,
+    version = 45,
     exportSchema = true
 )
 abstract class SlipNetDatabase : RoomDatabase() {
@@ -641,6 +641,14 @@ abstract class SlipNetDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE server_profiles ADD COLUMN soar_discovery_list TEXT NOT NULL DEFAULT 'soar'")
                 db.execSQL("ALTER TABLE server_profiles ADD COLUMN soar_discovery_custom TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        // Trames: share links and subscriptions for the Xray / Hysteria 2 profile types
+        val MIGRATION_44_45 = object : Migration(44, 45) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE server_profiles ADD COLUMN share_link TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE server_profiles ADD COLUMN subscription_url TEXT NOT NULL DEFAULT ''")
             }
         }
 

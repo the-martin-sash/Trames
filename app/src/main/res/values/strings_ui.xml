@@ -533,7 +533,7 @@
     <string name="main_screen_not_connected">Not Connected</string>
     <string name="main_screen_password">Password</string>
     <string name="main_screen_paste">Paste</string>
-    <string name="main_screen_paste_the_config_below">Paste the config below:</string>
+    <string name="main_screen_paste_the_config_below">Paste a server link (vless, trojan, hysteria2…), a subscription link or a config:</string>
     <string name="main_screen_per_config_password_optional">Per-Config Password (optional)</string>
     <string name="main_screen_pinging_via_global_dns">"Pinging via Global DNS: "</string>
     <string name="main_screen_profile_s_found">%1$s profile(s) found:</string>

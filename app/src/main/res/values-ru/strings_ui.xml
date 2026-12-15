@@ -533,7 +533,7 @@
     <string name="main_screen_not_connected">Не подключено</string>
     <string name="main_screen_password">Пароль</string>
     <string name="main_screen_paste">Вставить</string>
-    <string name="main_screen_paste_the_config_below">Вставьте конфигурацию ниже:</string>
+    <string name="main_screen_paste_the_config_below">Вставьте ссылку на сервер (vless, trojan, hysteria2…), ссылку подписки или конфигурацию:</string>
     <string name="main_screen_per_config_password_optional">Пароль для каждой конфигурации (необязательно)</string>
     <string name="main_screen_pinging_via_global_dns">Пинг через глобальный DNS:</string>
     <string name="main_screen_profile_s_found">Найдено профилей: %1$s</string>

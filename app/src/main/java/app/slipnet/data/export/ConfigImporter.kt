@@ -1,6 +1,10 @@
 package app.slipnet.data.export
 
 import android.util.Base64
+import app.slipnet.trames.core.Base64Lite
+import app.slipnet.trames.core.CoreLink
+import app.slipnet.trames.core.CoreProtocol
+import app.slipnet.trames.core.ShareLinks
 import app.slipnet.domain.model.CongestionControl
 import app.slipnet.domain.model.DnsResolver
 import app.slipnet.domain.model.DnsTransport
@@ -139,14 +143,41 @@ class ConfigImporter @Inject constructor() {
         // Newest format this build reads: the one it exports
         private val CURRENT_MAX_VERSION = ConfigExporter.VERSION.toInt()
         private const val VLESS_SCHEME = "vless://"
+        private const val MODE_XRAY = "xray"
+        private const val MODE_HYSTERIA2 = "hysteria2"
+    }
+
+    /** Trames: profile for a parsed share link. */
+    private fun coreProfile(link: CoreLink, subscriptionUrl: String): ServerProfile = ServerProfile(
+        name = link.name.ifBlank { "${link.label} ${link.host}" }.take(80),
+        domain = link.host,
+        tunnelType = if (link.protocol == CoreProtocol.HYSTERIA2) TunnelType.HYSTERIA2 else TunnelType.XRAY,
+        shareLink = link.raw,
+        subscriptionUrl = subscriptionUrl
+    )
+
+    /**
+     * Trames: a subscription body (3x-ui, Marzban…) is usually one base64 blob
+     * holding share links, one per line. Return the decoded text when the input
+     * looks like that, otherwise the input unchanged.
+     */
+    fun decodeSubscriptionBody(text: String): String {
+        if (text.contains("://") || !Base64Lite.looksLikeBase64(text)) return text
+        return try {
+            val decoded = String(Base64Lite.decode(text), Charsets.UTF_8).trim()
+            if (decoded.lines().any { ShareLinks.isShareLink(it) }) decoded else text
+        } catch (_: Exception) {
+            text
+        }
     }
 
     fun parseAndImport(
         input: String,
         localDeviceId: String = "",
-        bundlePassword: String? = null
+        bundlePassword: String? = null,
+        subscriptionUrl: String = ""
     ): ImportResult {
-        val trimmedInput = input.trim()
+        val trimmedInput = decodeSubscriptionBody(input.trim())
 
         // Password-encrypted bundle: the whole input is one base64 blob.
         // We unwrap it here and let the normal line-loop parse the decrypted
@@ -180,16 +211,17 @@ class ConfigImporter @Inject constructor() {
         for ((index, line) in lines.withIndex()) {
             val trimmedLine = line.trim()
 
-            // Handle standard vless:// URIs
-            if (trimmedLine.startsWith(VLESS_SCHEME, ignoreCase = true)) {
-                val result = parseVlessUri(trimmedLine, index + 1)
-                when (result) {
-                    is ProfileParseResult.Success -> profiles.add(result.profile)
-                    is ProfileParseResult.Warning -> warnings.add(result.message)
-                    is ProfileParseResult.Error -> warnings.add(result.message)
+            // Trames: standard share links (vless, vmess, trojan, ss, hysteria2)
+            // become Xray / Hysteria 2 profiles run by the official cores.
+            if (ShareLinks.isShareLink(trimmedLine)) {
+                try {
+                    profiles.add(coreProfile(ShareLinks.parse(trimmedLine), subscriptionUrl))
+                } catch (e: Exception) {
+                    warnings.add("Line ${index + 1}: ${e.message ?: "Invalid link"}, skipping")
                 }
                 continue
             }
+            if (trimmedLine.startsWith("#") || trimmedLine.startsWith("//")) continue
 
             if (trimmedLine.startsWith(ENCRYPTED_SCHEME, ignoreCase = true)) {
                 val encoded = trimmedLine.substring(ENCRYPTED_SCHEME.length)
@@ -277,6 +309,35 @@ class ConfigImporter @Inject constructor() {
     }
 
     private fun parseProfile(data: String, lineNum: Int): ProfileParseResult {
+        // Trames: Xray / Hysteria 2 profiles (v31+) carry their share link in
+        // field 84. Parse the common fields (name, lock, expiry…) through the
+        // SOCKS5 path, then swap in the real type and link.
+        val rawFields = data.split(FIELD_DELIMITER)
+        if (rawFields.size > 1 && (rawFields[1] == MODE_XRAY || rawFields[1] == MODE_HYSTERIA2)) {
+            val linkB64 = rawFields.getOrNull(84) ?: ""
+            val link = try {
+                String(Base64.decode(linkB64, Base64.NO_WRAP), Charsets.UTF_8)
+            } catch (e: Exception) {
+                ""
+            }
+            val parsedLink = ShareLinks.parseOrNull(link)
+                ?: return ProfileParseResult.Warning("Line $lineNum: Missing or invalid share link, skipping")
+            val substituted = rawFields.toMutableList().also { it[1] = MODE_SOCKS5 }.joinToString(FIELD_DELIMITER)
+            return when (val r = parseProfileInner(substituted, lineNum)) {
+                is ProfileParseResult.Success -> ProfileParseResult.Success(
+                    r.profile.copy(
+                        tunnelType = if (parsedLink.protocol == CoreProtocol.HYSTERIA2) TunnelType.HYSTERIA2 else TunnelType.XRAY,
+                        domain = parsedLink.host,
+                        shareLink = link
+                    )
+                )
+                else -> r
+            }
+        }
+        return parseProfileInner(data, lineNum)
+    }
+
+    private fun parseProfileInner(data: String, lineNum: Int): ProfileParseResult {
         val fields = data.split(FIELD_DELIMITER)
 
         if (fields.isEmpty()) {

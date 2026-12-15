@@ -544,6 +544,22 @@ fun MainScreen(
                                     showImportDialog = true
                                 }
                             )
+                            // Trames: re-download 3x-ui / Marzban subscriptions
+                            if (uiState.profiles.any { it.subscriptionUrl.isNotBlank() }) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (uiState.subscriptionBusy) tr(R.string.trames_updating_subscriptions)
+                                            else tr(R.string.trames_update_subscriptions)
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.updateSubscriptions()
+                                    },
+                                    enabled = !uiState.subscriptionBusy
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(tr(R.string.main_screen_delete_duplicate_profiles)) },
                                 onClick = {
@@ -1671,7 +1687,7 @@ fun MainScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(120.dp),
-                        placeholder = { Text("slipnet://...") },
+                        placeholder = { Text("vless://…  hy2://…  https://…/sub/…") },
                         singleLine = false,
                         maxLines = 5
                     )

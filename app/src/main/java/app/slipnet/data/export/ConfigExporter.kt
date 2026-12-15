@@ -20,7 +20,8 @@ import javax.inject.Singleton
  *
  * v25–v28 append VLESS / SNI-fragmentation fields (positions 62–78); v29 appends
  * soarDiscovery|soarCountry|soarTcpMode (positions 79–81); v30 appends
- * soarDiscoveryList|soarDiscoveryCustom (positions 82–83).
+ * soarDiscoveryList|soarDiscoveryCustom (positions 82–83); v31 (Trames) appends the
+ * base64 share link of Xray / Hysteria 2 profiles (position 84).
  *
  * Resolvers format (comma-separated): host:port:auth,host:port:auth
  */
@@ -32,7 +33,7 @@ class ConfigExporter @Inject constructor() {
         const val ENCRYPTED_SCHEME = "slipnet-enc://"
         /** Scheme for password-encrypted multi-profile bundles (see [exportAllProfilesEncrypted]). */
         const val BUNDLE_ENCRYPTED_SCHEME = "slipnet-bundle-enc://"
-        const val VERSION = "30"
+        const val VERSION = "31"
         const val MODE_SLIPSTREAM = "ss"
         const val MODE_SLIPSTREAM_SSH = "slipstream_ssh"
         const val MODE_DNSTT = "dnstt"
@@ -50,6 +51,8 @@ class ConfigExporter @Inject constructor() {
         const val MODE_VLESS = "vless"
         const val MODE_SOAR = "soar"
         const val MODE_SOAR_SSH = "soar_ssh"
+        const val MODE_XRAY = "xray"
+        const val MODE_HYSTERIA2 = "hysteria2"
         private const val FIELD_DELIMITER = "|"
         private const val RESOLVER_DELIMITER = ","
         private const val RESOLVER_PART_DELIMITER = ":"
@@ -174,6 +177,8 @@ class ConfigExporter @Inject constructor() {
             TunnelType.VLESS -> MODE_VLESS
             TunnelType.SOAR -> MODE_SOAR
             TunnelType.SOAR_SSH -> MODE_SOAR_SSH
+            TunnelType.XRAY -> MODE_XRAY
+            TunnelType.HYSTERIA2 -> MODE_HYSTERIA2
         }
 
         // When hideResolvers is true, leave position 4 empty so old versions (v1-v16)
@@ -290,11 +295,20 @@ class ConfigExporter @Inject constructor() {
             sanitize(profile.soarTcpMode),
             // v30: Soar discovery list ("soar", "app" or "custom") and the custom list
             sanitize(profile.soarDiscoveryList),
-            sanitize(profile.soarDiscoveryCustom)
+            sanitize(profile.soarDiscoveryCustom),
+            // v31 (Trames): share link of Xray / Hysteria 2 profiles, base64
+            Base64.encodeToString(profile.shareLink.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
         ).joinToString(FIELD_DELIMITER)
     }
 
     private fun encodeProfile(profile: ServerProfile, hideResolvers: Boolean = false): String {
+        // Trames: unlocked Xray / Hysteria 2 profiles are shared as their standard
+        // link, so any client (v2rayN, Hiddify, NekoBox…) can import them.
+        if ((profile.tunnelType == TunnelType.XRAY || profile.tunnelType == TunnelType.HYSTERIA2) &&
+            profile.shareLink.isNotBlank()
+        ) {
+            return app.slipnet.trames.core.ShareLinks.withName(profile.shareLink, profile.name)
+        }
         val data = buildProfileData(profile, hideResolvers)
         val encoded = Base64.encodeToString(data.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
         return "$SCHEME$encoded"

@@ -36,6 +36,9 @@ jobs:
           git -c submodule.dnstt-mobile.update=none submodule update --init --recursive --jobs 4
           git submodule status --recursive
 
+      - name: Fetch official Xray and Hysteria cores
+        run: bash tools/cores/fetch-cores.sh
+
       - name: Read app version
         id: version
         run: |

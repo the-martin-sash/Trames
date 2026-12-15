@@ -1,0 +1,263 @@
+package app.slipnet.trames.core
+
+/** Local SOCKS5 inbound the core exposes to tun2socks / other apps. */
+data class LocalSocks(
+    val host: String,
+    val port: Int,
+    val username: String? = null,
+    val password: String? = null
+) {
+    val hasAuth: Boolean get() = !username.isNullOrEmpty() && !password.isNullOrEmpty()
+}
+
+/**
+ * Trames: builds an Xray-core client config from a [CoreLink].
+ *
+ * [serverAddress] is the server IP already resolved by the app (Go's resolver
+ * cannot read the system DNS on Android). The original host name is kept as
+ * TLS / REALITY server name and as HTTP Host for ws / xhttp / httpupgrade.
+ * No API, stats or policy sections: nothing listens except the SOCKS inbound.
+ */
+object XrayConfig {
+
+    fun build(link: CoreLink, serverAddress: String, socks: LocalSocks, logLevel: String = "warning"): String {
+        require(link.protocol.usesXray) { "Not an Xray link" }
+        val inbound = linkedMapOf<String, Any?>(
+            "tag" to "socks-in",
+            "listen" to socks.host,
+            "port" to socks.port,
+            "protocol" to "socks",
+            "settings" to linkedMapOf<String, Any?>(
+                "auth" to if (socks.hasAuth) "password" else "noauth",
+                "udp" to true
+            ).apply {
+                if (socks.hasAuth) put("accounts", listOf(mapOf("user" to socks.username, "pass" to socks.password)))
+            }
+        )
+        val config = linkedMapOf<String, Any?>(
+            "log" to mapOf("loglevel" to logLevel),
+            "inbounds" to listOf(inbound),
+            "outbounds" to listOf(
+                outbound(link, serverAddress),
+                mapOf("tag" to "block", "protocol" to "blackhole")
+            )
+        )
+        return MiniJson.write(config, "  ")
+    }
+
+    fun outbound(link: CoreLink, serverAddress: String): Map<String, Any?> {
+        val settings: Map<String, Any?> = when (link.protocol) {
+            CoreProtocol.VLESS -> mapOf(
+                "vnext" to listOf(
+                    mapOf(
+                        "address" to serverAddress,
+                        "port" to link.port,
+                        "users" to listOf(
+                            linkedMapOf<String, Any?>(
+                                "id" to link.id,
+                                "encryption" to link.param("encryption").ifEmpty { "none" },
+                                "level" to 0
+                            ).apply {
+                                val flow = link.param("flow")
+                                if (flow.isNotEmpty()) put("flow", flow)
+                            }
+                        )
+                    )
+                )
+            )
+            CoreProtocol.VMESS -> mapOf(
+                "vnext" to listOf(
+                    mapOf(
+                        "address" to serverAddress,
+                        "port" to link.port,
+                        "users" to listOf(
+                            mapOf(
+                                "id" to link.id,
+                                "alterId" to (link.param("aid").toIntOrNull() ?: 0),
+                                "security" to link.method.ifEmpty { "auto" },
+                                "level" to 0
+                            )
+                        )
+                    )
+                )
+            )
+            CoreProtocol.TROJAN -> mapOf(
+                "servers" to listOf(
+                    mapOf("address" to serverAddress, "port" to link.port, "password" to link.password, "level" to 0)
+                )
+            )
+            CoreProtocol.SHADOWSOCKS -> mapOf(
+                "servers" to listOf(
+                    mapOf(
+                        "address" to serverAddress,
+                        "port" to link.port,
+                        "method" to link.method,
+                        "password" to link.password,
+                        "level" to 0
+                    )
+                )
+            )
+            CoreProtocol.HYSTERIA2 -> throw IllegalArgumentException("Hysteria 2 runs in its own core")
+        }
+        val protocol = when (link.protocol) {
+            CoreProtocol.VLESS -> "vless"
+            CoreProtocol.VMESS -> "vmess"
+            CoreProtocol.TROJAN -> "trojan"
+            CoreProtocol.SHADOWSOCKS -> "shadowsocks"
+            CoreProtocol.HYSTERIA2 -> "hysteria2"
+        }
+        return linkedMapOf(
+            "tag" to "proxy",
+            "protocol" to protocol,
+            "settings" to settings,
+            "streamSettings" to streamSettings(link)
+        )
+    }
+
+    private fun streamSettings(link: CoreLink): Map<String, Any?> {
+        val network = when (val n = link.network) {
+            "raw" -> "tcp"
+            "splithttp" -> "xhttp"
+            "mkcp" -> "kcp"
+            else -> n
+        }
+        val stream = linkedMapOf<String, Any?>("network" to network)
+        val serverName = link.param("sni").ifEmpty { link.param("peer") }.ifEmpty {
+            if (link.hostIsIp) "" else link.host
+        }
+        // Host header for HTTP-based transports: explicit "host", else the TLS
+        // name, else the original domain (never the resolved IP).
+        val httpHost = link.param("host").ifEmpty { serverName }
+
+        when (link.security) {
+            "tls" -> {
+                val tls = linkedMapOf<String, Any?>()
+                if (serverName.isNotEmpty()) tls["serverName"] = serverName
+                val fp = link.param("fp")
+                if (fp.isNotEmpty()) tls["fingerprint"] = fp
+                val alpn = alpnList(link.param("alpn"))
+                if (alpn.isNotEmpty()) tls["alpn"] = alpn
+                // Xray 26 removed "allowInsecure"; self-signed servers are
+                // trusted by certificate pin (pcs) or by another name (vcn).
+                // A bare allowInsecure=1 is ignored: the certificate is verified.
+                val pcs = link.param("pcs").ifEmpty { link.param("pinnedPeerCertSha256") }
+                if (pcs.isNotEmpty()) tls["pinnedPeerCertSha256"] = pcs
+                val vcn = link.param("vcn").ifEmpty { link.param("verifyPeerCertByName") }
+                if (vcn.isNotEmpty()) tls["verifyPeerCertByName"] = vcn
+                val ech = link.param("ech")
+                if (ech.isNotEmpty()) tls["echConfigList"] = ech
+                stream["security"] = "tls"
+                stream["tlsSettings"] = tls
+            }
+            "reality" -> {
+                val reality = linkedMapOf<String, Any?>()
+                if (serverName.isNotEmpty()) reality["serverName"] = serverName
+                reality["fingerprint"] = link.param("fp").ifEmpty { "chrome" }
+                reality["publicKey"] = link.param("pbk")
+                val sid = link.param("sid")
+                if (sid.isNotEmpty()) reality["shortId"] = sid
+                val spx = link.param("spx")
+                if (spx.isNotEmpty()) reality["spiderX"] = spx
+                val pqv = link.param("pqv")
+                if (pqv.isNotEmpty()) reality["mldsa65Verify"] = pqv
+                stream["security"] = "reality"
+                stream["realitySettings"] = reality
+            }
+            else -> stream["security"] = "none"
+        }
+
+        val path = link.param("path")
+        when (network) {
+            "ws" -> stream["wsSettings"] = linkedMapOf<String, Any?>("path" to path.ifEmpty { "/" }).apply {
+                if (httpHost.isNotEmpty()) put("host", httpHost)
+            }
+            "httpupgrade" -> stream["httpupgradeSettings"] = linkedMapOf<String, Any?>("path" to path.ifEmpty { "/" }).apply {
+                if (httpHost.isNotEmpty()) put("host", httpHost)
+            }
+            "xhttp" -> {
+                val x = linkedMapOf<String, Any?>("path" to path.ifEmpty { "/" })
+                if (httpHost.isNotEmpty()) x["host"] = httpHost
+                x["mode"] = link.param("mode").ifEmpty { "auto" }
+                val extra = link.param("extra")
+                if (extra.isNotEmpty() && MiniJson.parseObject(extra) != null) x["extra"] = RawJson(extra)
+                stream["xhttpSettings"] = x
+            }
+            "grpc" -> {
+                val g = linkedMapOf<String, Any?>("serviceName" to link.param("serviceName").ifEmpty { path })
+                if (link.param("mode") == "multi") g["multiMode"] = true
+                val authority = link.param("authority")
+                if (authority.isNotEmpty()) g["authority"] = authority
+                stream["grpcSettings"] = g
+            }
+            "kcp" -> {
+                val k = linkedMapOf<String, Any?>()
+                val header = link.param("headerType")
+                if (header.isNotEmpty() && header != "none") k["header"] = mapOf("type" to header)
+                val seed = link.param("seed")
+                if (seed.isNotEmpty()) k["seed"] = seed
+                stream["kcpSettings"] = k
+            }
+            "tcp" -> {
+                if (link.param("headerType") == "http") {
+                    val request = linkedMapOf<String, Any?>(
+                        "path" to listOf(path.ifEmpty { "/" })
+                    )
+                    if (httpHost.isNotEmpty()) request["headers"] = mapOf("Host" to httpHost.split(',').map { it.trim() })
+                    stream["tcpSettings"] = mapOf("header" to mapOf("type" to "http", "request" to request))
+                }
+            }
+        }
+        return stream
+    }
+
+    private fun alpnList(s: String): List<String> =
+        s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private fun truthy(s: String) = s == "1" || s.equals("true", ignoreCase = true)
+}
+
+/**
+ * Trames: builds an official Hysteria 2 client config (JSON is accepted by
+ * Hysteria's config loader when the file ends in .json).
+ */
+object HysteriaConfig {
+
+    fun build(link: CoreLink, serverAddress: String, socks: LocalSocks): String {
+        require(link.protocol == CoreProtocol.HYSTERIA2) { "Not a Hysteria 2 link" }
+        val hostPart = if (serverAddress.contains(':')) "[$serverAddress]" else serverAddress
+        val config = linkedMapOf<String, Any?>(
+            "server" to "$hostPart:${link.portSpec}",
+            "auth" to link.password
+        )
+        val tls = linkedMapOf<String, Any?>()
+        val sni = link.param("sni").ifEmpty { link.param("peer") }.ifEmpty { if (link.hostIsIp) "" else link.host }
+        if (sni.isNotEmpty()) tls["sni"] = sni
+        if (link.param("insecure") == "1" || link.param("insecure").equals("true", true)) tls["insecure"] = true
+        val pin = link.param("pinSHA256")
+        if (pin.isNotEmpty()) tls["pinSHA256"] = pin
+        if (tls.isNotEmpty()) config["tls"] = tls
+
+        if (link.param("obfs").equals("salamander", ignoreCase = true)) {
+            config["obfs"] = mapOf(
+                "type" to "salamander",
+                "salamander" to mapOf("password" to link.param("obfs-password"))
+            )
+        }
+        val up = link.param("upmbps")
+        val down = link.param("downmbps")
+        if (up.isNotEmpty() || down.isNotEmpty()) {
+            config["bandwidth"] = linkedMapOf<String, Any?>().apply {
+                if (up.isNotEmpty()) put("up", if (up.all { it.isDigit() }) "$up mbps" else up)
+                if (down.isNotEmpty()) put("down", if (down.all { it.isDigit() }) "$down mbps" else down)
+            }
+        }
+        val socksHost = if (socks.host.contains(':')) "[${socks.host}]" else socks.host
+        config["socks5"] = linkedMapOf<String, Any?>("listen" to "$socksHost:${socks.port}").apply {
+            if (socks.hasAuth) {
+                put("username", socks.username)
+                put("password", socks.password)
+            }
+        }
+        return MiniJson.write(config, "  ")
+    }
+}

@@ -234,7 +234,13 @@ data class EditProfileUiState(
     // Discovery off with no resolvers at all (a locked profile's hidden list can be empty)
     val soarDiscoveryError: String? = null,
     val soarTcpMode: String = SoarConfig.TCP_AUTO,
+    // Trames: Xray / Hysteria 2 profiles are edited as their share link
+    val shareLink: String = "",
+    val shareLinkError: String? = null,
 ) {
+    val isCoreLink: Boolean
+        get() = tunnelType == TunnelType.XRAY || tunnelType == TunnelType.HYSTERIA2
+
     val useSsh: Boolean
         get() = tunnelType == TunnelType.SSH || tunnelType == TunnelType.DNSTT_SSH || tunnelType == TunnelType.SLIPSTREAM_SSH || tunnelType == TunnelType.NAIVE_SSH || tunnelType == TunnelType.NOIZDNS_SSH || tunnelType == TunnelType.VAYDNS_SSH || tunnelType == TunnelType.SOAR_SSH
 
@@ -302,6 +308,9 @@ class EditProfileViewModel @Inject constructor(
     private val initialTunnelType: TunnelType = savedStateHandle.get<String>("tunnelType")
         ?.let { TunnelType.fromValue(it) } ?: TunnelType.DNSTT
 
+    // Trames: the profile as loaded, so saving an Xray / Hysteria 2 link keeps the rest
+    private var loadedProfile: ServerProfile? = null
+
     private val _uiState = MutableStateFlow(
         EditProfileUiState(profileId = profileId, tunnelType = initialTunnelType)
     )
@@ -344,6 +353,7 @@ class EditProfileViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true)
 
             val profile = getProfileByIdUseCase(id)
+            loadedProfile = profile
             if (profile != null) {
                 _uiState.value = _uiState.value.copy(
                     profileId = profile.id,
@@ -382,6 +392,7 @@ class EditProfileViewModel @Inject constructor(
                     socksUsername = profile.socksUsername ?: "",
                     socksPassword = profile.socksPassword ?: "",
                     tunnelType = profile.tunnelType,
+                    shareLink = profile.shareLink,
                     dnsttPublicKey = profile.dnsttPublicKey,
                     sshUsername = profile.sshUsername,
                     sshPassword = profile.sshPassword,
@@ -470,6 +481,62 @@ class EditProfileViewModel @Inject constructor(
 
     fun updateName(name: String) {
         _uiState.value = _uiState.value.copy(name = name, nameError = null)
+    }
+
+    // ── Trames: Xray / Hysteria 2 ───────────────────────────────────────
+
+    fun updateShareLink(link: String) {
+        _uiState.value = _uiState.value.copy(shareLink = link, shareLinkError = null)
+    }
+
+    private fun saveCoreProfile() {
+        val state = _uiState.value
+        var hasError = false
+        if (state.name.isBlank()) {
+            _uiState.value = _uiState.value.copy(nameError = tr(R.string.edit_profile_view_model_name_is_required))
+            hasError = true
+        }
+        val link = try {
+            app.slipnet.trames.core.ShareLinks.parse(state.shareLink)
+        } catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(
+                shareLinkError = tr(R.string.trames_invalid_link, e.message ?: "")
+            )
+            null
+        }
+        if (hasError || link == null) return
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true)
+            try {
+                val type = if (link.protocol == app.slipnet.trames.core.CoreProtocol.HYSTERIA2) {
+                    TunnelType.HYSTERIA2
+                } else TunnelType.XRAY
+                val base = loadedProfile ?: ServerProfile(name = state.name.trim())
+                val profile = base.copy(
+                    id = state.profileId ?: base.id,
+                    name = state.name.trim(),
+                    domain = link.host,
+                    tunnelType = type,
+                    shareLink = state.shareLink.trim()
+                )
+                val savedId = saveProfileUseCase(profile)
+                setActiveProfileUseCase(savedId)
+                val connState = connectionManager.connectionState.value
+                val isVpnActive = connState is ConnectionState.Connected ||
+                        connState is ConnectionState.Connecting
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    saveSuccess = true,
+                    showRestartVpnMessage = isVpnActive
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    error = e.message ?: tr(R.string.edit_profile_view_model_failed_to_save_profile)
+                )
+            }
+        }
     }
 
     fun updateDomain(domain: String) {
@@ -1333,6 +1400,10 @@ class EditProfileViewModel @Inject constructor(
 
 
     fun save() {
+        if (_uiState.value.isCoreLink) {
+            saveCoreProfile()
+            return
+        }
         if (!validateProfile()) return
         persistProfile(forScanner = false)
     }

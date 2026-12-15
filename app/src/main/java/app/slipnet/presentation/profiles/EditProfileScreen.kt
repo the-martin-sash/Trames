@@ -1227,6 +1227,75 @@ fun EditProfileScreen(
                     }
                 )
             }
+        } else if (uiState.isCoreLink) {
+            // Trames: an Xray / Hysteria 2 profile is its share link
+            val parsed = remember(uiState.shareLink) {
+                app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .imePadding()
+                    .verticalScroll(scrollState)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                OutlinedTextField(
+                    value = uiState.name,
+                    onValueChange = { viewModel.updateName(it) },
+                    label = { Text(tr(R.string.edit_profile_screen_profile_name)) },
+                    isError = uiState.nameError != null,
+                    supportingText = uiState.nameError?.let { { Text(it) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = uiState.shareLink,
+                    onValueChange = { viewModel.updateShareLink(it) },
+                    label = { Text(tr(R.string.trames_share_link)) },
+                    isError = uiState.shareLinkError != null,
+                    supportingText = {
+                        Text(uiState.shareLinkError ?: tr(R.string.trames_share_link_hint))
+                    },
+                    minLines = 3,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (parsed != null) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = parsed.label,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = parsed.endpoint,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = tr(
+                                    R.string.trames_runs_on_core,
+                                    if (parsed.protocol.usesXray) "Xray-core" else "Hysteria 2"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
         } else {
             Column(
                 modifier = Modifier

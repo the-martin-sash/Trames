@@ -7,4 +7,15 @@
     <string name="layout_vpn_toggle">VPN toggle</string>
     <string name="layout_vpn_status">VPN status</string>
     <string name="layout_disconnected">Disconnected</string>
+    <string name="trames_subscription_failed">Subscription error: %1$s</string>
+    <string name="trames_no_subscriptions">No subscriptions yet. Paste a subscription link in Import.</string>
+    <string name="trames_subscriptions_updated">Subscriptions updated: %1$d added, %2$d removed</string>
+    <string name="trames_subscriptions_updated_with_errors">Subscriptions updated: %1$d added, %2$d removed, %3$d failed</string>
+    <string name="trames_update_subscriptions">Update subscriptions</string>
+    <string name="trames_updating_subscriptions">Updating subscriptions…</string>
+    <string name="trames_badge_subscription">subscription</string>
+    <string name="trames_invalid_link">Invalid link: %1$s</string>
+    <string name="trames_share_link">Server link</string>
+    <string name="trames_share_link_hint">vless://, vmess://, trojan://, ss://, hysteria2://</string>
+    <string name="trames_runs_on_core">Runs on the official %1$s core</string>
 </resources>

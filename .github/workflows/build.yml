@@ -168,7 +168,7 @@ jobs:
           echo "CONFIG_ENCRYPTION_KEY=$CONFIG_ENCRYPTION_KEY" >> local.properties
 
       - name: Build Full Release APK
-        run: ./gradlew assembleFullRelease --no-daemon
+        run: ./gradlew assembleFullRelease --no-daemon --stacktrace
 
 
       - name: Collect release APKs

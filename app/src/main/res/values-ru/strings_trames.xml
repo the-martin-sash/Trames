@@ -38,4 +38,14 @@
     <string name="trames_scan_finished">Рабочих эндпоинтов: %1$d из %2$d проверенных</string>
     <string name="trames_scan_rtt">рукопожатие %1$d мс</string>
     <string name="trames_scan_use">Выбрать</string>
+    <string name="trames_warp_mask">Маскировка</string>
+    <string name="trames_warp_mask_quic">QUIC (рекомендуется)</string>
+    <string name="trames_warp_mask_quic_desc">9 мусорных пакетов и настоящее начало соединения HTTP/3 (QUIC) с сайтом ниже, своё для этого профиля</string>
+    <string name="trames_warp_mask_strong">Усиленная</string>
+    <string name="trames_warp_mask_strong_desc">120 мусорных пакетов (как в пресетах генераторов) и начало QUIC; ~55 КБ на рукопожатие</string>
+    <string name="trames_warp_mask_light">Лёгкая</string>
+    <string name="trames_warp_mask_light_desc">4 маленьких мусорных пакета и пакет, похожий на DNS; самая слабая, для сетей без DPI</string>
+    <string name="trames_warp_sni">Сайт в пакете QUIC</string>
+    <string name="trames_warp_sni_hint">DPI увидит соединение с этим сайтом; лучше всего российский сайт, который никогда не блокируют</string>
+    <string name="trames_warp_bad_sni">Введите доменное имя, например apteka.ru</string>
 </resources>

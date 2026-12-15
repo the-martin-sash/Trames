@@ -38,4 +38,14 @@
     <string name="trames_scan_finished">Working endpoints: %1$d of %2$d checked</string>
     <string name="trames_scan_rtt">handshake %1$d ms</string>
     <string name="trames_scan_use">Use</string>
+    <string name="trames_warp_mask">Obfuscation</string>
+    <string name="trames_warp_mask_quic">QUIC (recommended)</string>
+    <string name="trames_warp_mask_quic_desc">9 junk packets and a real HTTP/3 (QUIC) connection start to the site below, generated for this profile</string>
+    <string name="trames_warp_mask_strong">Strong</string>
+    <string name="trames_warp_mask_strong_desc">120 junk packets (as in generator presets) plus the QUIC start; ~55 KB per handshake</string>
+    <string name="trames_warp_mask_light">Light</string>
+    <string name="trames_warp_mask_light_desc">4 small junk packets and a DNS-like packet; weakest, for networks without DPI</string>
+    <string name="trames_warp_sni">Site in the QUIC packet</string>
+    <string name="trames_warp_sni_hint">DPI sees a connection to this site; a domestic site that is never blocked works best</string>
+    <string name="trames_warp_bad_sni">Enter a domain name, e.g. apteka.ru</string>
 </resources>

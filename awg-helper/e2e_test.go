@@ -187,6 +187,15 @@ func randKey() string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
+// A QUIC Initial (SNI apteka.ru) produced by the app's QuicInitial.kt.
+func quicI1() string {
+	b, err := os.ReadFile("testdata/quic_i1.txt")
+	if err != nil {
+		panic(err)
+	}
+	return strings.TrimSpace(string(b))
+}
+
 func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
 
 func captureStdout(t *testing.T, fn func()) string {
@@ -227,6 +236,8 @@ func TestAmneziaWGVersions(t *testing.T) {
 			map[string]string{"s1": "15", "s2": "68", "s3": "20", "s4": "8",
 				"h1": "100000-200000", "h2": "300000-400000", "h3": "500000-600000", "h4": "700000-800000"},
 			map[string]string{"jc": "5", "jmin": "30", "jmax": "90"}},
+		{"awg1.5-quic-initial", nil,
+			map[string]string{"jc": "9", "jmin": "248", "jmax": "489", "i1": quicI1()}},
 		{"awg3",
 			map[string]string{"s1": "16", "s2": "16", "s3": "16", "s4": "16",
 				"h1": "100000-200000", "h2": "300000-400000", "h3": "500000-600000", "h4": "700000-800000",
@@ -346,8 +357,8 @@ func TestWarpLive(t *testing.T) {
 	if priv == "" {
 		t.Skip("no WARP credentials")
 	}
-	awg := map[string]string{"jc": "4", "jmin": "40", "jmax": "70",
-		"i1": "<r 2><b 0x858000010001000000000669636c6f756403636f6d0000010001c00c000100010000105a00044d583737>"}
+	// The same obfuscation Trames' "QUIC" preset generates
+	awg := map[string]string{"jc": "9", "jmin": "248", "jmax": "489", "i1": quicI1()}
 	cfg := &Config{
 		PrivateKey: priv,
 		Addresses:  []string{os.Getenv("WARP_ADDRESS")},

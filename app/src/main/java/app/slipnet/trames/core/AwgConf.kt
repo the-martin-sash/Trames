@@ -48,8 +48,9 @@ data class AwgConf(
             return WarpEndpoints.isWarpAddress(h)
         }
 
+    // WARP only takes client-side obfuscation, so a version number would mislead
     val label: String
-        get() = if (isWarp) "WARP · $version" else version
+        get() = if (isWarp) "WARP · AmneziaWG" else version
 
     val endpoint: String
         get() = (if (endpointHost.contains(':')) "[$endpointHost]" else endpointHost) + ":" + endpointPort
@@ -305,6 +306,8 @@ data class AwgConf(
     }
 }
 
+enum class WarpMask { QUIC, STRONG, LIGHT }
+
 /** Cloudflare WARP addresses and ports (after vernette/warpscout, MIT). */
 object WarpEndpoints {
     val V4_PREFIXES = listOf(
@@ -322,11 +325,20 @@ object WarpEndpoints {
     const val DEFAULT_PEER_PUBLIC_KEY = "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
     const val DEFAULT_ENDPOINT_HOST = "engage.cloudflareclient.com"
     const val DEFAULT_ENDPOINT_PORT = 2408
-    /** Client-side AmneziaWG obfuscation that WARP tolerates (junk + a DNS-like I1). */
-    val DEFAULT_AWG = linkedMapOf(
-        "Jc" to "4", "Jmin" to "40", "Jmax" to "70",
-        "I1" to "<r 2><b 0x858000010001000000000669636c6f756403636f6d0000010001c00c000100010000105a00044d583737>"
-    )
+    /** Light obfuscation: a few small junk packets and a DNS-like I1 (after warpscout). */
+    private const val DNS_LIKE_I1 =
+        "<r 2><b 0x858000010001000000000669636c6f756403636f6d0000010001c00c000100010000105a00044d583737>"
+
+    /**
+     * Client-side obfuscation presets WARP tolerates (it ignores junk and
+     * signature packets; S/H/header protection would need its server).
+     * QUIC and STRONG send a real QUIC Initial for [sni] before each handshake.
+     */
+    fun obfuscation(mask: WarpMask, sni: String = QuicInitial.DEFAULT_SNI): LinkedHashMap<String, String> = when (mask) {
+        WarpMask.QUIC -> linkedMapOf("Jc" to "9", "Jmin" to "248", "Jmax" to "489", "I1" to QuicInitial.signature(sni))
+        WarpMask.STRONG -> linkedMapOf("Jc" to "120", "Jmin" to "23", "Jmax" to "911", "I1" to QuicInitial.signature(sni))
+        WarpMask.LIGHT -> linkedMapOf("Jc" to "4", "Jmin" to "40", "Jmax" to "70", "I1" to DNS_LIKE_I1)
+    }
 
     fun isWarpAddress(host: String): Boolean {
         if (host.startsWith("2606:4700:d0:") || host.startsWith("2606:4700:d1:") ||

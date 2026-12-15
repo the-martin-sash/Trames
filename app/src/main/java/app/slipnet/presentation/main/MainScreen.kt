@@ -101,6 +101,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -212,6 +213,8 @@ fun MainScreen(
     // Trames: WARP registration dialog
     var showWarpDialog by remember { mutableStateOf(false) }
     var warpLicense by remember { mutableStateOf("") }
+    var warpMask by remember { mutableStateOf(app.slipnet.trames.core.WarpMask.QUIC) }
+    var warpSni by remember { mutableStateOf(app.slipnet.trames.core.QuicInitial.DEFAULT_SNI) }
     var importText by remember { mutableStateOf("") }
     var showExportAllEncryptedDialog by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
@@ -1770,11 +1773,53 @@ fun MainScreen(
             onDismissRequest = { showWarpDialog = false },
             title = { Text(tr(R.string.trames_get_warp)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
                         text = tr(R.string.trames_warp_explain),
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    Text(
+                        text = tr(R.string.trames_warp_mask),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    val masks = listOf(
+                        Triple(app.slipnet.trames.core.WarpMask.QUIC, R.string.trames_warp_mask_quic, R.string.trames_warp_mask_quic_desc),
+                        Triple(app.slipnet.trames.core.WarpMask.STRONG, R.string.trames_warp_mask_strong, R.string.trames_warp_mask_strong_desc),
+                        Triple(app.slipnet.trames.core.WarpMask.LIGHT, R.string.trames_warp_mask_light, R.string.trames_warp_mask_light_desc)
+                    )
+                    for ((mask, title, desc) in masks) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { warpMask = mask },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = warpMask == mask, onClick = { warpMask = mask })
+                            Column {
+                                Text(tr(title), style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    tr(desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    if (warpMask != app.slipnet.trames.core.WarpMask.LIGHT) {
+                        val sniOk = app.slipnet.trames.core.QuicInitial.isValidSni(warpSni)
+                        OutlinedTextField(
+                            value = warpSni,
+                            onValueChange = { warpSni = it.trim() },
+                            label = { Text(tr(R.string.trames_warp_sni)) },
+                            isError = !sniOk,
+                            supportingText = { Text(tr(if (sniOk) R.string.trames_warp_sni_hint else R.string.trames_warp_bad_sni)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     OutlinedTextField(
                         value = warpLicense,
                         onValueChange = { warpLicense = it.trim() },
@@ -1785,11 +1830,15 @@ fun MainScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showWarpDialog = false
-                    viewModel.createWarpProfile(warpLicense.ifBlank { null })
-                    warpLicense = ""
-                }) { Text(tr(R.string.trames_warp_get_button)) }
+                TextButton(
+                    enabled = warpMask == app.slipnet.trames.core.WarpMask.LIGHT ||
+                        app.slipnet.trames.core.QuicInitial.isValidSni(warpSni),
+                    onClick = {
+                        showWarpDialog = false
+                        viewModel.createWarpProfile(warpLicense.ifBlank { null }, warpMask, warpSni)
+                        warpLicense = ""
+                    }
+                ) { Text(tr(R.string.trames_warp_get_button)) }
             },
             dismissButton = {
                 TextButton(onClick = { showWarpDialog = false }) { Text(tr(R.string.main_screen_cancel)) }

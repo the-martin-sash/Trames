@@ -711,12 +711,16 @@ class MainViewModel @Inject constructor(
     }
 
     /** Trames: register a free WARP device and add it as an AmneziaWG profile. */
-    fun createWarpProfile(license: String?) {
+    fun createWarpProfile(
+        license: String?,
+        mask: app.slipnet.trames.core.WarpMask = app.slipnet.trames.core.WarpMask.QUIC,
+        sni: String = app.slipnet.trames.core.QuicInitial.DEFAULT_SNI
+    ) {
         if (_uiState.value.warpBusy) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(warpBusy = true)
             try {
-                val result = app.slipnet.trames.WarpRegistrar.register(appContext, license)
+                val result = app.slipnet.trames.WarpRegistrar.register(appContext, license, mask, sni)
                 val conf = app.slipnet.trames.core.AwgConf.parse(result.config)
                 val count = profileRepository.getAllProfiles().first().count { it.name.startsWith("WARP") }
                 saveProfileUseCase(

@@ -153,7 +153,8 @@ class ConfigImporter @Inject constructor() {
     private fun awgProfile(text: String, subscriptionUrl: String): ServerProfile {
         val conf = AwgConf.parse(text)
         return ServerProfile(
-            name = conf.name.ifBlank { "${conf.label} ${conf.endpointHost}" }.take(80),
+            // No address in the name: it goes stale when the endpoint changes
+            name = conf.name.ifBlank { if (conf.isWarp) "WARP" else conf.version }.take(80),
             domain = conf.endpointHost,
             tunnelType = TunnelType.AMNEZIAWG,
             shareLink = text,

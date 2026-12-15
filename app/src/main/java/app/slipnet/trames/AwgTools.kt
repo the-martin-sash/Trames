@@ -106,7 +106,12 @@ object WarpRegistrar {
 
     data class Result(val config: String, val licenseError: String?)
 
-    suspend fun register(context: Context, license: String?): Result = withContext(Dispatchers.IO) {
+    suspend fun register(
+        context: Context,
+        license: String?,
+        mask: app.slipnet.trames.core.WarpMask = app.slipnet.trames.core.WarpMask.QUIC,
+        sni: String = app.slipnet.trames.core.QuicInitial.DEFAULT_SNI
+    ): Result = withContext(Dispatchers.IO) {
         val (priv, pub) = AwgTools.generateKeyPair(context)
         val client = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -184,7 +189,7 @@ object WarpRegistrar {
         sb.append('\n')
         sb.append("DNS = 1.1.1.1, 1.0.0.1\n")
         sb.append("MTU = 1280\n")
-        for ((k, v) in WarpEndpoints.DEFAULT_AWG) sb.append(k).append(" = ").append(v).append('\n')
+        for ((k, v) in WarpEndpoints.obfuscation(mask, sni)) sb.append(k).append(" = ").append(v).append('\n')
         sb.append("\n[Peer]\n")
         sb.append("PublicKey = ").append(peerKey).append('\n')
         sb.append("AllowedIPs = 0.0.0.0/0, ::/0\n")

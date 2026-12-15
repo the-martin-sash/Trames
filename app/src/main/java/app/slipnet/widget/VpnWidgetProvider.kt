@@ -13,6 +13,7 @@ import app.slipnet.domain.model.ConnectionState
 import app.slipnet.service.VpnConnectionManager
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import app.slipnet.util.tr
 
 @AndroidEntryPoint
 class VpnWidgetProvider : AppWidgetProvider() {
@@ -68,7 +69,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
             when (state) {
                 is ConnectionState.Disconnected -> {
                     views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_disconnected)
-                    views.setTextViewText(R.id.widget_status_text, "Disconnected")
+                    views.setTextViewText(R.id.widget_status_text, tr(R.string.vpn_widget_provider_disconnected))
                     views.setTextColor(R.id.widget_status_text, 0xFF333333.toInt())
                     views.setInt(R.id.widget_status_icon, "setColorFilter", 0xFF333333.toInt())
                     views.setInt(R.id.widget_icon_badge, "setBackgroundResource", R.drawable.widget_icon_circle_dark)
@@ -77,7 +78,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 }
                 is ConnectionState.Connecting -> {
                     views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_connecting)
-                    views.setTextViewText(R.id.widget_status_text, "Connecting...")
+                    views.setTextViewText(R.id.widget_status_text, tr(R.string.vpn_widget_provider_connecting))
                     views.setTextColor(R.id.widget_status_text, 0xFFFFFFFF.toInt())
                     views.setInt(R.id.widget_status_icon, "setColorFilter", 0xFFFFFFFF.toInt())
                     views.setInt(R.id.widget_icon_badge, "setBackgroundResource", R.drawable.widget_icon_circle)
@@ -86,7 +87,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 }
                 is ConnectionState.Connected -> {
                     views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_connected)
-                    views.setTextViewText(R.id.widget_status_text, "Connected")
+                    views.setTextViewText(R.id.widget_status_text, tr(R.string.vpn_widget_provider_connected))
                     views.setTextColor(R.id.widget_status_text, 0xFFFFFFFF.toInt())
                     views.setTextColor(R.id.widget_profile_name, 0xB3FFFFFF.toInt())
                     views.setInt(R.id.widget_status_icon, "setColorFilter", 0xFFFFFFFF.toInt())
@@ -97,7 +98,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 }
                 is ConnectionState.Disconnecting -> {
                     views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_disconnected)
-                    views.setTextViewText(R.id.widget_status_text, "Disconnecting...")
+                    views.setTextViewText(R.id.widget_status_text, tr(R.string.vpn_widget_provider_disconnecting))
                     views.setTextColor(R.id.widget_status_text, 0xFF333333.toInt())
                     views.setInt(R.id.widget_status_icon, "setColorFilter", 0xFF333333.toInt())
                     views.setInt(R.id.widget_icon_badge, "setBackgroundResource", R.drawable.widget_icon_circle_dark)
@@ -106,7 +107,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 }
                 is ConnectionState.Error -> {
                     views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_error)
-                    views.setTextViewText(R.id.widget_status_text, "Error")
+                    views.setTextViewText(R.id.widget_status_text, tr(R.string.vpn_widget_provider_error))
                     views.setTextColor(R.id.widget_status_text, 0xFFFFFFFF.toInt())
                     views.setInt(R.id.widget_status_icon, "setColorFilter", 0xFFFFFFFF.toInt())
                     views.setInt(R.id.widget_icon_badge, "setBackgroundResource", R.drawable.widget_icon_circle)

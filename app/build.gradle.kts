@@ -15,8 +15,8 @@ plugins {
 
 val minSdkVersion = 24
 // Trames: own version line (based on SlipNet 2.5.6)
-val appVersionName = "0.1.0"
-val appVersionCode = 1
+val appVersionName = "0.2.0"
+val appVersionCode = 2
 val cargoProfile = (findProperty("CARGO_PROFILE") as String?) ?: run {
     val isRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
     if (isRelease) "release" else "debug"
@@ -94,17 +94,11 @@ android {
 
     flavorDimensions += "edition"
     productFlavors {
+        // Trames: one edition only (upstream also built a "lite" one without Tor and NaiveProxy)
         create("full") {
             dimension = "edition"
             buildConfigField("boolean", "INCLUDE_TOR", "true")
             buildConfigField("boolean", "INCLUDE_NAIVE", "true")
-        }
-        create("lite") {
-            dimension = "edition"
-            applicationIdSuffix = ".lite"
-            versionNameSuffix = "-lite"
-            buildConfigField("boolean", "INCLUDE_TOR", "false")
-            buildConfigField("boolean", "INCLUDE_NAIVE", "false")
         }
     }
 
@@ -135,7 +129,7 @@ android {
             val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
             val abiFilter = output.getFilter("ABI")
             val abi = abiFilter ?: "universal"
-            output.outputFileName = "Trames-v${appVersionName}-${flavorName}-${buildType.name}-${abi}.apk"
+            output.outputFileName = "Trames-v${appVersionName}-${buildType.name}-${abi}.apk"
         }
     }
 
@@ -394,8 +388,7 @@ tasks.whenTaskAdded {
         "cargoBuildArm", "cargoBuildArm64", "cargoBuildX86_64" -> {
             dependsOn("verifyOpenSsl")
         }
-        "mergeFullDebugJniLibFolders", "mergeFullReleaseJniLibFolders",
-        "mergeLiteDebugJniLibFolders", "mergeLiteReleaseJniLibFolders" -> {
+        "mergeFullDebugJniLibFolders", "mergeFullReleaseJniLibFolders" -> {
             dependsOn("cargoBuild")
             // Track Rust JNI output without adding a second source set (avoids duplicate resources).
             inputs.dir(layout.buildDirectory.dir("rustJniLibs/android"))
@@ -413,10 +406,8 @@ tasks.named("clean") {
 }
 
 dependencies {
-    // Go libraries — flavor-specific AARs built via: cd gomobile-build && make build
-    // Full: DNSTT + Snowflake, Lite: DNSTT only (smaller binary)
+    // Go libraries (DNSTT + Snowflake and the rest), built via: cd gomobile-build && make build-full
     "fullImplementation"(files("libs/golibs-full.aar"))
-    "liteImplementation"(files("libs/golibs-lite.aar"))
 
     // Tor binary for Snowflake tunnel — libtor.so extracted from
     // info.guardianproject:tor-android:0.4.9.5 into jniLibs/

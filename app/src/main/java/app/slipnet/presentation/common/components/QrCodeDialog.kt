@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import app.slipnet.R
+import app.slipnet.util.tr
 
 fun generateQrCodeBitmap(content: String, size: Int = 512): Bitmap? {
     return try {
@@ -52,7 +54,7 @@ fun QrCodeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Share QR Code") },
+        title = { Text(tr(R.string.qr_code_dialog_share_qr_code)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -66,13 +68,13 @@ fun QrCodeDialog(
                 bitmap?.let {
                     Image(
                         bitmap = it.asImageBitmap(),
-                        contentDescription = "QR code for $profileName",
+                        contentDescription = tr(R.string.qr_code_dialog_qr_code_for, profileName),
                         modifier = Modifier.size(256.dp)
                     )
-                } ?: Text("Failed to generate QR code")
+                } ?: Text(tr(R.string.qr_code_dialog_failed_to_generate_qr_code))
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Scan this code on another device to import the profile",
+                    text = tr(R.string.qr_code_dialog_scan_this_code_on_another_device),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -80,7 +82,7 @@ fun QrCodeDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done")
+                Text(tr(R.string.qr_code_dialog_done))
             }
         }
     )

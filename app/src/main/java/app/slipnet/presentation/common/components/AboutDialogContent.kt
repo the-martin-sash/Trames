@@ -22,6 +22,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.slipnet.BuildConfig
+import app.slipnet.R
+import app.slipnet.util.tr
 
 @Composable
 fun AboutDialogContent() {
@@ -34,11 +36,11 @@ fun AboutDialogContent() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Trames v${BuildConfig.VERSION_NAME}",
+            text = tr(R.string.about_dialog_content_trames_v, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.titleMedium
         )
         Text(
-            text = "A modified version of SlipNet by Anonvector (AGPL-3.0). It tunnels your traffic through DNS, SSH, Tor, and other protocols to keep you connected when access is blocked.",
+            text = tr(R.string.about_dialog_content_a_modified_version_of_slipnet_by),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -60,7 +62,7 @@ fun AboutDialogContent() {
             }
         )
         Text(
-            text = "Based on github.com/anonvector/SlipNet",
+            text = tr(R.string.about_dialog_content_based_on_github_com_anonvector_slipnet),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable {
@@ -89,12 +91,12 @@ fun AboutDialogContent() {
 
         // Donate
         Text(
-            text = "Support SlipNet",
+            text = tr(R.string.about_dialog_content_support_slipnet),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Your donation helps keep this tool free and improving for everyone who needs it.",
+            text = tr(R.string.about_dialog_content_your_donation_helps_keep_this_tool),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -122,7 +124,7 @@ fun AboutDialogContent() {
             ) {
                 Icon(
                     Icons.Default.ContentCopy,
-                    contentDescription = "Copy address",
+                    contentDescription = tr(R.string.about_dialog_content_copy_address),
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -152,7 +154,7 @@ fun AboutDialogContent() {
             ) {
                 Icon(
                     Icons.Default.ContentCopy,
-                    contentDescription = "Copy address",
+                    contentDescription = tr(R.string.about_dialog_content_copy_address),
                     modifier = Modifier.size(18.dp)
                 )
             }

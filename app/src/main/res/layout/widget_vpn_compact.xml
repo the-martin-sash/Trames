@@ -18,9 +18,9 @@
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:layout_gravity="center"
-            android:src="@drawable/ic_vpn_key"
+            android:src="@drawable/ic_trames_glyph"
             android:tint="#FF333333"
-            android:contentDescription="VPN toggle" />
+            android:contentDescription="@string/layout_vpn_toggle" />
 
         <!-- Spinner overlay (connecting/disconnecting) -->
         <ProgressBar

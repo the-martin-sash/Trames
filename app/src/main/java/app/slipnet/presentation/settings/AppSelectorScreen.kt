@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
+import app.slipnet.R
+import app.slipnet.util.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,7 +101,7 @@ fun AppSelectorScreen(
                         TextField(
                             value = uiState.searchQuery,
                             onValueChange = { viewModel.updateSearchQuery(it) },
-                            placeholder = { Text("Search apps...") },
+                            placeholder = { Text(tr(R.string.app_selector_screen_search_apps)) },
                             singleLine = true,
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
@@ -117,21 +119,21 @@ fun AppSelectorScreen(
                             showSearch = false
                             viewModel.updateSearchQuery("")
                         }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close search")
+                            Icon(Icons.Default.Close, contentDescription = tr(R.string.app_selector_screen_close_search))
                         }
                     }
                 )
             } else {
                 TopAppBar(
-                    title = { Text("Select Apps") },
+                    title = { Text(tr(R.string.app_selector_screen_select_apps)) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.app_selector_screen_back))
                         }
                     },
                     actions = {
                         IconButton(onClick = { showSearch = true }) {
-                            Icon(Icons.Default.Search, contentDescription = "Search")
+                            Icon(Icons.Default.Search, contentDescription = tr(R.string.app_selector_screen_search))
                         }
                     }
                 )
@@ -152,16 +154,16 @@ fun AppSelectorScreen(
                 FilterChip(
                     selected = uiState.showSelectedOnly,
                     onClick = { viewModel.toggleSelectedOnly() },
-                    label = { Text("Selected") }
+                    label = { Text(tr(R.string.app_selector_screen_selected)) }
                 )
                 FilterChip(
                     selected = !uiState.showSystemApps,
                     onClick = { viewModel.toggleSystemApps() },
-                    label = { Text("Hide system") }
+                    label = { Text(tr(R.string.app_selector_screen_hide_system)) }
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = "${uiState.selectedApps.size} selected",
+                    text = tr(R.string.app_selector_screen_selected_2, uiState.selectedApps.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -200,7 +202,7 @@ fun AppSelectorScreen(
                 // Build flat list items for the LazyColumn
                 val listItems = buildList<AppListEntry> {
                     if (selectedGroup.isNotEmpty()) {
-                        add(AppListEntry.SectionHeader("Selected"))
+                        add(AppListEntry.SectionHeader(tr(R.string.app_selector_screen_selected)))
                         selectedGroup.forEach { add(AppListEntry.AppItem(it)) }
                     }
                     for (letter in sortedLetters) {

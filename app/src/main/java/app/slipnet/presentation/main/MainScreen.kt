@@ -154,6 +154,8 @@ import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import app.slipnet.R
+import app.slipnet.util.tr
 
 private fun Context.findActivity(): Activity? {
     var context = this
@@ -272,7 +274,7 @@ fun MainScreen(
                 viewModel.parseImportConfig(contents)
             } else {
                 scope.launch {
-                    snackbarHostState.showSnackbar("Invalid QR code: not a SlipNet config")
+                    snackbarHostState.showSnackbar(tr(R.string.main_screen_invalid_qr_code_not_a_trames))
                 }
             }
         }
@@ -282,10 +284,10 @@ fun MainScreen(
     uiState.exportedJson?.let { json ->
         AlertDialog(
             onDismissRequest = { viewModel.clearExportedJson() },
-            title = { Text("Export") },
+            title = { Text(tr(R.string.main_screen_export)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Config is ready to share.", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr(R.string.main_screen_config_is_ready_to_share), style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(
                         value = json,
                         onValueChange = {},
@@ -303,18 +305,18 @@ fun MainScreen(
                         putExtra(Intent.EXTRA_TEXT, json)
                         type = "text/plain"
                     }
-                    context.startActivity(Intent.createChooser(sendIntent, "Export Profile"))
+                    context.startActivity(Intent.createChooser(sendIntent, tr(R.string.main_screen_export_profile)))
                     viewModel.clearExportedJson()
-                }) { Text("Share") }
+                }) { Text(tr(R.string.main_screen_share)) }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(json))
                         viewModel.clearExportedJson()
-                        scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
-                    }) { Text("Copy") }
-                    TextButton(onClick = { viewModel.clearExportedJson() }) { Text("Cancel") }
+                        scope.launch { snackbarHostState.showSnackbar(tr(R.string.main_screen_copied_to_clipboard)) }
+                    }) { Text(tr(R.string.main_screen_copy)) }
+                    TextButton(onClick = { viewModel.clearExportedJson() }) { Text(tr(R.string.main_screen_cancel)) }
                 }
             }
         )
@@ -436,7 +438,7 @@ fun MainScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "SlipNet",
+                            text = tr(R.string.main_screen_trames),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -461,19 +463,19 @@ fun MainScreen(
                 actions = {
                     if (uiState.debugLogging) {
                         IconButton(onClick = { showLogSheet = true }) {
-                            Icon(Icons.Default.BugReport, contentDescription = "Debug Logs")
+                            Icon(Icons.Default.BugReport, contentDescription = tr(R.string.main_screen_debug_logs))
                         }
                     }
                     IconButton(onClick = { showShareDialog = true }) {
-                        Icon(Icons.Default.Share, contentDescription = "Share App")
+                        Icon(Icons.Default.Share, contentDescription = tr(R.string.main_screen_share_app))
                     }
                     IconButton(onClick = onNavigateToSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                        Icon(Icons.Default.Settings, contentDescription = tr(R.string.main_screen_settings))
                     }
                     // Overflow menu (three-dot, rightmost)
                     Box {
                         IconButton(onClick = { showOverflowMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More")
+                            Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.main_screen_more))
                         }
                         DropdownMenu(
                             expanded = showOverflowMenu,
@@ -481,7 +483,7 @@ fun MainScreen(
                         ) {
                             DropdownMenuItem(
                                 text = {
-                                    Text(if (uiState.isPingRunning) "Stop Real Ping" else "Real Ping")
+                                    Text(if (uiState.isPingRunning) tr(R.string.main_screen_stop_real_ping) else tr(R.string.main_screen_real_ping))
                                 },
                                 onClick = {
                                     showOverflowMenu = false
@@ -491,7 +493,7 @@ fun MainScreen(
                             )
                             DropdownMenuItem(
                                 text = {
-                                    Text(if (uiState.isPingRunning) "Stop Simple Ping" else "Simple Ping")
+                                    Text(if (uiState.isPingRunning) tr(R.string.main_screen_stop_simple_ping) else tr(R.string.main_screen_simple_ping))
                                 },
                                 onClick = {
                                     showOverflowMenu = false
@@ -501,7 +503,7 @@ fun MainScreen(
                             )
                             if (uiState.pingResults.isNotEmpty() && !uiState.isPingRunning) {
                                 DropdownMenuItem(
-                                    text = { Text("Clear Ping Results") },
+                                    text = { Text(tr(R.string.main_screen_clear_ping_results)) },
                                     onClick = {
                                         showOverflowMenu = false
                                         viewModel.clearPingResults()
@@ -512,7 +514,7 @@ fun MainScreen(
                             // successful measurement — otherwise there's nothing to sort by.
                             if (uiState.pingResults.values.any { it is PingResult.Success }) {
                                 DropdownMenuItem(
-                                    text = { Text("Sort by Ping") },
+                                    text = { Text(tr(R.string.main_screen_sort_by_ping)) },
                                     onClick = {
                                         showOverflowMenu = false
                                         viewModel.sortProfilesByPing()
@@ -520,7 +522,7 @@ fun MainScreen(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Export All Profiles") },
+                                text = { Text(tr(R.string.main_screen_export_all_profiles)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     viewModel.exportAllProfiles()
@@ -528,7 +530,7 @@ fun MainScreen(
                                 enabled = uiState.profiles.isNotEmpty()
                             )
                             DropdownMenuItem(
-                                text = { Text("Export All (Encrypted)") },
+                                text = { Text(tr(R.string.main_screen_export_all_encrypted)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     showExportAllEncryptedDialog = true
@@ -536,14 +538,14 @@ fun MainScreen(
                                 enabled = uiState.profiles.any { !it.isLocked }
                             )
                             DropdownMenuItem(
-                                text = { Text("Import Profiles") },
+                                text = { Text(tr(R.string.main_screen_import_profiles)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     showImportDialog = true
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete Duplicate Profiles") },
+                                text = { Text(tr(R.string.main_screen_delete_duplicate_profiles)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     showDeleteDuplicatesDialog = true
@@ -551,7 +553,7 @@ fun MainScreen(
                                 enabled = uiState.profiles.size > 1
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete All Profiles") },
+                                text = { Text(tr(R.string.main_screen_delete_all_profiles)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     showDeleteAllDialog = true
@@ -575,7 +577,7 @@ fun MainScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(end = 8.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Profile")
+                    Icon(Icons.Default.Add, contentDescription = tr(R.string.main_screen_add_profile))
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -619,12 +621,12 @@ fun MainScreen(
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
                             shape = SegmentedButtonDefaults.itemShape(0, 2)
-                        ) { Text("Profiles") }
+                        ) { Text(tr(R.string.main_screen_profiles)) }
                         SegmentedButton(
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
                             shape = SegmentedButtonDefaults.itemShape(1, 2)
-                        ) { Text("Chains") }
+                        ) { Text(tr(R.string.main_screen_chains)) }
                     }
                 }
 
@@ -666,7 +668,7 @@ fun MainScreen(
                                             if (isConnected) {
                                                 scope.launch {
                                                     snackbarHostState.showSnackbar(
-                                                        "Disconnect VPN before deleting this chain"
+                                                        tr(R.string.main_screen_disconnect_vpn_before_deleting_this_chai)
                                                     )
                                                 }
                                             } else {
@@ -700,12 +702,12 @@ fun MainScreen(
                                 modifier = Modifier.padding(32.dp)
                             ) {
                                 Text(
-                                    text = "No profiles yet",
+                                    text = tr(R.string.main_screen_no_profiles_yet),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "Tap + to add your first profile",
+                                    text = tr(R.string.main_screen_tap_to_add_your_first_profile),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -742,7 +744,7 @@ fun MainScreen(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "Pinging via Global DNS: " +
+                                        text = tr(R.string.main_screen_pinging_via_global_dns) +
                                             uiState.pingingViaGlobalDns.joinToString { "${it.host}:${it.port}" },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -781,7 +783,7 @@ fun MainScreen(
                                             if (isConnected) {
                                                 scope.launch {
                                                     snackbarHostState.showSnackbar(
-                                                        "Disconnect VPN before deleting this profile"
+                                                        tr(R.string.main_screen_disconnect_vpn_before_deleting_this_prof)
                                                     )
                                                 }
                                             } else {
@@ -845,7 +847,7 @@ fun MainScreen(
                     dragHandle = null
                 ) {
                     Text(
-                        text = "New Profile",
+                        text = tr(R.string.main_screen_new_profile),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp)
                     )
@@ -966,8 +968,8 @@ fun MainScreen(
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     AddMenuOption(
                         icon = Icons.Default.Link,
-                        title = "Chain",
-                        description = "Chain multiple profiles",
+                        title = tr(R.string.main_screen_chain),
+                        description = tr(R.string.main_screen_chain_multiple_profiles),
                         onClick = {
                             showAddMenu = false
                             onNavigateToAddChain()
@@ -975,7 +977,7 @@ fun MainScreen(
                     )
                     AddMenuOption(
                         icon = Icons.Default.FileDownload,
-                        title = "Import",
+                        title = tr(R.string.main_screen_import),
                         description = "",
                         onClick = {
                             showAddMenu = false
@@ -1027,11 +1029,11 @@ fun MainScreen(
     if (showShareDialog) {
         AlertDialog(
             onDismissRequest = { showShareDialog = false },
-            title = { Text("Share SlipNet") },
+            title = { Text(tr(R.string.main_screen_share_trames)) },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "How would you like to share the app?",
+                        tr(R.string.main_screen_how_would_you_like_to_share),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1039,15 +1041,15 @@ fun MainScreen(
                     TextButton(
                         onClick = { showShareDialog = false; shareApk(context) },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("APK File") }
+                    ) { Text(tr(R.string.main_screen_apk_file)) }
                     TextButton(
                         onClick = { showShareDialog = false; shareGithubLink(context) },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("GitHub Link") }
+                    ) { Text(tr(R.string.main_screen_github_link)) }
                     TextButton(
                         onClick = { showShareDialog = false; shareTelegramLink(context) },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Telegram Channel") }
+                    ) { Text(tr(R.string.main_screen_slipnet_telegram_channel)) }
                 }
             },
             confirmButton = {}
@@ -1058,18 +1060,18 @@ fun MainScreen(
     profileToDelete?.let { profile ->
         AlertDialog(
             onDismissRequest = { profileToDelete = null },
-            title = { Text("Delete Profile") },
-            text = { Text("Are you sure you want to delete \"${profile.name}\"?") },
+            title = { Text(tr(R.string.main_screen_delete_profile)) },
+            text = { Text(tr(R.string.main_screen_are_you_sure_you_want_to, profile.name)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.deleteProfile(profile)
                         profileToDelete = null
                     }
-                ) { Text("Delete") }
+                ) { Text(tr(R.string.main_screen_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { profileToDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { profileToDelete = null }) { Text(tr(R.string.main_screen_cancel)) }
             }
         )
     }
@@ -1078,9 +1080,9 @@ fun MainScreen(
     if (showDeleteAllDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteAllDialog = false },
-            title = { Text("Delete All Profiles") },
+            title = { Text(tr(R.string.main_screen_delete_all_profiles_2)) },
             text = {
-                Text("Are you sure you want to delete all profiles? This cannot be undone.")
+                Text(tr(R.string.main_screen_are_you_sure_you_want_to_2))
             },
             confirmButton = {
                 TextButton(
@@ -1088,10 +1090,10 @@ fun MainScreen(
                         viewModel.deleteAllProfiles()
                         showDeleteAllDialog = false
                     }
-                ) { Text("Delete All") }
+                ) { Text(tr(R.string.main_screen_delete_all)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteAllDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteAllDialog = false }) { Text(tr(R.string.main_screen_cancel)) }
             }
         )
     }
@@ -1100,9 +1102,9 @@ fun MainScreen(
     if (showDeleteDuplicatesDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDuplicatesDialog = false },
-            title = { Text("Delete Duplicate Profiles") },
+            title = { Text(tr(R.string.main_screen_delete_duplicate_profiles_2)) },
             text = {
-                Text("This will remove profiles with identical connection settings, keeping one copy of each.")
+                Text(tr(R.string.main_screen_this_will_remove_profiles_with_identical))
             },
             confirmButton = {
                 TextButton(
@@ -1110,10 +1112,10 @@ fun MainScreen(
                         viewModel.deleteDuplicateProfiles()
                         showDeleteDuplicatesDialog = false
                     }
-                ) { Text("Delete Duplicates") }
+                ) { Text(tr(R.string.main_screen_delete_duplicates)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDuplicatesDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDuplicatesDialog = false }) { Text(tr(R.string.main_screen_cancel)) }
             }
         )
     }
@@ -1139,10 +1141,9 @@ fun MainScreen(
                     }
                 }
             },
-            title = { Text("Disable Battery Optimization") },
+            title = { Text(tr(R.string.main_screen_disable_battery_optimization)) },
             text = {
-                Text("For reliable VPN operation, disable battery optimization for SlipNet. " +
-                     "Without this, Android may suspend the VPN when the screen is off.")
+                Text(tr(R.string.main_screen_for_reliable_vpn_operation_disable_batte))
             },
             confirmButton = {
                 TextButton(
@@ -1174,7 +1175,7 @@ fun MainScreen(
                             }
                         }
                     }
-                ) { Text("Disable") }
+                ) { Text(tr(R.string.main_screen_disable)) }
             },
             dismissButton = {
                 TextButton(
@@ -1195,7 +1196,7 @@ fun MainScreen(
                             }
                         }
                     }
-                ) { Text("Skip") }
+                ) { Text(tr(R.string.main_screen_skip)) }
             }
         )
     }
@@ -1204,26 +1205,26 @@ fun MainScreen(
     uiState.importPreview?.let { preview ->
         AlertDialog(
             onDismissRequest = { viewModel.cancelImport() },
-            title = { Text("Import Profiles") },
+            title = { Text(tr(R.string.main_screen_import_profiles_2)) },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "${preview.profiles.size} profile(s) found:",
+                        text = tr(R.string.main_screen_profile_s_found, preview.profiles.size),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     preview.profiles.forEach { profile ->
                         Text(
-                            text = if (profile.isLocked) "\u2022 ${profile.name} (Locked)" else "\u2022 ${profile.name}",
+                            text = if (profile.isLocked) tr(R.string.main_screen_locked, profile.name) else "\u2022 ${profile.name}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (preview.warnings.isNotEmpty()) {
                         Text(
-                            text = "Warnings:",
+                            text = tr(R.string.main_screen_warnings),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(top = 8.dp)
@@ -1239,10 +1240,10 @@ fun MainScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.confirmImport() }) { Text("Import") }
+                TextButton(onClick = { viewModel.confirmImport() }) { Text(tr(R.string.main_screen_import_2)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.cancelImport() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.cancelImport() }) { Text(tr(R.string.main_screen_cancel)) }
             }
         )
     }
@@ -1271,7 +1272,7 @@ fun MainScreen(
         } else if (!profile.isLocked) {
             AlertDialog(
                 onDismissRequest = { exportLockProfile = null },
-                title = { Text(if (exportLockMode == "qr") "Share QR Code" else "Export Profile") },
+                title = { Text(if (exportLockMode == "qr") tr(R.string.main_screen_share_qr_code) else tr(R.string.main_screen_export_profile)) },
                 text = {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -1302,7 +1303,7 @@ fun MainScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
-                                        text = "This profile contains SSH credentials. Avoid using a root account or password auth — anyone with this profile can access your server. Use a restricted user with key-based authentication instead.",
+                                        text = tr(R.string.main_screen_this_profile_contains_ssh_credentials_av),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
@@ -1316,7 +1317,7 @@ fun MainScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Lock for distribution",
+                                text = tr(R.string.main_screen_lock_for_distribution),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Switch(
@@ -1331,13 +1332,13 @@ fun MainScreen(
                             OutlinedTextField(
                                 value = exportLockPassword,
                                 onValueChange = { exportLockPassword = it },
-                                label = { Text("Lock Password") },
+                                label = { Text(tr(R.string.main_screen_lock_password)) },
                                 visualTransformation = if (exportLockPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                                 trailingIcon = {
                                     IconButton(onClick = { exportLockPasswordVisible = !exportLockPasswordVisible }) {
                                         Icon(
                                             imageVector = if (exportLockPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                            contentDescription = if (exportLockPasswordVisible) "Hide password" else "Show password"
+                                            contentDescription = if (exportLockPasswordVisible) tr(R.string.main_screen_hide_password) else tr(R.string.main_screen_show_password)
                                         )
                                     }
                                 },
@@ -1350,7 +1351,7 @@ fun MainScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Hide DNS resolver",
+                                    text = tr(R.string.main_screen_hide_dns_resolver),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Switch(
@@ -1360,7 +1361,7 @@ fun MainScreen(
                             }
                             if (exportHideResolvers) {
                                 Text(
-                                    text = "Resolver addresses will be hidden. Old app versions won't be able to import this profile.",
+                                    text = tr(R.string.main_screen_resolver_addresses_will_be_hidden_old),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1373,7 +1374,7 @@ fun MainScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Set expiration",
+                                    text = tr(R.string.main_screen_set_expiration),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Switch(
@@ -1385,7 +1386,7 @@ fun MainScreen(
                                 OutlinedTextField(
                                     value = exportLockExpiryDays,
                                     onValueChange = { exportLockExpiryDays = it.filter { c -> c.isDigit() } },
-                                    label = { Text("Expires in (days)") },
+                                    label = { Text(tr(R.string.main_screen_expires_in_days)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -1398,7 +1399,7 @@ fun MainScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Allow re-sharing",
+                                    text = tr(R.string.main_screen_allow_re_sharing),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Switch(
@@ -1411,12 +1412,12 @@ fun MainScreen(
                             OutlinedTextField(
                                 value = exportLockDeviceId,
                                 onValueChange = { exportLockDeviceId = it },
-                                label = { Text("Target Device ID (optional)") },
+                                label = { Text(tr(R.string.main_screen_target_device_id_optional)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                text = "Device ID can be found in Settings on the target device",
+                                text = tr(R.string.main_screen_device_id_can_be_found_in),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
@@ -1449,10 +1450,10 @@ fun MainScreen(
                             exportLockProfile = null
                         },
                         enabled = !exportLockEnabled || exportLockPassword.isNotBlank()
-                    ) { Text(if (exportLockMode == "qr") "Share" else "Export") }
+                    ) { Text(if (exportLockMode == "qr") tr(R.string.main_screen_share) else tr(R.string.main_screen_export)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { exportLockProfile = null }) { Text("Cancel") }
+                    TextButton(onClick = { exportLockProfile = null }) { Text(tr(R.string.main_screen_cancel)) }
                 }
             )
         }
@@ -1471,7 +1472,7 @@ fun MainScreen(
         var deviceId by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showExportAllEncryptedDialog = false },
-            title = { Text("Encrypted Export") },
+            title = { Text(tr(R.string.main_screen_encrypted_export)) },
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1480,13 +1481,13 @@ fun MainScreen(
                     OutlinedTextField(
                         value = pw,
                         onValueChange = { pw = it },
-                        label = { Text("Bundle Password") },
+                        label = { Text(tr(R.string.main_screen_bundle_password)) },
                         visualTransformation = if (pwVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { pwVisible = !pwVisible }) {
                                 Icon(
                                     imageVector = if (pwVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (pwVisible) "Hide password" else "Show password"
+                                    contentDescription = if (pwVisible) tr(R.string.main_screen_hide_password) else tr(R.string.main_screen_show_password)
                                 )
                             }
                         },
@@ -1494,20 +1495,20 @@ fun MainScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "Required to decrypt the bundle on import.",
+                        text = tr(R.string.main_screen_required_to_decrypt_the_bundle_on),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = profilePw,
                         onValueChange = { profilePw = it },
-                        label = { Text("Per-Config Password (optional)") },
+                        label = { Text(tr(R.string.main_screen_per_config_password_optional)) },
                         visualTransformation = if (profilePwVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { profilePwVisible = !profilePwVisible }) {
                                 Icon(
                                     imageVector = if (profilePwVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (profilePwVisible) "Hide password" else "Show password"
+                                    contentDescription = if (profilePwVisible) tr(R.string.main_screen_hide_password) else tr(R.string.main_screen_show_password)
                                 )
                             }
                         },
@@ -1515,7 +1516,7 @@ fun MainScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "Locks each profile after bundle decryption. Leave blank to reuse the bundle password.",
+                        text = tr(R.string.main_screen_locks_each_profile_after_bundle_decrypti),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1524,12 +1525,12 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Hide DNS resolver", style = MaterialTheme.typography.bodyMedium)
+                        Text(text = tr(R.string.main_screen_hide_dns_resolver), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = hideRes, onCheckedChange = { hideRes = it })
                     }
                     if (hideRes) {
                         Text(
-                            text = "Resolver addresses will be hidden. Old app versions won't be able to import this bundle.",
+                            text = tr(R.string.main_screen_resolver_addresses_will_be_hidden_old_2),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1539,14 +1540,14 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Set expiration", style = MaterialTheme.typography.bodyMedium)
+                        Text(text = tr(R.string.main_screen_set_expiration), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = expiry, onCheckedChange = { expiry = it })
                     }
                     if (expiry) {
                         OutlinedTextField(
                             value = expiryDays,
                             onValueChange = { expiryDays = it.filter { c -> c.isDigit() } },
-                            label = { Text("Expires in (days)") },
+                            label = { Text(tr(R.string.main_screen_expires_in_days)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1556,18 +1557,18 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Allow re-sharing", style = MaterialTheme.typography.bodyMedium)
+                        Text(text = tr(R.string.main_screen_allow_re_sharing), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = allowSharing, onCheckedChange = { allowSharing = it })
                     }
                     OutlinedTextField(
                         value = deviceId,
                         onValueChange = { deviceId = it },
-                        label = { Text("Target Device ID (optional)") },
+                        label = { Text(tr(R.string.main_screen_target_device_id_optional)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "Device ID can be found in Settings on the target device",
+                        text = tr(R.string.main_screen_device_id_can_be_found_in),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp)
@@ -1592,10 +1593,10 @@ fun MainScreen(
                         showExportAllEncryptedDialog = false
                     },
                     enabled = pw.isNotBlank()
-                ) { Text("Export") }
+                ) { Text(tr(R.string.main_screen_export)) }
             },
             dismissButton = {
-                TextButton(onClick = { showExportAllEncryptedDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showExportAllEncryptedDialog = false }) { Text(tr(R.string.main_screen_cancel)) }
             }
         )
     }
@@ -1606,17 +1607,17 @@ fun MainScreen(
         var pwVisible by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { viewModel.cancelEncryptedImport() },
-            title = { Text("Encrypted Bundle") },
+            title = { Text(tr(R.string.main_screen_encrypted_bundle)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "This bundle is password-protected. Enter the password to decrypt.",
+                        tr(R.string.main_screen_this_bundle_is_password_protected_enter),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     OutlinedTextField(
                         value = pw,
                         onValueChange = { pw = it },
-                        label = { Text("Password") },
+                        label = { Text(tr(R.string.main_screen_password)) },
                         singleLine = true,
                         visualTransformation = if (pwVisible) {
                             androidx.compose.ui.text.input.VisualTransformation.None
@@ -1627,7 +1628,7 @@ fun MainScreen(
                             IconButton(onClick = { pwVisible = !pwVisible }) {
                                 Icon(
                                     if (pwVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (pwVisible) "Hide password" else "Show password"
+                                    contentDescription = if (pwVisible) tr(R.string.main_screen_hide_password) else tr(R.string.main_screen_show_password)
                                 )
                             }
                         },
@@ -1639,10 +1640,10 @@ fun MainScreen(
                 TextButton(
                     onClick = { viewModel.parseImportConfig(encryptedInput, pw) },
                     enabled = pw.isNotEmpty()
-                ) { Text("Decrypt") }
+                ) { Text(tr(R.string.main_screen_decrypt)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.cancelEncryptedImport() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.cancelEncryptedImport() }) { Text(tr(R.string.main_screen_cancel)) }
             }
         )
     }
@@ -1654,14 +1655,14 @@ fun MainScreen(
                 showImportDialog = false
                 importText = ""
             },
-            title = { Text("Import Profiles") },
+            title = { Text(tr(R.string.main_screen_import_profiles_2)) },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Paste the config below:",
+                        text = tr(R.string.main_screen_paste_the_config_below),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     OutlinedTextField(
@@ -1684,14 +1685,14 @@ fun MainScreen(
                                     if (clip.isNotBlank()) importText = clip
                                 }
                             }
-                        ) { Text("Paste") }
+                        ) { Text(tr(R.string.main_screen_paste)) }
                         TextButton(
                             onClick = {
                                 importFileLauncher.launch(arrayOf("text/plain", "*/*"))
                                 showImportDialog = false
                                 importText = ""
                             }
-                        ) { Text("File") }
+                        ) { Text(tr(R.string.main_screen_file)) }
                         TextButton(
                             onClick = {
                                 showImportDialog = false
@@ -1703,7 +1704,7 @@ fun MainScreen(
                                     setCaptureActivity(QrScannerActivity::class.java)
                                 })
                             }
-                        ) { Text("QR Code") }
+                        ) { Text(tr(R.string.main_screen_qr_code)) }
                     }
                 }
             },
@@ -1717,7 +1718,7 @@ fun MainScreen(
                         }
                     },
                     enabled = importText.isNotBlank()
-                ) { Text("Import") }
+                ) { Text(tr(R.string.main_screen_import_2)) }
             },
             dismissButton = {
                 TextButton(
@@ -1725,7 +1726,7 @@ fun MainScreen(
                         showImportDialog = false
                         importText = ""
                     }
-                ) { Text("Cancel") }
+                ) { Text(tr(R.string.main_screen_cancel)) }
             }
         )
     }
@@ -1734,11 +1735,11 @@ fun MainScreen(
     if (uiState.showFirstLaunchAbout) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissFirstLaunchAbout() },
-            title = { Text("Welcome to SlipNet") },
+            title = { Text(tr(R.string.main_screen_welcome_to_trames)) },
             text = { AboutDialogContent() },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissFirstLaunchAbout() }) {
-                    Text("Get Started")
+                    Text(tr(R.string.main_screen_get_started))
                 }
             }
         )
@@ -1749,9 +1750,9 @@ fun MainScreen(
         val context = LocalContext.current
         AlertDialog(
             onDismissRequest = { viewModel.dismissUpdate() },
-            title = { Text("Update Available") },
+            title = { Text(tr(R.string.main_screen_update_available)) },
             text = {
-                Text("Version ${update.versionName} is available. You are on ${BuildConfig.VERSION_NAME}.")
+                Text(tr(R.string.main_screen_version_is_available_you_are_on, update.versionName, BuildConfig.VERSION_NAME))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -1762,16 +1763,16 @@ fun MainScreen(
                     )
                     context.startActivity(intent)
                 }) {
-                    Text("Download")
+                    Text(tr(R.string.main_screen_download))
                 }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = { viewModel.skipUpdate() }) {
-                        Text("Skip")
+                        Text(tr(R.string.main_screen_skip))
                     }
                     TextButton(onClick = { viewModel.dismissUpdate() }) {
-                        Text("Later")
+                        Text(tr(R.string.main_screen_later))
                     }
                 }
             }
@@ -1843,7 +1844,7 @@ private fun ChainListItem(
                     if (isConnected) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Connected",
+                            text = tr(R.string.main_screen_connected),
                             style = MaterialTheme.typography.labelSmall,
                             color = ConnectedGreen,
                             modifier = Modifier
@@ -1856,7 +1857,7 @@ private fun ChainListItem(
                     } else if (isSelected) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Selected",
+                            text = tr(R.string.main_screen_selected),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
@@ -1876,7 +1877,7 @@ private fun ChainListItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${chain.profileIds.size}-layer chain",
+                    text = tr(R.string.main_screen_layer_chain, chain.profileIds.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1891,7 +1892,7 @@ private fun ChainListItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit chain",
+                        contentDescription = tr(R.string.main_screen_edit_chain),
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1903,7 +1904,7 @@ private fun ChainListItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete chain",
+                        contentDescription = tr(R.string.main_screen_delete_chain),
                         modifier = Modifier.size(18.dp),
                         tint = if (!isConnected)
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -1982,12 +1983,12 @@ private fun ConnectionStatusStrip(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = when {
-                            isConnected && isProxyOnly -> "Proxy Active"
-                            isConnected -> "Connected"
-                            connectionState is ConnectionState.Connecting -> "Connecting..."
-                            connectionState is ConnectionState.Disconnecting -> "Disconnecting..."
-                            isError -> "Connection Failed"
-                            else -> "Not Connected"
+                            isConnected && isProxyOnly -> tr(R.string.main_screen_proxy_active)
+                            isConnected -> tr(R.string.main_screen_connected)
+                            connectionState is ConnectionState.Connecting -> tr(R.string.main_screen_connecting)
+                            connectionState is ConnectionState.Disconnecting -> tr(R.string.main_screen_disconnecting)
+                            isError -> tr(R.string.main_screen_connection_failed)
+                            else -> tr(R.string.main_screen_not_connected)
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -2002,7 +2003,7 @@ private fun ConnectionStatusStrip(
                                 connectionState.message
                             activeChain != null -> activeChain.name
                             activeProfile != null -> activeProfile.name
-                            else -> "No profile selected"
+                            else -> tr(R.string.main_screen_no_profile_selected)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isError) DisconnectedRed
@@ -2086,7 +2087,7 @@ private fun ConnectionStatusStrip(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Sleep: ${formatCountdown(sleepTimerRemainingSeconds)}",
+                            text = tr(R.string.main_screen_sleep, formatCountdown(sleepTimerRemainingSeconds)),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2097,7 +2098,7 @@ private fun ConnectionStatusStrip(
                             modifier = Modifier.height(28.dp)
                         ) {
                             Text(
-                                text = "Cancel",
+                                text = tr(R.string.main_screen_cancel),
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
@@ -2141,7 +2142,7 @@ private fun ConnectionStatusStrip(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "DNS ${dnsPoolScan.probed}/${dnsPoolScan.total} · ${dnsPoolScan.alive} alive · ${dnsPoolScan.verified}✓",
+                            text = tr(R.string.main_screen_dns_alive, dnsPoolScan.probed, dnsPoolScan.total, dnsPoolScan.alive, dnsPoolScan.verified),
                             style = MaterialTheme.typography.labelSmall,
                             color = ConnectingOrange
                         )
@@ -2172,7 +2173,7 @@ private fun ConnectionStatusStrip(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Tor: $snowflakeBootstrapProgress%",
+                            text = tr(R.string.main_screen_tor, snowflakeBootstrapProgress),
                             style = MaterialTheme.typography.labelSmall,
                             color = ConnectingOrange
                         )
@@ -2236,7 +2237,7 @@ private fun ConnectFab(
         ) {
             Icon(
                 imageVector = Icons.Default.PowerSettingsNew,
-                contentDescription = if (isConnected) "Disconnect" else "Connect",
+                contentDescription = if (isConnected) tr(R.string.main_screen_disconnect) else tr(R.string.main_screen_connect),
                 tint = when {
                     isConnected || isConnecting -> Color.White
                     hasProfile -> MaterialTheme.colorScheme.onPrimary
@@ -2320,19 +2321,19 @@ private fun AddMenuGridItem(
 private fun shareGithubLink(context: Context) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Trames")
-        putExtra(Intent.EXTRA_TEXT, "Download Trames:\nhttps://github.com/the-martin-sash/Trames/releases")
+        putExtra(Intent.EXTRA_SUBJECT, tr(R.string.main_screen_trames))
+        putExtra(Intent.EXTRA_TEXT, tr(R.string.main_screen_download_trames_https_github_com_the))
     }
-    context.startActivity(Intent.createChooser(intent, "Share Trames"))
+    context.startActivity(Intent.createChooser(intent, tr(R.string.main_screen_share_trames)))
 }
 
 private fun shareTelegramLink(context: Context) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "SlipNet VPN")
-        putExtra(Intent.EXTRA_TEXT, "Join SlipNet VPN on Telegram:\nhttps://t.me/SlipNet_app")
+        putExtra(Intent.EXTRA_SUBJECT, tr(R.string.main_screen_slipnet_vpn))
+        putExtra(Intent.EXTRA_TEXT, tr(R.string.main_screen_join_slipnet_vpn_on_telegram_https))
     }
-    context.startActivity(Intent.createChooser(intent, "Share SlipNet"))
+    context.startActivity(Intent.createChooser(intent, tr(R.string.main_screen_share_slipnet)))
 }
 
 private fun shareApk(context: Context) {
@@ -2353,7 +2354,7 @@ private fun shareApk(context: Context) {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share SlipNet"))
+            context.startActivity(Intent.createChooser(intent, tr(R.string.main_screen_share_trames)))
         } else {
             val apksFile = java.io.File(sharedDir, "SlipNet-v${app.slipnet.BuildConfig.VERSION_NAME}.apks")
             java.util.zip.ZipOutputStream(apksFile.outputStream().buffered()).use { zip ->
@@ -2372,7 +2373,7 @@ private fun shareApk(context: Context) {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share SlipNet"))
+            context.startActivity(Intent.createChooser(intent, tr(R.string.main_screen_share_trames)))
         }
     } catch (_: Exception) { }
 }

@@ -114,6 +114,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import app.slipnet.domain.model.DnsTransport
 import app.slipnet.domain.model.ResolverStatus
 import app.slipnet.tunnel.GeoBypassCountry
+import app.slipnet.R
+import app.slipnet.util.tr
 
 private val WorkingGreen = Color(0xFF4CAF50)
 
@@ -162,35 +164,32 @@ fun DnsScannerScreen(
         val isE2eOnly = uiState.scanMode == ScanMode.E2E
         val dialogText = if (isE2eOnly) {
             val e2e = uiState.simpleModeE2eState
-            "E2E tested ${e2e.testedCount} of ${e2e.queuedCount} resolvers, ${e2e.passedCount} passed." +
-                " Continue from where you left off?"
+            tr(R.string.dns_scanner_screen_e2e_tested_of_resolvers_passed_continue, e2e.testedCount, e2e.queuedCount, e2e.passedCount)
         } else if (isSimple) {
             val e2e = uiState.simpleModeE2eState
             buildString {
-                append("You scanned ${ss.scannedCount} of ${ss.totalCount}${if (ss.focusRangeCount > 0) " + ${ss.focusRangeCount} neighbors" else ""} resolvers")
-                append(" and found ${ss.workingCount} working.")
+                append(tr(R.string.dns_scanner_screen_you_scanned_of_resolvers, ss.scannedCount, ss.totalCount, if (ss.focusRangeCount > 0) " + ${ss.focusRangeCount} neighbors" else ""))
+                append(tr(R.string.dns_scanner_screen_and_found_working, ss.workingCount))
                 if (e2e.testedCount > 0) {
-                    append(" E2E tested ${e2e.testedCount}, ${e2e.passedCount} passed.")
+                    append(tr(R.string.dns_scanner_screen_e2e_tested_passed, e2e.testedCount, e2e.passedCount))
                 }
-                append(" Continue from where you left off?")
+                append(tr(R.string.dns_scanner_screen_continue_from_where_you_left_off))
             }
         } else {
-            "You scanned ${ss.scannedCount} of ${ss.totalCount}${if (ss.focusRangeCount > 0) " + ${ss.focusRangeCount} neighbors" else ""} resolvers" +
-                    " and found ${ss.workingCount} working." +
-                    " Continue from where you left off?"
+            tr(R.string.dns_scanner_screen_you_scanned_of_resolvers_and_found, ss.scannedCount, ss.totalCount, if (ss.focusRangeCount > 0) " + ${ss.focusRangeCount} neighbors" else "", ss.workingCount)
         }
         AlertDialog(
             onDismissRequest = { viewModel.dismissResumeDialog() },
-            title = { Text("Continue Previous Scan?") },
+            title = { Text(tr(R.string.dns_scanner_screen_continue_previous_scan)) },
             text = { Text(dialogText) },
             confirmButton = {
                 Button(onClick = { viewModel.resumeScan() }) {
-                    Text("Continue")
+                    Text(tr(R.string.dns_scanner_screen_continue))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.startFreshScan() }) {
-                    Text("Start Fresh")
+                    Text(tr(R.string.dns_scanner_screen_start_fresh))
                 }
             }
         )
@@ -202,16 +201,16 @@ fun DnsScannerScreen(
         val e2eCount = uiState.lastScanE2ePassedIps.size
         AlertDialog(
             onDismissRequest = { viewModel.dismissLastScanIpsDialog() },
-            title = { Text("Load Last Scan IPs") },
+            title = { Text(tr(R.string.dns_scanner_screen_load_last_scan_ips)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Choose which IPs to load as the resolver list:")
+                    Text(tr(R.string.dns_scanner_screen_choose_which_ips_to_load_as))
                     FilledTonalButton(
                         onClick = { viewModel.loadLastScanWorkingIps() },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Working IPs ($workingCount)")
+                        Text(tr(R.string.dns_scanner_screen_working_ips, workingCount))
                     }
                     FilledTonalButton(
                         onClick = { viewModel.loadLastScanE2ePassedIps() },
@@ -219,14 +218,14 @@ fun DnsScannerScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("E2E Passed IPs ($e2eCount)")
+                        Text(tr(R.string.dns_scanner_screen_e2e_passed_ips, e2eCount))
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissLastScanIpsDialog() }) {
-                    Text("Cancel")
+                    Text(tr(R.string.dns_scanner_screen_cancel))
                 }
             }
         )
@@ -237,10 +236,10 @@ fun DnsScannerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("DNS Scanner") },
+                title = { Text(tr(R.string.dns_scanner_screen_dns_scanner)) },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.stopAll(); onNavigateBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.dns_scanner_screen_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -438,14 +437,14 @@ private fun HeroCard() {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Find Working Resolvers",
+                    text = tr(R.string.dns_scanner_screen_find_working_resolvers),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Scan DNS servers to find ones that work without censorship.",
+                    text = tr(R.string.dns_scanner_screen_scan_dns_servers_to_find_ones),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                 )
@@ -464,14 +463,14 @@ private fun ActionSection(
     onViewResults: () -> Unit
 ) {
     val buttonLabel = when (scanMode) {
-        ScanMode.SIMPLE -> "Start Simple Scan"
-        ScanMode.E2E -> "Start E2E Scan"
-        else -> "Start Scan"
+        ScanMode.SIMPLE -> tr(R.string.dns_scanner_screen_start_simple_scan)
+        ScanMode.E2E -> tr(R.string.dns_scanner_screen_start_e2e_scan)
+        else -> tr(R.string.dns_scanner_screen_start_scan)
     }
     val resultsLabel = when (scanMode) {
-        ScanMode.SIMPLE, ScanMode.E2E -> "View Results ($workingCount passed)"
-        ScanMode.PRISM -> "View Results ($workingCount verified)"
-        else -> "View Results ($workingCount working)"
+        ScanMode.SIMPLE, ScanMode.E2E -> tr(R.string.dns_scanner_screen_view_results_passed, workingCount)
+        ScanMode.PRISM -> tr(R.string.dns_scanner_screen_view_results_verified, workingCount)
+        else -> tr(R.string.dns_scanner_screen_view_results_working, workingCount)
     }
 
     Column(
@@ -544,7 +543,7 @@ private fun ScanModeToggle(
                     selected = scanMode == ScanMode.SIMPLE,
                     onClick = { onModeChange(ScanMode.SIMPLE) },
                     enabled = enabled,
-                    label = { Text("Simple") },
+                    label = { Text(tr(R.string.dns_scanner_screen_simple)) },
                     leadingIcon = if (scanMode == ScanMode.SIMPLE) {
                         { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                     } else null,
@@ -559,7 +558,7 @@ private fun ScanModeToggle(
                 selected = scanMode == ScanMode.ADVANCED,
                 onClick = { onModeChange(ScanMode.ADVANCED) },
                 enabled = enabled,
-                label = { Text("Advanced") },
+                label = { Text(tr(R.string.dns_scanner_screen_advanced)) },
                 leadingIcon = if (scanMode == ScanMode.ADVANCED) {
                     { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                 } else null,
@@ -610,7 +609,7 @@ private fun ScanModeToggle(
             val textStyle = MaterialTheme.typography.bodySmall
             val annotated = buildAnnotatedString {
                 withStyle(SpanStyle(color = textColor, fontSize = textStyle.fontSize)) {
-                    append("Server-verified scan: only resolvers that cryptographically prove they reach your specific server are shown. Requires ")
+                    append(tr(R.string.dns_scanner_screen_server_verified_scan_only_resolvers_that))
                 }
                 pushStringAnnotation(tag = "URL", annotation = "https://github.com/anonvector/slipgate")
                 withStyle(SpanStyle(color = linkColor, fontSize = textStyle.fontSize)) {
@@ -618,7 +617,7 @@ private fun ScanModeToggle(
                 }
                 pop()
                 withStyle(SpanStyle(color = textColor, fontSize = textStyle.fontSize)) {
-                    append(" installed on your server.")
+                    append(tr(R.string.dns_scanner_screen_installed_on_your_server))
                 }
             }
             ClickableText(
@@ -632,9 +631,9 @@ private fun ScanModeToggle(
         } else {
             Text(
                 text = when (scanMode) {
-                    ScanMode.SIMPLE -> "Scans DNS resolvers and automatically tests each one through the tunnel. Only resolvers that pass the tunnel test are shown."
-                    ScanMode.E2E -> "Tests each resolver directly through the tunnel, skipping DNS compatibility checks. Slower but tests real connectivity."
-                    else -> "Scan DNS resolvers first, then optionally run tunnel test separately."
+                    ScanMode.SIMPLE -> tr(R.string.dns_scanner_screen_scans_dns_resolvers_and_automatically_te)
+                    ScanMode.E2E -> tr(R.string.dns_scanner_screen_tests_each_resolver_directly_through_the)
+                    else -> tr(R.string.dns_scanner_screen_scan_dns_resolvers_first_then_optionally)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -699,7 +698,7 @@ private fun ConfigurationSection(
         ) {
             SectionHeader(
                 icon = Icons.Default.Settings,
-                title = "Configuration"
+                title = tr(R.string.dns_scanner_screen_configuration)
             )
 
             // Prism/E2E modes use the profile's tunnel domain — hide the editable field.
@@ -707,9 +706,9 @@ private fun ConfigurationSection(
                 OutlinedTextField(
                     value = testDomain,
                     onValueChange = onTestDomainChange,
-                    label = { Text("Test Domain") },
+                    label = { Text(tr(R.string.dns_scanner_screen_test_domain)) },
                     placeholder = {
-                        Text(if (isProfileLocked) "Profile domain (default)" else "google.com")
+                        Text(if (isProfileLocked) tr(R.string.dns_scanner_screen_profile_domain_default) else "google.com")
                     },
                     leadingIcon = {
                         Icon(
@@ -720,8 +719,8 @@ private fun ConfigurationSection(
                     },
                     supportingText = {
                         Text(
-                            if (isProfileLocked && testDomain.isBlank()) "Using profile domain — enter a domain to override"
-                            else "Domain used to test if resolvers work"
+                            if (isProfileLocked && testDomain.isBlank()) tr(R.string.dns_scanner_screen_using_profile_domain_enter_a_domain)
+                            else tr(R.string.dns_scanner_screen_domain_used_to_test_if_resolvers)
                         )
                     },
                     singleLine = true,
@@ -735,7 +734,7 @@ private fun ConfigurationSection(
                 OutlinedTextField(
                     value = scanPort,
                     onValueChange = onScanPortChange,
-                    label = { Text("Resolver Port") },
+                    label = { Text(tr(R.string.dns_scanner_screen_resolver_port)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -749,9 +748,9 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = e2eTimeoutMs,
                         onValueChange = { onE2eTimeoutChange(it.filter { c -> c.isDigit() }) },
-                        label = { Text("E2E Timeout") },
+                        label = { Text(tr(R.string.dns_scanner_screen_e2e_timeout)) },
                         suffix = { Text("ms") },
-                        supportingText = { Text("Timeout per resolver") },
+                        supportingText = { Text(tr(R.string.dns_scanner_screen_timeout_per_resolver)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -761,8 +760,8 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = e2eConcurrency,
                         onValueChange = { onE2eConcurrencyChange(it.filter { c -> c.isDigit() }.take(2)) },
-                        label = { Text("Workers") },
-                        supportingText = { Text("1-10, Slip. max 1") },
+                        label = { Text(tr(R.string.dns_scanner_screen_workers)) },
+                        supportingText = { Text(tr(R.string.dns_scanner_screen_1_10_slip_max_1)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -777,11 +776,11 @@ private fun ConfigurationSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "HTTP/SSH verification",
+                            text = tr(R.string.dns_scanner_screen_http_ssh_verification),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "Verify HTTP connectivity through the tunnel (adds ~1-5s per resolver).",
+                            text = tr(R.string.dns_scanner_screen_verify_http_connectivity_through_the_tun),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -795,7 +794,7 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = testUrl,
                         onValueChange = onTestUrlChange,
-                        label = { Text("Test URL (E2E)") },
+                        label = { Text(tr(R.string.dns_scanner_screen_test_url_e2e)) },
                         placeholder = { Text("http://www.gstatic.com/generate_204") },
                         leadingIcon = {
                             Icon(
@@ -804,7 +803,7 @@ private fun ConfigurationSection(
                                 modifier = Modifier.size(20.dp)
                             )
                         },
-                        supportingText = { Text("URL for tunnel connectivity test") },
+                        supportingText = { Text(tr(R.string.dns_scanner_screen_url_for_tunnel_connectivity_test)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
@@ -818,7 +817,7 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = scanPort,
                         onValueChange = onScanPortChange,
-                        label = { Text("Port") },
+                        label = { Text(tr(R.string.dns_scanner_screen_port)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(0.7f),
@@ -829,7 +828,7 @@ private fun ConfigurationSection(
                         OutlinedTextField(
                             value = timeoutMs,
                             onValueChange = onTimeoutChange,
-                            label = { Text("Timeout") },
+                            label = { Text(tr(R.string.dns_scanner_screen_timeout)) },
                             suffix = { Text("ms") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
@@ -841,7 +840,7 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = concurrency,
                         onValueChange = onConcurrencyChange,
-                        label = { Text("Workers") },
+                        label = { Text(tr(R.string.dns_scanner_screen_workers)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(0.8f),
@@ -855,7 +854,7 @@ private fun ConfigurationSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Transport",
+                        text = tr(R.string.dns_scanner_screen_transport),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     ScanTransportMode.entries.forEach { mode ->
@@ -892,7 +891,7 @@ private fun ConfigurationSection(
                             tint = MaterialTheme.colorScheme.tertiary
                         )
                         Text(
-                            text = "Profile uses ${profileDnsTransport?.displayName} — E2E will test with ${profileDnsTransport?.displayName}, stage 1 with ${scanTransport.displayName}",
+                            text = tr(R.string.dns_scanner_screen_profile_uses_e2e_will_test_with, profileDnsTransport?.displayName, profileDnsTransport?.displayName, scanTransport.displayName),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.tertiary
                         )
@@ -908,8 +907,8 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = prismProbeCount,
                         onValueChange = onPrismProbeCountChange,
-                        label = { Text("Probes") },
-                        supportingText = { Text("Requests per resolver") },
+                        label = { Text(tr(R.string.dns_scanner_screen_probes)) },
+                        supportingText = { Text(tr(R.string.dns_scanner_screen_requests_per_resolver)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -919,8 +918,8 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = prismPassThreshold,
                         onValueChange = onPrismPassThresholdChange,
-                        label = { Text("Pass threshold") },
-                        supportingText = { Text("Min to pass") },
+                        label = { Text(tr(R.string.dns_scanner_screen_pass_threshold)) },
+                        supportingText = { Text(tr(R.string.dns_scanner_screen_min_to_pass)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -937,14 +936,14 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = prismTimeoutMs,
                         onValueChange = { onPrismTimeoutChange(it.filter { c -> c.isDigit() }) },
-                        label = { Text("Timeout (per resolver)") },
+                        label = { Text(tr(R.string.dns_scanner_screen_timeout_per_resolver_2)) },
                         suffix = { Text("ms") },
                         isError = perProbeTooLow,
                         supportingText = {
                             if (perProbeTooLow) {
-                                Text("${rawPerProbe}ms per probe — min 200ms required")
+                                Text(tr(R.string.dns_scanner_screen_ms_per_probe_min_200ms_required, rawPerProbe))
                             } else {
-                                Text("${rawPerProbe}ms per probe")
+                                Text(tr(R.string.dns_scanner_screen_ms_per_probe, rawPerProbe))
                             }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -956,9 +955,9 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = prismResponseSize,
                         onValueChange = onPrismResponseSizeChange,
-                        label = { Text("Response size") },
+                        label = { Text(tr(R.string.dns_scanner_screen_response_size)) },
                         suffix = { Text("B") },
-                        supportingText = { Text("0 = server default") },
+                        supportingText = { Text(tr(R.string.dns_scanner_screen_0_server_default)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -972,9 +971,9 @@ private fun ConfigurationSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Pre-filter dead resolvers", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr(R.string.dns_scanner_screen_pre_filter_dead_resolvers), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = "Quick DNS check to skip dead IPs before prism probes (uses test domain)",
+                            text = tr(R.string.dns_scanner_screen_quick_dns_check_to_skip_dead),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -989,9 +988,9 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = prismPrefilterTimeoutMs,
                         onValueChange = { onPrismPrefilterTimeoutChange(it.filter { c -> c.isDigit() }) },
-                        label = { Text("Pre-filter timeout") },
+                        label = { Text(tr(R.string.dns_scanner_screen_pre_filter_timeout)) },
                         suffix = { Text("ms") },
-                        supportingText = { Text("Min 500ms") },
+                        supportingText = { Text(tr(R.string.dns_scanner_screen_min_500ms)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -1002,9 +1001,9 @@ private fun ConfigurationSection(
                 OutlinedTextField(
                     value = e2eTimeoutMs,
                     onValueChange = { onE2eTimeoutChange(it.filter { c -> c.isDigit() }) },
-                    label = { Text("E2E Timeout") },
+                    label = { Text(tr(R.string.dns_scanner_screen_e2e_timeout)) },
                     suffix = { Text("ms") },
-                    supportingText = { Text("Timeout per resolver for tunnel test") },
+                    supportingText = { Text(tr(R.string.dns_scanner_screen_timeout_per_resolver_for_tunnel_test)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -1015,7 +1014,7 @@ private fun ConfigurationSection(
                     onClick = onResetPrismSettings,
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("Reset to defaults")
+                    Text(tr(R.string.dns_scanner_screen_reset_to_defaults))
                 }
             }
 
@@ -1037,7 +1036,7 @@ private fun ConfigurationSection(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Shuffle IP list",
+                            text = tr(R.string.dns_scanner_screen_shuffle_ip_list),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -1065,7 +1064,7 @@ private fun ConfigurationSection(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Test nearby IPs (/24 subnet)",
+                                text = tr(R.string.dns_scanner_screen_test_nearby_ips_24_subnet),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -1075,7 +1074,7 @@ private fun ConfigurationSection(
                         )
                     }
                     Text(
-                        text = "When a working IP is found, also tests all 256 IPs in its /24 subnet. Only applies to country and custom range scans.",
+                        text = tr(R.string.dns_scanner_screen_when_a_working_ip_is_found),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1090,11 +1089,11 @@ private fun ConfigurationSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "HTTP/SSH verification",
+                            text = tr(R.string.dns_scanner_screen_http_ssh_verification),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "Verify HTTP connectivity through the tunnel (adds ~1–5s per resolver).",
+                            text = tr(R.string.dns_scanner_screen_verify_http_connectivity_through_the_tun_2),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1108,7 +1107,7 @@ private fun ConfigurationSection(
                     OutlinedTextField(
                         value = testUrl,
                         onValueChange = onTestUrlChange,
-                        label = { Text("Test URL (E2E)") },
+                        label = { Text(tr(R.string.dns_scanner_screen_test_url_e2e)) },
                         placeholder = { Text("http://www.gstatic.com/generate_204") },
                         leadingIcon = {
                             Icon(
@@ -1117,7 +1116,7 @@ private fun ConfigurationSection(
                                 modifier = Modifier.size(20.dp)
                             )
                         },
-                        supportingText = { Text("URL for tunnel connectivity test") },
+                        supportingText = { Text(tr(R.string.dns_scanner_screen_url_for_tunnel_connectivity_test)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
@@ -1130,7 +1129,7 @@ private fun ConfigurationSection(
                 OutlinedTextField(
                     value = e2eTimeoutMs,
                     onValueChange = { onE2eTimeoutChange(it.filter { c -> c.isDigit() }) },
-                    label = { Text("E2E Timeout (ms)") },
+                    label = { Text(tr(R.string.dns_scanner_screen_e2e_timeout_ms)) },
                     placeholder = { Text("10000") },
                     leadingIcon = {
                         Icon(
@@ -1139,7 +1138,7 @@ private fun ConfigurationSection(
                             modifier = Modifier.size(20.dp)
                         )
                     },
-                    supportingText = { Text("Timeout per resolver for tunnel test") },
+                    supportingText = { Text(tr(R.string.dns_scanner_screen_timeout_per_resolver_for_tunnel_test)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -1147,7 +1146,7 @@ private fun ConfigurationSection(
                 OutlinedTextField(
                     value = e2eConcurrency,
                     onValueChange = { onE2eConcurrencyChange(it.filter { c -> c.isDigit() }.take(2)) },
-                    label = { Text("E2E Concurrency") },
+                    label = { Text(tr(R.string.dns_scanner_screen_e2e_concurrency)) },
                     placeholder = { Text("6") },
                     leadingIcon = {
                         Icon(
@@ -1156,7 +1155,7 @@ private fun ConfigurationSection(
                             modifier = Modifier.size(20.dp)
                         )
                     },
-                    supportingText = { Text("Parallel tunnel tests (1-10, Slipstream max 1)") },
+                    supportingText = { Text(tr(R.string.dns_scanner_screen_parallel_tunnel_tests_1_10_slipstream)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -1251,7 +1250,7 @@ private fun ResolverListSection(
         ) {
             SectionHeader(
                 icon = Icons.Default.Storage,
-                title = "Resolver List"
+                title = tr(R.string.dns_scanner_screen_resolver_list)
             )
 
             // Resolver count row
@@ -1284,18 +1283,18 @@ private fun ResolverListSection(
 
                 Column {
                     Text(
-                        text = "$resolverCount resolvers",
+                        text = tr(R.string.dns_scanner_screen_resolvers, resolverCount),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = when (listSource) {
-                            ListSource.DEFAULT -> "Built-in list"
-                            ListSource.IMPORTED -> if (importedFileName != null) "Imported: $importedFileName" else "Imported from file"
-                            ListSource.COUNTRY_RANGE -> "${selectedCountry.displayName} IP range ($effectiveSampleCount random IPs)"
-                            ListSource.CUSTOM_RANGE -> "Custom range ($resolverCount IPs)"
-                            ListSource.IR_DNS_RANGE -> "IR DNS range ($effectiveSampleCount random IPs)"
-                            ListSource.IR_DNS_LITE_RANGE -> "IR DNS Lite ($effectiveSampleCount random IPs)"
+                            ListSource.DEFAULT -> tr(R.string.dns_scanner_screen_built_in_list)
+                            ListSource.IMPORTED -> if (importedFileName != null) tr(R.string.dns_scanner_screen_imported, importedFileName) else tr(R.string.dns_scanner_screen_imported_from_file)
+                            ListSource.COUNTRY_RANGE -> tr(R.string.dns_scanner_screen_ip_range_random_ips, selectedCountry.displayName, effectiveSampleCount)
+                            ListSource.CUSTOM_RANGE -> tr(R.string.dns_scanner_screen_custom_range_ips, resolverCount)
+                            ListSource.IR_DNS_RANGE -> tr(R.string.dns_scanner_screen_ir_dns_range_random_ips, effectiveSampleCount)
+                            ListSource.IR_DNS_LITE_RANGE -> tr(R.string.dns_scanner_screen_ir_dns_lite_random_ips, effectiveSampleCount)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1322,7 +1321,7 @@ private fun ResolverListSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Default", maxLines = 1)
+                    Text(tr(R.string.dns_scanner_screen_default), maxLines = 1)
                 }
 
                 OutlinedButton(
@@ -1340,7 +1339,7 @@ private fun ResolverListSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Import", maxLines = 1)
+                    Text(tr(R.string.dns_scanner_screen_import), maxLines = 1)
                 }
             }
 
@@ -1369,7 +1368,7 @@ private fun ResolverListSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Country", maxLines = 1)
+                    Text(tr(R.string.dns_scanner_screen_country), maxLines = 1)
                 }
 
                 OutlinedButton(
@@ -1393,7 +1392,7 @@ private fun ResolverListSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Custom", maxLines = 1)
+                    Text(tr(R.string.dns_scanner_screen_custom), maxLines = 1)
                 }
             }
 
@@ -1466,12 +1465,12 @@ private fun ResolverListSection(
                             OutlinedTextField(
                                 value = customRangeInput,
                                 onValueChange = onCustomRangeInputChange,
-                                label = { Text("IP Ranges") },
+                                label = { Text(tr(R.string.dns_scanner_screen_ip_ranges)) },
                                 placeholder = { Text("8.8.8.0/24\n1.1.1.1-1.1.1.10\n9.9.9.9\n1.2.3.4:53,5.6.7.8:53") },
                                 supportingText = {
                                     Text(
-                                        if (customRangePreviewCount > 0) "~%,d IPs \u2022 CIDR, range, comma-separated, or single IP".format(customRangePreviewCount)
-                                        else "CIDR, range, comma-separated, or single IP"
+                                        if (customRangePreviewCount > 0) tr(R.string.dns_scanner_screen_d_ips_cidr_range_comma_separated).format(customRangePreviewCount)
+                                        else tr(R.string.dns_scanner_screen_cidr_range_comma_separated_or_single)
                                     )
                                 },
                                 modifier = Modifier
@@ -1500,7 +1499,7 @@ private fun ResolverListSection(
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text("Load IPs")
+                                Text(tr(R.string.dns_scanner_screen_load_ips))
                             }
 
                             AnimatedVisibility(
@@ -1521,7 +1520,7 @@ private fun ResolverListSection(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Start Scan", fontWeight = FontWeight.SemiBold)
+                                    Text(tr(R.string.dns_scanner_screen_start_scan), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -1534,7 +1533,7 @@ private fun ResolverListSection(
                             // Country selector
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Country",
+                                    text = tr(R.string.dns_scanner_screen_country),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1566,24 +1565,24 @@ private fun ResolverListSection(
                                 ) {
                                     Column {
                                         Text(
-                                            text = "${cidrGroups.sumOf { it.rangeCount }} ranges",
+                                            text = tr(R.string.dns_scanner_screen_ranges, cidrGroups.sumOf { it.rangeCount }),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = "%,d total IPs".format(countryTotalIps),
+                                            text = tr(R.string.dns_scanner_screen_d_total_ips).format(countryTotalIps),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
-                                            text = "${selectedOctets.size}/${cidrGroups.size} groups",
+                                            text = tr(R.string.dns_scanner_screen_groups, selectedOctets.size, cidrGroups.size),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = "%,d selected IPs".format(selectedTotalIps),
+                                            text = tr(R.string.dns_scanner_screen_d_selected_ips).format(selectedTotalIps),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -1594,7 +1593,7 @@ private fun ResolverListSection(
                             // Sample count selector
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Sample Size",
+                                    text = tr(R.string.dns_scanner_screen_sample_size),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1612,14 +1611,14 @@ private fun ResolverListSection(
                                     OptionChip(
                                         selected = useCustomSampleCount,
                                         onClick = { onUseCustomSampleCount(true) },
-                                        label = "Custom"
+                                        label = tr(R.string.dns_scanner_screen_custom)
                                     )
                                 }
                                 AnimatedVisibility(visible = useCustomSampleCount) {
                                     OutlinedTextField(
                                         value = customSampleCountText,
                                         onValueChange = onCustomSampleCountChange,
-                                        label = { Text("Count") },
+                                        label = { Text(tr(R.string.dns_scanner_screen_count)) },
                                         placeholder = { Text("e.g. 3000") },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
@@ -1628,7 +1627,7 @@ private fun ResolverListSection(
                                         trailingIcon = if (selectedTotalIps > 0) {
                                             {
                                                 Text(
-                                                    text = "Max",
+                                                    text = tr(R.string.dns_scanner_screen_max),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier
@@ -1669,20 +1668,20 @@ private fun ResolverListSection(
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                text = "IP Range Groups (${selectedOctets.size}/${cidrGroups.size} selected)",
+                                                text = tr(R.string.dns_scanner_screen_ip_range_groups_selected, selectedOctets.size, cidrGroups.size),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(
-                                                text = "All",
+                                                text = tr(R.string.dns_scanner_screen_all),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.clickable { onSelectAllOctets() }
                                             )
                                             Text(
-                                                text = "None",
+                                                text = tr(R.string.dns_scanner_screen_none),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.clickable { onDeselectAllOctets() }
@@ -1729,7 +1728,7 @@ private fun ResolverListSection(
                                                             modifier = Modifier.width(80.dp)
                                                         )
                                                         Text(
-                                                            text = "${group.rangeCount} ranges",
+                                                            text = tr(R.string.dns_scanner_screen_ranges, group.rangeCount),
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.weight(1f)
@@ -1767,7 +1766,7 @@ private fun ResolverListSection(
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text("Generate $effectiveSampleCount ${selectedCountry.displayName} IPs")
+                                Text(tr(R.string.dns_scanner_screen_generate_ips, effectiveSampleCount, selectedCountry.displayName))
                             }
 
                             // Start Scan button after generation
@@ -1789,7 +1788,7 @@ private fun ResolverListSection(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Start Scan", fontWeight = FontWeight.SemiBold)
+                                    Text(tr(R.string.dns_scanner_screen_start_scan), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -1813,24 +1812,24 @@ private fun ResolverListSection(
                                 ) {
                                     Column {
                                         Text(
-                                            text = "${cidrGroups.sumOf { it.rangeCount }} ranges",
+                                            text = tr(R.string.dns_scanner_screen_ranges, cidrGroups.sumOf { it.rangeCount }),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = "%,d total IPs".format(countryTotalIps),
+                                            text = tr(R.string.dns_scanner_screen_d_total_ips).format(countryTotalIps),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
-                                            text = "${selectedOctets.size}/${cidrGroups.size} groups",
+                                            text = tr(R.string.dns_scanner_screen_groups, selectedOctets.size, cidrGroups.size),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = "%,d selected IPs".format(selectedTotalIps),
+                                            text = tr(R.string.dns_scanner_screen_d_selected_ips).format(selectedTotalIps),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -1862,20 +1861,20 @@ private fun ResolverListSection(
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                text = "IP Range Groups (${selectedOctets.size}/${cidrGroups.size} selected)",
+                                                text = tr(R.string.dns_scanner_screen_ip_range_groups_selected, selectedOctets.size, cidrGroups.size),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(
-                                                text = "All",
+                                                text = tr(R.string.dns_scanner_screen_all),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.clickable { onSelectAllOctets() }
                                             )
                                             Text(
-                                                text = "None",
+                                                text = tr(R.string.dns_scanner_screen_none),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.clickable { onDeselectAllOctets() }
@@ -1922,7 +1921,7 @@ private fun ResolverListSection(
                                                             modifier = Modifier.width(80.dp)
                                                         )
                                                         Text(
-                                                            text = "${group.rangeCount} ranges",
+                                                            text = tr(R.string.dns_scanner_screen_ranges, group.rangeCount),
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.weight(1f)
@@ -1943,7 +1942,7 @@ private fun ResolverListSection(
                             // Sample count selector
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Sample Size",
+                                    text = tr(R.string.dns_scanner_screen_sample_size),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1961,14 +1960,14 @@ private fun ResolverListSection(
                                     OptionChip(
                                         selected = useCustomSampleCount,
                                         onClick = { onUseCustomSampleCount(true) },
-                                        label = "Custom"
+                                        label = tr(R.string.dns_scanner_screen_custom)
                                     )
                                 }
                                 AnimatedVisibility(visible = useCustomSampleCount) {
                                     OutlinedTextField(
                                         value = customSampleCountText,
                                         onValueChange = onCustomSampleCountChange,
-                                        label = { Text("Count") },
+                                        label = { Text(tr(R.string.dns_scanner_screen_count)) },
                                         placeholder = { Text("e.g. 3000") },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
@@ -1977,7 +1976,7 @@ private fun ResolverListSection(
                                         trailingIcon = if (selectedTotalIps > 0) {
                                             {
                                                 Text(
-                                                    text = "Max",
+                                                    text = tr(R.string.dns_scanner_screen_max),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier
@@ -2014,7 +2013,7 @@ private fun ResolverListSection(
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text("Generate $effectiveSampleCount IR DNS IPs")
+                                Text(tr(R.string.dns_scanner_screen_generate_ir_dns_ips, effectiveSampleCount))
                             }
 
                             // Start Scan button after loading
@@ -2036,7 +2035,7 @@ private fun ResolverListSection(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Start Scan", fontWeight = FontWeight.SemiBold)
+                                    Text(tr(R.string.dns_scanner_screen_start_scan), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -2060,24 +2059,24 @@ private fun ResolverListSection(
                                 ) {
                                     Column {
                                         Text(
-                                            text = "${cidrGroups.sumOf { it.rangeCount }} ranges",
+                                            text = tr(R.string.dns_scanner_screen_ranges, cidrGroups.sumOf { it.rangeCount }),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = "%,d total IPs".format(countryTotalIps),
+                                            text = tr(R.string.dns_scanner_screen_d_total_ips).format(countryTotalIps),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
-                                            text = "${selectedOctets.size}/${cidrGroups.size} groups",
+                                            text = tr(R.string.dns_scanner_screen_groups, selectedOctets.size, cidrGroups.size),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = "%,d selected IPs".format(selectedTotalIps),
+                                            text = tr(R.string.dns_scanner_screen_d_selected_ips).format(selectedTotalIps),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -2109,20 +2108,20 @@ private fun ResolverListSection(
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                text = "IP Range Groups (${selectedOctets.size}/${cidrGroups.size} selected)",
+                                                text = tr(R.string.dns_scanner_screen_ip_range_groups_selected, selectedOctets.size, cidrGroups.size),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(
-                                                text = "All",
+                                                text = tr(R.string.dns_scanner_screen_all),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.clickable { onSelectAllOctets() }
                                             )
                                             Text(
-                                                text = "None",
+                                                text = tr(R.string.dns_scanner_screen_none),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.clickable { onDeselectAllOctets() }
@@ -2169,7 +2168,7 @@ private fun ResolverListSection(
                                                             modifier = Modifier.width(80.dp)
                                                         )
                                                         Text(
-                                                            text = "${group.rangeCount} ranges",
+                                                            text = tr(R.string.dns_scanner_screen_ranges, group.rangeCount),
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.weight(1f)
@@ -2190,7 +2189,7 @@ private fun ResolverListSection(
                             // Sample count selector
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Sample Size",
+                                    text = tr(R.string.dns_scanner_screen_sample_size),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2208,14 +2207,14 @@ private fun ResolverListSection(
                                     OptionChip(
                                         selected = useCustomSampleCount,
                                         onClick = { onUseCustomSampleCount(true) },
-                                        label = "Custom"
+                                        label = tr(R.string.dns_scanner_screen_custom)
                                     )
                                 }
                                 AnimatedVisibility(visible = useCustomSampleCount) {
                                     OutlinedTextField(
                                         value = customSampleCountText,
                                         onValueChange = onCustomSampleCountChange,
-                                        label = { Text("Count") },
+                                        label = { Text(tr(R.string.dns_scanner_screen_count)) },
                                         placeholder = { Text("e.g. 3000") },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
@@ -2224,7 +2223,7 @@ private fun ResolverListSection(
                                         trailingIcon = if (selectedTotalIps > 0) {
                                             {
                                                 Text(
-                                                    text = "Max",
+                                                    text = tr(R.string.dns_scanner_screen_max),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier
@@ -2261,7 +2260,7 @@ private fun ResolverListSection(
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text("Generate $effectiveSampleCount IR DNS Lite IPs")
+                                Text(tr(R.string.dns_scanner_screen_generate_ir_dns_lite_ips, effectiveSampleCount))
                             }
 
                             // Start Scan button after loading
@@ -2283,7 +2282,7 @@ private fun ResolverListSection(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Start Scan", fontWeight = FontWeight.SemiBold)
+                                    Text(tr(R.string.dns_scanner_screen_start_scan), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -2307,7 +2306,7 @@ private fun ResolverListSection(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Load Last Scan IPs")
+                        Text(tr(R.string.dns_scanner_screen_load_last_scan_ips))
                     }
                 }
 
@@ -2324,8 +2323,8 @@ private fun ResolverListSection(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        val label = if (savedPoolLabel != null) "$savedPoolLabel" else "Saved Pool"
-                        Text("$label ($savedPoolSize IPs)")
+                        val label = if (savedPoolLabel != null) "$savedPoolLabel" else tr(R.string.dns_scanner_screen_saved_pool)
+                        Text(tr(R.string.dns_scanner_screen_ips, label, savedPoolSize))
                     }
                 }
             }
@@ -2362,7 +2361,7 @@ private fun RecentDnsSection(
             ) {
                 SectionHeader(
                     icon = Icons.Default.History,
-                    title = "Recent DNS"
+                    title = tr(R.string.dns_scanner_screen_recent_dns)
                 )
                 if (canSelect && selectedResolvers.isNotEmpty()) {
                     Text(
@@ -2452,7 +2451,7 @@ private fun RecentDnsSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Apply Selected")
+                    Text(tr(R.string.dns_scanner_screen_apply_selected))
                 }
             }
         }

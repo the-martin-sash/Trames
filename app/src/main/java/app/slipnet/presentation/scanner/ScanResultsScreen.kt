@@ -122,6 +122,8 @@ import app.slipnet.domain.model.E2eTestResult
 import app.slipnet.domain.model.ResolverScanResult
 import app.slipnet.domain.model.ResolverStatus
 import app.slipnet.domain.model.SimpleModeE2eState
+import app.slipnet.R
+import app.slipnet.util.tr
 
 private val WorkingGreen = Color(0xFF4CAF50)
 private val CensoredOrange = Color(0xFFFF9800)
@@ -206,11 +208,11 @@ fun ScanResultsScreen(
         var inputValue by remember { mutableStateOf(prismMinProbes.toString()) }
         AlertDialog(
             onDismissRequest = { showPrismFilterDialog = false },
-            title = { Text("Filter by passed probes") },
+            title = { Text(tr(R.string.scan_results_screen_filter_by_passed_probes)) },
             text = {
                 Column {
                     Text(
-                        "Show only resolvers with at least this many passed probes. Enter 0 to show all.",
+                        tr(R.string.scan_results_screen_show_only_resolvers_with_at_least),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -218,7 +220,7 @@ fun ScanResultsScreen(
                     OutlinedTextField(
                         value = inputValue,
                         onValueChange = { inputValue = it.filter { c -> c.isDigit() } },
-                        label = { Text("Min passed probes") },
+                        label = { Text(tr(R.string.scan_results_screen_min_passed_probes)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -232,10 +234,10 @@ fun ScanResultsScreen(
                     prismMinProbes = value
                     prefs.edit().putInt("prism_min_probes", value).apply()
                     showPrismFilterDialog = false
-                }) { Text("Apply") }
+                }) { Text(tr(R.string.scan_results_screen_apply)) }
             },
             dismissButton = {
-                TextButton(onClick = { showPrismFilterDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showPrismFilterDialog = false }) { Text(tr(R.string.scan_results_screen_cancel)) }
             }
         )
     }
@@ -284,7 +286,7 @@ fun ScanResultsScreen(
         clipboard.setPrimaryClip(ClipData.newPlainText("DNS Resolvers", ips.joinToString(", ")))
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            launch { snackbarHostState.showSnackbar("Copied ${ips.size} IPs") }
+            launch { snackbarHostState.showSnackbar(tr(R.string.scan_results_screen_copied_ips, ips.size)) }
             delay(1500)
             snackbarHostState.currentSnackbarData?.dismiss()
         }
@@ -315,7 +317,7 @@ fun ScanResultsScreen(
             viewModel.saveToPool(ips, label)
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                launch { snackbarHostState.showSnackbar("Saved ${ips.size} IPs to pool") }
+                launch { snackbarHostState.showSnackbar(tr(R.string.scan_results_screen_saved_ips_to_pool, ips.size)) }
                 delay(1800)
                 snackbarHostState.currentSnackbarData?.dismiss()
             }
@@ -323,14 +325,14 @@ fun ScanResultsScreen(
 
         val isSave = action == "save"
         val titleText = when (action) {
-            "copy" -> "Copy IPs"
-            "save" -> "Save to Pool"
-            else -> "Export IPs"
+            "copy" -> tr(R.string.scan_results_screen_copy_ips)
+            "save" -> tr(R.string.scan_results_screen_save_to_pool)
+            else -> tr(R.string.scan_results_screen_export_ips)
         }
         val promptText = when (action) {
-            "copy" -> "Which IPs do you want to copy?"
-            "save" -> "Choose which IPs to save as the resolver pool:"
-            else -> "Which IPs do you want to export?"
+            "copy" -> tr(R.string.scan_results_screen_which_ips_do_you_want_to)
+            "save" -> tr(R.string.scan_results_screen_choose_which_ips_to_save_as)
+            else -> tr(R.string.scan_results_screen_which_ips_do_you_want_to_2)
         }
 
         AlertDialog(
@@ -347,7 +349,7 @@ fun ScanResultsScreen(
                                 else -> doExport(prismPassedIps)
                             }
                         }) {
-                            Text("Prism passed (${prismPassedIps.size})")
+                            Text(tr(R.string.scan_results_screen_prism_passed, prismPassedIps.size))
                         }
                     }
                     if (hasE2eResults && visibleE2eIps.isNotEmpty()) {
@@ -358,7 +360,7 @@ fun ScanResultsScreen(
                                 else -> doExport(visibleE2eIps)
                             }
                         }) {
-                            Text("E2E passed (${visibleE2eIps.size})")
+                            Text(tr(R.string.scan_results_screen_e2e_passed, visibleE2eIps.size))
                         }
                     }
                     if (visibleStage1Ips.isNotEmpty()) {
@@ -369,7 +371,7 @@ fun ScanResultsScreen(
                                 else -> doExport(visibleStage1Ips)
                             }
                         }) {
-                            Text("Stage 1 working (${visibleStage1Ips.size})")
+                            Text(tr(R.string.scan_results_screen_stage_1_working, visibleStage1Ips.size))
                         }
                     }
                     if (!isSave && selectedIps.isNotEmpty()) {
@@ -379,7 +381,7 @@ fun ScanResultsScreen(
                                 else -> doExport(selectedIps)
                             }
                         }) {
-                            Text("Selected only (${selectedIps.size})")
+                            Text(tr(R.string.scan_results_screen_selected_only, selectedIps.size))
                         }
                     }
                 }
@@ -392,14 +394,14 @@ fun ScanResultsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Scan Results",
+                        tr(R.string.scan_results_screen_scan_results),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = { onNavigateBack(); viewModel.stopAll() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.scan_results_screen_back))
                     }
                 },
                 actions = {
@@ -414,7 +416,7 @@ fun ScanResultsScreen(
                         ) {
                             Icon(
                                 if (showSearch) Icons.Default.SearchOff else Icons.Default.Search,
-                                contentDescription = if (showSearch) "Hide search" else "Search"
+                                contentDescription = if (showSearch) tr(R.string.scan_results_screen_hide_search) else tr(R.string.scan_results_screen_search)
                             )
                         }
                     }
@@ -424,14 +426,14 @@ fun ScanResultsScreen(
                         var showOverflowMenu by remember { mutableStateOf(false) }
                         Box {
                             IconButton(onClick = { showOverflowMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                                Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.scan_results_screen_more_options))
                             }
                             DropdownMenu(
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Copy") },
+                                    text = { Text(tr(R.string.scan_results_screen_copy)) },
                                     onClick = {
                                         showOverflowMenu = false
                                         when {
@@ -445,7 +447,7 @@ fun ScanResultsScreen(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share") },
+                                    text = { Text(tr(R.string.scan_results_screen_share)) },
                                     onClick = {
                                         showOverflowMenu = false
                                         when {
@@ -459,7 +461,7 @@ fun ScanResultsScreen(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Save to pool") },
+                                    text = { Text(tr(R.string.scan_results_screen_save_to_pool_2)) },
                                     onClick = {
                                         showOverflowMenu = false
                                         pendingAction = "save"
@@ -481,7 +483,7 @@ fun ScanResultsScreen(
                                 )
                             }
                         ) {
-                            Text("Apply", fontWeight = FontWeight.SemiBold)
+                            Text(tr(R.string.scan_results_screen_apply), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 },
@@ -590,7 +592,7 @@ fun ScanResultsScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Disconnect VPN to run tunnel test",
+                            text = tr(R.string.scan_results_screen_disconnect_vpn_to_run_tunnel_test),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -627,7 +629,7 @@ fun ScanResultsScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Transparent DNS interception detected \u2014 your ISP may be redirecting all DNS traffic. Results may be unreliable.",
+                            text = tr(R.string.scan_results_screen_transparent_dns_interception_detected_yo),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.weight(1f)
@@ -638,7 +640,7 @@ fun ScanResultsScreen(
                         ) {
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "Dismiss",
+                                contentDescription = tr(R.string.scan_results_screen_dismiss),
                                 tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -665,7 +667,7 @@ fun ScanResultsScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search IP...", style = MaterialTheme.typography.bodySmall) },
+                    placeholder = { Text(tr(R.string.scan_results_screen_search_ip), style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = {
                         Icon(
                             Icons.Default.Search,
@@ -676,7 +678,7 @@ fun ScanResultsScreen(
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, contentDescription = tr(R.string.scan_results_screen_clear), modifier = Modifier.size(16.dp))
                             }
                         }
                     },
@@ -795,7 +797,7 @@ fun ScanResultsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "\u2190 Swipe left to copy IP",
+                                text = tr(R.string.scan_results_screen_swipe_left_to_copy_ip),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )
@@ -812,7 +814,7 @@ fun ScanResultsScreen(
                                     if (android.os.Build.VERSION.SDK_INT < 33) {
                                         scope.launch {
                                             snackbarHostState.currentSnackbarData?.dismiss()
-                                            launch { snackbarHostState.showSnackbar("Copied ${result.host}") }
+                                            launch { snackbarHostState.showSnackbar(tr(R.string.scan_results_screen_copied, result.host)) }
                                             delay(1200)
                                             snackbarHostState.currentSnackbarData?.dismiss()
                                         }
@@ -838,14 +840,14 @@ fun ScanResultsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            "Copy",
+                                            tr(R.string.scan_results_screen_copy),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                         Icon(
                                             Icons.Default.ContentCopy,
-                                            contentDescription = "Copy IP",
+                                            contentDescription = tr(R.string.scan_results_screen_copy_ip),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -896,10 +898,10 @@ fun ScanResultsScreen(
                                 onClick = { showSortMenu = true },
                                 label = {
                                     Text(when (sortOption) {
-                                        SortOption.NONE -> "Sort"
-                                        SortOption.SPEED -> "Speed"
+                                        SortOption.NONE -> tr(R.string.scan_results_screen_sort)
+                                        SortOption.SPEED -> tr(R.string.scan_results_screen_speed)
                                         SortOption.IP -> "IP"
-                                        SortOption.SCORE -> "Score"
+                                        SortOption.SCORE -> tr(R.string.scan_results_screen_score)
                                         SortOption.E2E_SPEED -> "E2E"
                                         SortOption.PRISM_SCORE -> "Prism"
                                     })
@@ -918,16 +920,16 @@ fun ScanResultsScreen(
                                 onDismissRequest = { showSortMenu = false }
                             ) {
                                 val sortOptions = if (isPrismMode) listOfNotNull(
-                                    SortOption.NONE to "None",
-                                    SortOption.SPEED to "Speed",
+                                    SortOption.NONE to tr(R.string.scan_results_screen_none),
+                                    SortOption.SPEED to tr(R.string.scan_results_screen_speed),
                                     SortOption.IP to "IP",
-                                    SortOption.PRISM_SCORE to "Prism Score",
+                                    SortOption.PRISM_SCORE to tr(R.string.scan_results_screen_prism_score),
                                     if (hasE2eResults) SortOption.E2E_SPEED to "E2E" else null
                                 ) else listOf(
-                                    SortOption.NONE to "None",
-                                    SortOption.SPEED to "Speed",
+                                    SortOption.NONE to tr(R.string.scan_results_screen_none),
+                                    SortOption.SPEED to tr(R.string.scan_results_screen_speed),
                                     SortOption.IP to "IP",
-                                    SortOption.SCORE to "Score",
+                                    SortOption.SCORE to tr(R.string.scan_results_screen_score),
                                     SortOption.E2E_SPEED to "E2E"
                                 )
                                 sortOptions.forEach { (option, label) ->
@@ -952,7 +954,7 @@ fun ScanResultsScreen(
                             FilterChip(
                                 selected = prismMinProbes > 0,
                                 onClick = { showPrismFilterDialog = true },
-                                label = { Text(if (prismMinProbes > 0) "Probes ${prismMinProbes}+" else "All probes") },
+                                label = { Text(if (prismMinProbes > 0) tr(R.string.scan_results_screen_probes, prismMinProbes) else tr(R.string.scan_results_screen_all_probes)) },
                                 trailingIcon = {
                                     Icon(Icons.Default.KeyboardArrowDown, null, modifier = Modifier.size(16.dp))
                                 },
@@ -969,7 +971,7 @@ fun ScanResultsScreen(
                             FilterChip(
                                 selected = true,
                                 onClick = { showFilterMenu = true },
-                                label = { Text("Score ${scoreFilter.label}") },
+                                label = { Text(tr(R.string.scan_results_screen_score_2, scoreFilter.label)) },
                                 trailingIcon = {
                                     Icon(Icons.Default.KeyboardArrowDown, null, modifier = Modifier.size(16.dp))
                                 },
@@ -985,7 +987,7 @@ fun ScanResultsScreen(
                             ) {
                                 ScoreFilter.entries.forEach { filter ->
                                     DropdownMenuItem(
-                                        text = { Text("Score ${filter.label}") },
+                                        text = { Text(tr(R.string.scan_results_screen_score_2, filter.label)) },
                                         onClick = {
                                             scoreFilter = filter
                                             prefs.edit().putString("score_filter", filter.name).apply()
@@ -1003,9 +1005,9 @@ fun ScanResultsScreen(
                         // Probe-pass filter (ADVANCED mode only): require specific DNS probes to pass
                         if (uiState.scanMode == ScanMode.ADVANCED) Box {
                             val probeLabel = when {
-                                probeFilter.isEmpty() -> "Probes"
+                                probeFilter.isEmpty() -> tr(R.string.scan_results_screen_probes_2)
                                 probeFilter.size == 1 -> probeFilter.first().label
-                                else -> "Probes ${probeFilter.size}/6"
+                                else -> tr(R.string.scan_results_screen_probes_6, probeFilter.size)
                             }
                             FilterChip(
                                 selected = probeFilter.isNotEmpty(),
@@ -1043,7 +1045,7 @@ fun ScanResultsScreen(
                                 if (probeFilter.isNotEmpty()) {
                                     HorizontalDivider()
                                     DropdownMenuItem(
-                                        text = { Text("Clear") },
+                                        text = { Text(tr(R.string.scan_results_screen_clear)) },
                                         onClick = {
                                             probeFilter = emptySet()
                                             prefs.edit().remove("probe_filter").apply()
@@ -1059,7 +1061,7 @@ fun ScanResultsScreen(
                             FilterChip(
                                 selected = showAllWorking,
                                 onClick = { showAllWorking = !showAllWorking },
-                                label = { Text("All working") },
+                                label = { Text(tr(R.string.scan_results_screen_all_working)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                                     selectedLabelColor = MaterialTheme.colorScheme.tertiary
@@ -1093,10 +1095,10 @@ private fun performExport(
             putExtra(android.content.Intent.EXTRA_STREAM, uri)
             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(android.content.Intent.createChooser(intent, "Export DNS list"))
+        context.startActivity(android.content.Intent.createChooser(intent, tr(R.string.scan_results_screen_export_dns_list)))
     } catch (e: Exception) {
         scope.launch {
-            snackbarHostState.showSnackbar("Export failed: ${e.message}")
+            snackbarHostState.showSnackbar(tr(R.string.scan_results_screen_export_failed, e.message))
         }
     }
 }
@@ -1183,19 +1185,19 @@ private fun ResultsProgressSection(
                 ) {
                     ResultsStatChip(
                         icon = Icons.Default.Dns,
-                        label = "Total",
+                        label = tr(R.string.scan_results_screen_total),
                         value = totalCount.toString(),
                         color = MaterialTheme.colorScheme.primary
                     )
                     ResultsStatChip(
                         icon = Icons.Default.Search,
-                        label = "Scanned",
+                        label = tr(R.string.scan_results_screen_scanned),
                         value = scannedCount.toString(),
                         color = MaterialTheme.colorScheme.secondary
                     )
                     ResultsStatChip(
                         icon = Icons.Default.CheckCircle,
-                        label = "Working",
+                        label = tr(R.string.scan_results_screen_working),
                         value = workingCount.toString(),
                         color = WorkingGreen
                     )
@@ -1241,7 +1243,7 @@ private fun ResultsProgressSection(
                 ) {
                     Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Stop Tunnel Test", style = MaterialTheme.typography.labelMedium)
+                    Text(tr(R.string.scan_results_screen_stop_tunnel_test), style = MaterialTheme.typography.labelMedium)
                 }
             } else if (canResumeE2e) {
                 Row(
@@ -1259,7 +1261,7 @@ private fun ResultsProgressSection(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Continue", style = MaterialTheme.typography.labelMedium)
+                        Text(tr(R.string.scan_results_screen_continue), style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
                         onClick = onStartE2eFresh,
@@ -1269,7 +1271,7 @@ private fun ResultsProgressSection(
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Restart", style = MaterialTheme.typography.labelMedium)
+                        Text(tr(R.string.scan_results_screen_restart), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             } else if (e2eComplete) {
@@ -1281,7 +1283,7 @@ private fun ResultsProgressSection(
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Re-test Tunnel", style = MaterialTheme.typography.labelMedium)
+                    Text(tr(R.string.scan_results_screen_re_test_tunnel), style = MaterialTheme.typography.labelMedium)
                 }
             } else if (e2eSupported) {
                 Button(
@@ -1297,7 +1299,7 @@ private fun ResultsProgressSection(
                     Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (canRunE2e) "Test Tunnel" else "Test Tunnel (waiting for results…)",
+                        if (canRunE2e) tr(R.string.scan_results_screen_test_tunnel) else tr(R.string.scan_results_screen_test_tunnel_waiting_for_results),
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -1371,14 +1373,14 @@ private fun E2eProgressSection(e2eScannerState: E2eScannerState, e2eConcurrency:
                         )
                     }
                     Text(
-                        text = "Tunnel Test: ${e2eScannerState.testedCount}/${e2eScannerState.totalCount}",
+                        text = tr(R.string.scan_results_screen_tunnel_test, e2eScannerState.testedCount, e2eScannerState.totalCount),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.tertiary
                     )
                     if (e2eScannerState.passedCount > 0) {
                         Text(
-                            text = "${e2eScannerState.passedCount} passed",
+                            text = tr(R.string.scan_results_screen_passed, e2eScannerState.passedCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = WorkingGreen
                         )
@@ -1451,13 +1453,13 @@ private fun SimpleModeProgressSection(
                     ) {
                         ResultsStatChip(
                             icon = Icons.Default.Search,
-                            label = "Scanned",
+                            label = tr(R.string.scan_results_screen_scanned),
                             value = "${scannerState.scannedCount}/${scannerState.totalCount}${if (scannerState.focusRangeCount > 0) " + ${scannerState.focusRangeCount}" else ""}",
                             color = MaterialTheme.colorScheme.secondary
                         )
                         ResultsStatChip(
                             icon = Icons.Default.CheckCircle,
-                            label = "Working",
+                            label = tr(R.string.scan_results_screen_working),
                             value = scannerState.workingCount.toString(),
                             color = WorkingGreen
                         )
@@ -1505,7 +1507,7 @@ private fun SimpleModeProgressSection(
                     )
                     if (simpleModeE2eState.passedCount > 0) {
                         Text(
-                            text = "${simpleModeE2eState.passedCount} passed",
+                            text = tr(R.string.scan_results_screen_passed, simpleModeE2eState.passedCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = WorkingGreen
                         )
@@ -1574,7 +1576,7 @@ private fun ResultsSelectionControls(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "$selectedCount / $maxCount selected",
+                            text = tr(R.string.scan_results_screen_selected, selectedCount, maxCount),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isLimitReached) CensoredOrange
@@ -1584,7 +1586,7 @@ private fun ResultsSelectionControls(
 
                     if (isLimitReached) {
                         Text(
-                            text = "Limit reached",
+                            text = tr(R.string.scan_results_screen_limit_reached),
                             style = MaterialTheme.typography.labelSmall,
                             color = CensoredOrange
                         )
@@ -1593,7 +1595,7 @@ private fun ResultsSelectionControls(
                     Spacer(modifier = Modifier.weight(1f))
 
                     TextButton(onClick = onClearSelection) {
-                        Text("Clear")
+                        Text(tr(R.string.scan_results_screen_clear))
                     }
                 }
 
@@ -1618,7 +1620,7 @@ private fun ActiveResolversList(activeResolvers: Map<String, String>, maxSlots: 
                     if (i < maxSlots) {
                         val entry = entries.getOrNull(i)
                         Text(
-                            text = if (entry != null) "${entry.key} - ${entry.value}" else "Waiting...",
+                            text = if (entry != null) "${entry.key} - ${entry.value}" else tr(R.string.scan_results_screen_waiting),
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                             color = if (entry != null) MaterialTheme.colorScheme.onSurfaceVariant
                                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
@@ -1649,7 +1651,7 @@ private fun ScanControlButton(
         ) {
             Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Stop", style = MaterialTheme.typography.labelMedium)
+            Text(tr(R.string.scan_results_screen_stop), style = MaterialTheme.typography.labelMedium)
         }
     } else if (canResume) {
         Button(
@@ -1660,7 +1662,7 @@ private fun ScanControlButton(
         ) {
             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Continue", style = MaterialTheme.typography.labelMedium)
+            Text(tr(R.string.scan_results_screen_continue), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -1690,19 +1692,19 @@ private fun ResultsEmptyState(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = if (isSimpleMode) "Scanning for working resolvers\u2026" else "Scanning\u2026",
+                    text = if (isSimpleMode) tr(R.string.scan_results_screen_scanning_for_working_resolvers) else tr(R.string.scan_results_screen_scanning),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = if (isSimpleMode && workingCount > 0)
-                        "$workingCount working so far, testing E2E ($e2eTestedCount tested)\u2026"
+                        tr(R.string.scan_results_screen_working_so_far_testing_e2e_tested, workingCount, e2eTestedCount)
                     else if (isSimpleMode)
-                        "Resolvers that pass the tunnel test will appear here"
+                        tr(R.string.scan_results_screen_resolvers_that_pass_the_tunnel_test)
                     else if (workingCount > 0)
-                        "$workingCount working so far, waiting for filters to match\u2026"
+                        tr(R.string.scan_results_screen_working_so_far_waiting_for_filters, workingCount)
                     else
-                        "Working resolvers will appear here",
+                        tr(R.string.scan_results_screen_working_resolvers_will_appear_here),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     textAlign = TextAlign.Center
@@ -1724,14 +1726,14 @@ private fun ResultsEmptyState(
                 }
                 Text(
                     text = if (isSimpleMode)
-                        "No resolvers passed the tunnel test"
+                        tr(R.string.scan_results_screen_no_resolvers_passed_the_tunnel_test)
                     else
-                        "No working resolvers found",
+                        tr(R.string.scan_results_screen_no_working_resolvers_found),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Try running a new scan or importing a different list",
+                    text = tr(R.string.scan_results_screen_try_running_a_new_scan_or),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     textAlign = TextAlign.Center
@@ -1954,7 +1956,7 @@ private fun E2eResultChip(e2e: E2eTestResult) {
                     color = textColor
                 )
                 Text(
-                    text = e2e.errorMessage ?: "Failed",
+                    text = e2e.errorMessage ?: tr(R.string.scan_results_screen_failed),
                     style = MaterialTheme.typography.labelSmall,
                     color = textColor,
                     maxLines = 1,
@@ -2028,12 +2030,12 @@ private fun ResultsStatusIcon(status: ResolverStatus) {
 @Composable
 private fun ResultsStatusLabel(status: ResolverStatus) {
     val (text, color) = when (status) {
-        ResolverStatus.PENDING -> "Pending" to MaterialTheme.colorScheme.outline
-        ResolverStatus.SCANNING -> "Scanning..." to MaterialTheme.colorScheme.primary
-        ResolverStatus.WORKING -> "Working" to WorkingGreen
-        ResolverStatus.CENSORED -> "Censored" to CensoredOrange
-        ResolverStatus.TIMEOUT -> "Timeout" to TimeoutGray
-        ResolverStatus.ERROR -> "Error" to ErrorRed
+        ResolverStatus.PENDING -> tr(R.string.scan_results_screen_pending) to MaterialTheme.colorScheme.outline
+        ResolverStatus.SCANNING -> tr(R.string.scan_results_screen_scanning_2) to MaterialTheme.colorScheme.primary
+        ResolverStatus.WORKING -> tr(R.string.scan_results_screen_working_2) to WorkingGreen
+        ResolverStatus.CENSORED -> tr(R.string.scan_results_screen_censored) to CensoredOrange
+        ResolverStatus.TIMEOUT -> tr(R.string.scan_results_screen_timeout) to TimeoutGray
+        ResolverStatus.ERROR -> tr(R.string.scan_results_screen_error) to ErrorRed
     }
 
     Text(

@@ -12,6 +12,7 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
+import app.slipnet.util.tr
 
 class QrScannerActivity : CaptureActivity() {
 
@@ -45,10 +46,10 @@ class QrScannerActivity : CaptureActivity() {
     private fun decodeQrFromUri(uri: android.net.Uri) {
         try {
             val inputStream = contentResolver.openInputStream(uri)
-                ?: throw Exception("Cannot open image")
+                ?: throw Exception(tr(R.string.qr_scanner_activity_cannot_open_image))
             val bitmap = BitmapFactory.decodeStream(inputStream)
             inputStream.close()
-            if (bitmap == null) throw Exception("Cannot decode image")
+            if (bitmap == null) throw Exception(tr(R.string.qr_scanner_activity_cannot_decode_image))
 
             val width = bitmap.width
             val height = bitmap.height
@@ -66,9 +67,9 @@ class QrScannerActivity : CaptureActivity() {
             setResult(RESULT_OK, intent)
             finish()
         } catch (_: com.google.zxing.NotFoundException) {
-            Toast.makeText(this, "No QR code found in image", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr(R.string.qr_scanner_activity_no_qr_code_found_in_image), Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            Toast.makeText(this, "Error reading image: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr(R.string.qr_scanner_activity_error_reading_image, e.message), Toast.LENGTH_SHORT).show()
         }
     }
 }

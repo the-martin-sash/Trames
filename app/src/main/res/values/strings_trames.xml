@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trames: strings for features added in Trames (English, default) -->
+<resources>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Follow system</string>
+    <string name="layout_pick_from_gallery">Pick from gallery</string>
+    <string name="layout_vpn_toggle">VPN toggle</string>
+    <string name="layout_vpn_status">VPN status</string>
+    <string name="layout_disconnected">Disconnected</string>
+</resources>

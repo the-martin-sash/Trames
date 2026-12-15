@@ -42,6 +42,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import app.slipnet.R
+import app.slipnet.util.tr
 
 data class DohTestResult(
     val name: String,
@@ -460,7 +462,7 @@ class EditProfileViewModel @Inject constructor(
             } else {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = "Profile not found"
+                    error = tr(R.string.edit_profile_view_model_profile_not_found)
                 )
             }
         }
@@ -851,13 +853,13 @@ class EditProfileViewModel @Inject constructor(
                 } else {
                     _uiState.value = _uiState.value.copy(
                         isRequestingBridges = false,
-                        error = "No bridges returned. Try Telegram or email instead."
+                        error = tr(R.string.edit_profile_view_model_no_bridges_returned_try_telegram_or)
                     )
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isRequestingBridges = false,
-                    error = "Could not fetch bridges: ${e.message ?: "connection failed"}. Try Telegram or email instead."
+                    error = tr(R.string.edit_profile_view_model_could_not_fetch_bridges_try_telegram, e.message ?: "connection failed")
                 )
             }
         }
@@ -1246,15 +1248,15 @@ class EditProfileViewModel @Inject constructor(
             }
         } catch (e: Exception) {
             val error = when (e) {
-                is SocketTimeoutException -> "Timeout"
-                is ConnectException -> "Connection refused"
-                is UnknownHostException -> "DNS lookup failed"
-                is SSLException -> "TLS error"
+                is SocketTimeoutException -> tr(R.string.edit_profile_view_model_timeout)
+                is ConnectException -> tr(R.string.edit_profile_view_model_connection_refused)
+                is UnknownHostException -> tr(R.string.edit_profile_view_model_dns_lookup_failed)
+                is SSLException -> tr(R.string.edit_profile_view_model_tls_error)
                 else -> {
                     // Clean up raw Java messages like "Failed to connect to /1.2.3.4:443"
-                    val msg = e.message ?: "Connection failed"
+                    val msg = e.message ?: tr(R.string.edit_profile_view_model_connection_failed)
                     if (msg.contains("/")) msg.substringAfterLast("/").let {
-                        if (it.isBlank()) "Unreachable" else it
+                        if (it.isBlank()) tr(R.string.edit_profile_view_model_unreachable) else it
                     } else msg
                 }
             }
@@ -1306,14 +1308,14 @@ class EditProfileViewModel @Inject constructor(
                     updateResolvers("$resolverIp:53")
                 } else {
                     _uiState.value = _uiState.value.copy(
-                        error = "Could not detect DNS server"
+                        error = tr(R.string.edit_profile_view_model_could_not_detect_dns_server)
                     )
                 }
                 _uiState.value = _uiState.value.copy(isAutoDetecting = false)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isAutoDetecting = false,
-                    error = "Auto-detect failed: ${e.message}"
+                    error = tr(R.string.edit_profile_view_model_auto_detect_failed, e.message)
                 )
             }
         }
@@ -1356,13 +1358,13 @@ class EditProfileViewModel @Inject constructor(
         var hasError = false
 
         if (state.name.isBlank()) {
-            _uiState.value = _uiState.value.copy(nameError = "Name is required")
+            _uiState.value = _uiState.value.copy(nameError = tr(R.string.edit_profile_view_model_name_is_required))
             hasError = true
         }
 
         val skipDomain = state.tunnelType == TunnelType.DOH || state.tunnelType == TunnelType.SNOWFLAKE || state.isVless
         if (!skipDomain && state.domain.isBlank()) {
-            _uiState.value = _uiState.value.copy(domainError = "Domain is required")
+            _uiState.value = _uiState.value.copy(domainError = tr(R.string.edit_profile_view_model_domain_is_required))
             hasError = true
         } else if (!skipDomain && state.domain.isNotBlank()) {
             val domainError = validateDomain(state.domain.trim(), state.tunnelType)
@@ -1377,10 +1379,10 @@ class EditProfileViewModel @Inject constructor(
                 (state.isDnsttOrNoizOrVaydnsBased && state.dnsTransport == DnsTransport.DOH)
         if (needsDohUrl) {
             if (state.dohUrl.isBlank()) {
-                _uiState.value = _uiState.value.copy(dohUrlError = "DoH server URL is required")
+                _uiState.value = _uiState.value.copy(dohUrlError = tr(R.string.edit_profile_view_model_doh_server_url_is_required))
                 hasError = true
             } else if (!state.dohUrl.startsWith("https://")) {
-                _uiState.value = _uiState.value.copy(dohUrlError = "URL must start with https://")
+                _uiState.value = _uiState.value.copy(dohUrlError = tr(R.string.edit_profile_view_model_url_must_start_with_https))
                 hasError = true
             }
         }
@@ -1395,7 +1397,7 @@ class EditProfileViewModel @Inject constructor(
                 (state.isSoarBased && state.soarDiscovery && state.resolvers.isBlank())
         if (!skipResolvers) {
             if (state.resolvers.isBlank()) {
-                _uiState.value = _uiState.value.copy(resolversError = "At least one resolver is required")
+                _uiState.value = _uiState.value.copy(resolversError = tr(R.string.edit_profile_view_model_at_least_one_resolver_is_required))
                 hasError = true
             } else {
                 val resolversError = validateResolvers(state.resolvers)
@@ -1418,7 +1420,7 @@ class EditProfileViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     soarDiscoveryCustomError = it,
                     soarDiscoveryError = if (state.soarDiscovery) null else
-                        "The custom discovery list has an error: turn on discovery to fix it"
+                        tr(R.string.edit_profile_view_model_the_custom_discovery_list_has_an)
                 )
                 hasError = true
             }
@@ -1429,7 +1431,7 @@ class EditProfileViewModel @Inject constructor(
         if (!forScanner && state.isSoarBased && !state.soarDiscovery &&
             state.resolversHidden && !state.useCustomResolver && state.defaultResolversList.isEmpty()
         ) {
-            _uiState.value = _uiState.value.copy(soarDiscoveryError = "This profile has no resolvers: turn on discovery or use a custom resolver")
+            _uiState.value = _uiState.value.copy(soarDiscoveryError = tr(R.string.edit_profile_view_model_this_profile_has_no_resolvers_turn))
             hasError = true
         }
 
@@ -1454,7 +1456,7 @@ class EditProfileViewModel @Inject constructor(
         // Tor bridge line validation (Custom bridge type requires non-empty lines)
         if (state.tunnelType == TunnelType.SNOWFLAKE && state.torBridgeType == TorBridgeType.CUSTOM) {
             if (state.torBridgeLines.isBlank()) {
-                _uiState.value = _uiState.value.copy(torBridgeLinesError = "Bridge lines are required")
+                _uiState.value = _uiState.value.copy(torBridgeLinesError = tr(R.string.edit_profile_view_model_bridge_lines_are_required))
                 hasError = true
             }
         }
@@ -1463,7 +1465,7 @@ class EditProfileViewModel @Inject constructor(
         if (state.isSocks5) {
             val port = state.socks5ServerPort.toIntOrNull()
             if (port == null || port !in 1..65535) {
-                _uiState.value = _uiState.value.copy(socks5ServerPortError = "Port must be between 1 and 65535")
+                _uiState.value = _uiState.value.copy(socks5ServerPortError = tr(R.string.edit_profile_view_model_port_must_be_between_1_and))
                 hasError = true
             }
         }
@@ -1471,22 +1473,22 @@ class EditProfileViewModel @Inject constructor(
         // VLESS validation
         if (state.isVless) {
             if (state.vlessUuid.isBlank()) {
-                _uiState.value = _uiState.value.copy(vlessUuidError = "VLESS UUID is required")
+                _uiState.value = _uiState.value.copy(vlessUuidError = tr(R.string.edit_profile_view_model_vless_uuid_is_required))
                 hasError = true
             } else {
                 val hex = state.vlessUuid.trim().replace("-", "")
                 if (hex.length != 32 || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
-                    _uiState.value = _uiState.value.copy(vlessUuidError = "Invalid UUID format")
+                    _uiState.value = _uiState.value.copy(vlessUuidError = tr(R.string.edit_profile_view_model_invalid_uuid_format))
                     hasError = true
                 }
             }
             if (state.cdnIp.isBlank()) {
-                _uiState.value = _uiState.value.copy(cdnIpError = "CDN IP is required")
+                _uiState.value = _uiState.value.copy(cdnIpError = tr(R.string.edit_profile_view_model_cdn_ip_is_required))
                 hasError = true
             }
             val cdnPort = state.cdnPort.toIntOrNull()
             if (cdnPort == null || cdnPort !in 1..65535) {
-                _uiState.value = _uiState.value.copy(cdnPortError = "Port must be between 1 and 65535")
+                _uiState.value = _uiState.value.copy(cdnPortError = tr(R.string.edit_profile_view_model_port_must_be_between_1_and))
                 hasError = true
             }
         }
@@ -1495,15 +1497,15 @@ class EditProfileViewModel @Inject constructor(
         if (state.isNaiveBased) {
             val naivePort = state.naivePort.toIntOrNull()
             if (naivePort == null || naivePort !in 1..65535) {
-                _uiState.value = _uiState.value.copy(naivePortError = "Port must be between 1 and 65535")
+                _uiState.value = _uiState.value.copy(naivePortError = tr(R.string.edit_profile_view_model_port_must_be_between_1_and))
                 hasError = true
             }
             if (state.naiveUsername.isBlank()) {
-                _uiState.value = _uiState.value.copy(naiveUsernameError = "Proxy username is required")
+                _uiState.value = _uiState.value.copy(naiveUsernameError = tr(R.string.edit_profile_view_model_proxy_username_is_required))
                 hasError = true
             }
             if (state.naivePassword.isBlank()) {
-                _uiState.value = _uiState.value.copy(naivePasswordError = "Proxy password is required")
+                _uiState.value = _uiState.value.copy(naivePasswordError = tr(R.string.edit_profile_view_model_proxy_password_is_required))
                 hasError = true
             }
         }
@@ -1511,20 +1513,20 @@ class EditProfileViewModel @Inject constructor(
         // SSH validation (SSH-only, DNSTT+SSH, NoizDNS+SSH, Slipstream+SSH, and NAIVE_SSH tunnel types)
         if (state.tunnelType == TunnelType.SSH || state.tunnelType == TunnelType.DNSTT_SSH || state.tunnelType == TunnelType.NOIZDNS_SSH || state.tunnelType == TunnelType.SLIPSTREAM_SSH || state.tunnelType == TunnelType.NAIVE_SSH || state.tunnelType == TunnelType.SOAR_SSH) {
             if (state.sshUsername.isBlank()) {
-                _uiState.value = _uiState.value.copy(sshUsernameError = "SSH username is required")
+                _uiState.value = _uiState.value.copy(sshUsernameError = tr(R.string.edit_profile_view_model_ssh_username_is_required))
                 hasError = true
             }
             if (state.sshAuthType == SshAuthType.PASSWORD) {
                 if (state.sshPassword.isBlank()) {
-                    _uiState.value = _uiState.value.copy(sshPasswordError = "SSH password is required")
+                    _uiState.value = _uiState.value.copy(sshPasswordError = tr(R.string.edit_profile_view_model_ssh_password_is_required))
                     hasError = true
                 }
             } else {
                 if (state.sshPrivateKey.isBlank()) {
-                    _uiState.value = _uiState.value.copy(sshPrivateKeyError = "SSH private key is required")
+                    _uiState.value = _uiState.value.copy(sshPrivateKeyError = tr(R.string.edit_profile_view_model_ssh_private_key_is_required))
                     hasError = true
                 } else if (!state.sshPrivateKey.trimStart().startsWith("-----BEGIN")) {
-                    _uiState.value = _uiState.value.copy(sshPrivateKeyError = "Invalid key format (must be PEM)")
+                    _uiState.value = _uiState.value.copy(sshPrivateKeyError = tr(R.string.edit_profile_view_model_invalid_key_format_must_be_pem))
                     hasError = true
                 }
             }
@@ -1534,7 +1536,7 @@ class EditProfileViewModel @Inject constructor(
         if (state.tunnelType == TunnelType.SSH || state.tunnelType == TunnelType.DNSTT_SSH || state.tunnelType == TunnelType.NOIZDNS_SSH || state.tunnelType == TunnelType.SLIPSTREAM_SSH || state.tunnelType == TunnelType.NAIVE_SSH || state.tunnelType == TunnelType.SOAR_SSH) {
             val sshPort = state.sshPort.toIntOrNull()
             if (sshPort == null || sshPort !in 1..65535) {
-                _uiState.value = _uiState.value.copy(sshPortError = "Port must be between 1 and 65535")
+                _uiState.value = _uiState.value.copy(sshPortError = tr(R.string.edit_profile_view_model_port_must_be_between_1_and))
                 hasError = true
             }
         }
@@ -1543,7 +1545,7 @@ class EditProfileViewModel @Inject constructor(
         if (state.isSshOnly && state.sshTransport == SshTransport.HTTP_PROXY) {
             val httpProxyPort = state.sshHttpProxyPort.toIntOrNull()
             if (httpProxyPort == null || httpProxyPort !in 1..65535) {
-                _uiState.value = _uiState.value.copy(sshHttpProxyPortError = "Port must be between 1 and 65535")
+                _uiState.value = _uiState.value.copy(sshHttpProxyPortError = tr(R.string.edit_profile_view_model_port_must_be_between_1_and))
                 hasError = true
             }
         }
@@ -1688,7 +1690,7 @@ class EditProfileViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
-                    error = e.message ?: "Failed to save profile"
+                    error = e.message ?: tr(R.string.edit_profile_view_model_failed_to_save_profile)
                 )
             }
         }
@@ -1754,17 +1756,17 @@ class EditProfileViewModel @Inject constructor(
 
         // Must not be an IP address
         if (domain.all { it.isDigit() || it == '.' } && isValidIPv4(domain)) {
-            return "Domain must be a hostname, not an IP address"
+            return tr(R.string.edit_profile_view_model_domain_must_be_a_hostname_not)
         }
 
         // Must be a valid domain with at least 2 labels (e.g., "example.com")
         if (!isValidDomainName(domain)) {
-            return "Invalid domain format"
+            return tr(R.string.edit_profile_view_model_invalid_domain_format)
         }
 
         val labels = domain.split(".")
         if (labels.size < 2) {
-            return "Domain must have at least two parts (e.g., t.example.com)"
+            return tr(R.string.edit_profile_view_model_domain_must_have_at_least_two)
         }
 
         return null
@@ -1779,17 +1781,17 @@ class EditProfileViewModel @Inject constructor(
         val trimmed = publicKey.trim()
 
         if (trimmed.isBlank()) {
-            return "Public key is required for DNSTT"
+            return tr(R.string.edit_profile_view_model_public_key_is_required_for_dnstt)
         }
 
         // Check length: 32 bytes = 64 hex characters
         if (trimmed.length != 64) {
-            return "Public key must be 64 hex characters (32 bytes), got ${trimmed.length}"
+            return tr(R.string.edit_profile_view_model_public_key_must_be_64_hex, trimmed.length)
         }
 
         // Check if all characters are valid hex
         if (!trimmed.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
-            return "Public key must contain only hex characters (0-9, a-f)"
+            return tr(R.string.edit_profile_view_model_public_key_must_contain_only_hex)
         }
 
         return null
@@ -1806,11 +1808,11 @@ class EditProfileViewModel @Inject constructor(
         val resolvers = input.split(",", "\n").map { it.trim() }.filter { it.isNotBlank() }
 
         if (resolvers.isEmpty()) {
-            return "At least one resolver is required"
+            return tr(R.string.edit_profile_view_model_at_least_one_resolver_is_required)
         }
 
         if (resolvers.size > MAX_RESOLVERS) {
-            return "Maximum $MAX_RESOLVERS resolvers allowed"
+            return tr(R.string.edit_profile_view_model_maximum_resolvers_allowed, MAX_RESOLVERS)
         }
 
         for (resolver in resolvers) {
@@ -1874,12 +1876,12 @@ class EditProfileViewModel @Inject constructor(
         val trimmed = resolver.trim()
 
         if (trimmed.isBlank()) {
-            return "Resolver cannot be empty"
+            return tr(R.string.edit_profile_view_model_resolver_cannot_be_empty)
         }
 
         // Block IPv6 — not supported by the tunnel stack
         if (trimmed.startsWith("[") || trimmed.count { it == ':' } > 1) {
-            return "IPv6 resolvers are not supported"
+            return tr(R.string.edit_profile_view_model_ipv6_resolvers_are_not_supported)
         }
 
         // Count colons to distinguish IPv4:port from host:port
@@ -1910,25 +1912,25 @@ class EditProfileViewModel @Inject constructor(
 
     private fun validateHost(host: String): String? {
         if (host.isBlank()) {
-            return "Host cannot be empty"
+            return tr(R.string.edit_profile_view_model_host_cannot_be_empty)
         }
 
         // Check if it's an IPv4 address (all digits and dots)
         if (host.all { it.isDigit() || it == '.' }) {
             if (!isValidIPv4(host)) {
-                return "Invalid IPv4 address: '$host'"
+                return tr(R.string.edit_profile_view_model_invalid_ipv4_address, host)
             }
             return null
         }
 
         // Starts with digit + has 3 dots = IPv4 attempt with trailing garbage (e.g. "1.1.1.1abc")
         if (host.first().isDigit() && host.count { it == '.' } == 3) {
-            return "Invalid IPv4 address: '$host'"
+            return tr(R.string.edit_profile_view_model_invalid_ipv4_address, host)
         }
 
         // Otherwise treat as domain name - basic validation
         if (!isValidDomainName(host)) {
-            return "Invalid host: '$host'"
+            return tr(R.string.edit_profile_view_model_invalid_host, host)
         }
 
         return null
@@ -1937,10 +1939,10 @@ class EditProfileViewModel @Inject constructor(
     private fun validatePort(portStr: String, context: String): String? {
         val port = portStr.toIntOrNull()
         if (port == null) {
-            return "Invalid port number in '$context'"
+            return tr(R.string.edit_profile_view_model_invalid_port_number_in, context)
         }
         if (port !in 1..65535) {
-            return "Port must be between 1 and 65535 in '$context'"
+            return tr(R.string.edit_profile_view_model_port_must_be_between_1_and_2, context)
         }
         return null
     }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import app.slipnet.util.tr
 
 @HiltAndroidApp
 class SlipNetApp : Application() {
@@ -19,8 +20,15 @@ class SlipNetApp : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        // Trames: language must be ready before Hilt builds anything that might show text
+        app.slipnet.util.AppLanguage.init(base)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        app.slipnet.util.AppLanguage.init(this)
         createNotificationChannels()
         appScope.launch { preferencesDataStore.ensureProxyPortInitialized() }
     }
@@ -32,10 +40,10 @@ class SlipNetApp : Application() {
             // VPN Status Channel
             val vpnChannel = NotificationChannel(
                 CHANNEL_VPN_STATUS,
-                "VPN Status",
+                tr(R.string.slip_net_app_vpn_status),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Shows current VPN connection status"
+                description = tr(R.string.slip_net_app_shows_current_vpn_connection_status)
                 setShowBadge(false)
             }
             notificationManager.createNotificationChannel(vpnChannel)
@@ -43,20 +51,20 @@ class SlipNetApp : Application() {
             // Connection Events Channel
             val eventsChannel = NotificationChannel(
                 CHANNEL_CONNECTION_EVENTS,
-                "Connection Events",
+                tr(R.string.slip_net_app_connection_events),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Notifications for VPN connection events"
+                description = tr(R.string.slip_net_app_notifications_for_vpn_connection_events)
             }
             notificationManager.createNotificationChannel(eventsChannel)
 
             // DNS Scan Status Channel
             val scanChannel = NotificationChannel(
                 CHANNEL_SCAN_STATUS,
-                "DNS Scan",
+                tr(R.string.slip_net_app_dns_scan),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Shows DNS resolver scan progress"
+                description = tr(R.string.slip_net_app_shows_dns_resolver_scan_progress)
                 setShowBadge(false)
             }
             notificationManager.createNotificationChannel(scanChannel)

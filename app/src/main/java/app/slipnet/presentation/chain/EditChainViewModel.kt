@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import app.slipnet.R
+import app.slipnet.util.tr
 
 data class EditChainUiState(
     val name: String = "",
@@ -107,11 +109,11 @@ class EditChainViewModel @Inject constructor(
         viewModelScope.launch {
             val state = _uiState.value
             if (state.name.isBlank()) {
-                _uiState.value = state.copy(validationError = "Chain name is required")
+                _uiState.value = state.copy(validationError = tr(R.string.edit_chain_view_model_chain_name_is_required))
                 return@launch
             }
             if (state.selectedProfileIds.size < 2) {
-                _uiState.value = state.copy(validationError = "Chain must have at least 2 profiles")
+                _uiState.value = state.copy(validationError = tr(R.string.edit_chain_view_model_chain_must_have_at_least_2))
                 return@launch
             }
 

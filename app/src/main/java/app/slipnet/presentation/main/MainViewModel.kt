@@ -42,6 +42,8 @@ import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 import java.net.Socket
 import javax.inject.Inject
+import app.slipnet.R
+import app.slipnet.util.tr
 
 data class ImportPreview(
     val profiles: List<ServerProfile>,
@@ -355,16 +357,16 @@ class MainViewModel @Inject constructor(
     fun connect(profile: ServerProfile? = null) {
         val targetProfile = profile ?: _uiState.value.activeProfile ?: _uiState.value.profiles.firstOrNull()
         if (targetProfile == null) {
-            _uiState.value = _uiState.value.copy(error = "No profile available to connect")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_no_profile_available_to_connect))
             return
         }
         if (targetProfile.isExpired) {
-            _uiState.value = _uiState.value.copy(error = "This profile has expired")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_this_profile_has_expired))
             return
         }
         if (!targetProfile.tunnelType.isAvailable()) {
             _uiState.value = _uiState.value.copy(
-                error = "${targetProfile.tunnelType.displayName} is not available in this edition"
+                error = tr(R.string.main_view_model_is_not_available_in_this_edition, targetProfile.tunnelType.displayName)
             )
             return
         }
@@ -411,7 +413,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             val profiles = chain.profileIds.mapNotNull { profileRepository.getProfileById(it) }
             if (profiles.size != chain.profileIds.size) {
-                _uiState.value = _uiState.value.copy(error = "Some profiles in chain were deleted")
+                _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_some_profiles_in_chain_were_deleted))
                 return@launch
             }
             val validationError = ChainValidation.validate(profiles)
@@ -488,7 +490,7 @@ class MainViewModel @Inject constructor(
             val result = deleteProfileUseCase(profile.id)
             if (result.isFailure) {
                 _uiState.value = _uiState.value.copy(
-                    error = result.exceptionOrNull()?.message ?: "Failed to delete profile"
+                    error = result.exceptionOrNull()?.message ?: tr(R.string.main_view_model_failed_to_delete_profile)
                 )
             }
         }
@@ -546,7 +548,7 @@ class MainViewModel @Inject constructor(
 
     fun exportProfile(profile: ServerProfile, hideResolvers: Boolean = false) {
         if (profile.isLocked) {
-            _uiState.value = _uiState.value.copy(error = "Cannot export a locked profile")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_cannot_export_a_locked_profile))
             return
         }
         val json = configExporter.exportSingleProfile(profile, hideResolvers)
@@ -570,7 +572,7 @@ class MainViewModel @Inject constructor(
     fun exportAllProfiles() {
         val profiles = _uiState.value.profiles.filter { !it.isLocked }
         if (profiles.isEmpty()) {
-            _uiState.value = _uiState.value.copy(error = "No exportable profiles")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_no_exportable_profiles))
             return
         }
         val json = configExporter.exportAllProfiles(profiles)
@@ -587,7 +589,7 @@ class MainViewModel @Inject constructor(
     ) {
         val profiles = _uiState.value.profiles.filter { !it.isLocked }
         if (profiles.isEmpty()) {
-            _uiState.value = _uiState.value.copy(error = "No exportable profiles")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_no_exportable_profiles))
             return
         }
         try {
@@ -602,7 +604,7 @@ class MainViewModel @Inject constructor(
             )
             _uiState.value = _uiState.value.copy(exportedJson = encrypted)
         } catch (e: Exception) {
-            _uiState.value = _uiState.value.copy(error = "Failed to encrypt: ${e.message}")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_failed_to_encrypt, e.message))
         }
     }
 
@@ -647,7 +649,7 @@ class MainViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
-                    error = "Failed to import profiles: ${e.message}",
+                    error = tr(R.string.main_view_model_failed_to_import_profiles, e.message),
                     importPreview = null
                 )
             }
@@ -660,7 +662,7 @@ class MainViewModel @Inject constructor(
 
     fun showQrCode(profile: ServerProfile, hideResolvers: Boolean = false) {
         if (profile.isLocked) {
-            _uiState.value = _uiState.value.copy(error = "Cannot export a locked profile")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.main_view_model_cannot_export_a_locked_profile))
             return
         }
         val configUri = configExporter.exportSingleProfile(profile, hideResolvers)
@@ -694,7 +696,7 @@ class MainViewModel @Inject constructor(
             val json = configExporter.reExportLockedProfile(profile)
             _uiState.value = _uiState.value.copy(exportedJson = json)
         } catch (e: Exception) {
-            _uiState.value = _uiState.value.copy(error = e.message ?: "Re-export failed")
+            _uiState.value = _uiState.value.copy(error = e.message ?: tr(R.string.main_view_model_re_export_failed))
         }
     }
 
@@ -705,7 +707,7 @@ class MainViewModel @Inject constructor(
                 qrCodeData = QrCodeData(profile.name, configUri)
             )
         } catch (e: Exception) {
-            _uiState.value = _uiState.value.copy(error = e.message ?: "Re-export failed")
+            _uiState.value = _uiState.value.copy(error = e.message ?: tr(R.string.main_view_model_re_export_failed))
         }
     }
 
@@ -831,7 +833,7 @@ class MainViewModel @Inject constructor(
                         val result = if (target != null) {
                             pingTcp(target.first, target.second)
                         } else {
-                            PingResult.Error("No target")
+                            PingResult.Error(tr(R.string.main_view_model_no_target))
                         }
                         _uiState.value = _uiState.value.copy(
                             pingResults = _uiState.value.pingResults + (profile.id to result)
@@ -874,10 +876,10 @@ class MainViewModel @Inject constructor(
                 PingResult.Success(elapsed)
             } catch (e: Exception) {
                 val msg = when (e) {
-                    is java.net.SocketTimeoutException -> "Timeout"
-                    is java.net.ConnectException -> "Refused"
-                    is java.net.UnknownHostException -> "DNS failed"
-                    else -> e.message?.take(20) ?: "Failed"
+                    is java.net.SocketTimeoutException -> tr(R.string.main_view_model_timeout)
+                    is java.net.ConnectException -> tr(R.string.main_view_model_refused)
+                    is java.net.UnknownHostException -> tr(R.string.main_view_model_dns_failed)
+                    else -> e.message?.take(20) ?: tr(R.string.main_view_model_failed)
                 }
                 PingResult.Error(msg)
             }
@@ -942,7 +944,7 @@ class MainViewModel @Inject constructor(
     private suspend fun testProfileE2e(profile: ServerProfile): PingResult {
         // Honor Global DNS override so the test mirrors what Connect uses.
         val resolvers = effectiveResolvers(profile)
-        if (resolvers.isEmpty()) return PingResult.Error("No resolver")
+        if (resolvers.isEmpty()) return PingResult.Error(tr(R.string.main_view_model_no_resolver))
 
         // Try resolvers in order — if the first is geo-blocked / rate-limited
         // right now, the profile can still work through a later one, so we
@@ -952,12 +954,12 @@ class MainViewModel @Inject constructor(
         // dead resolvers doesn't stall the ping job: remaining resolvers are
         // skipped once the budget is exhausted.
         val budgetStart = System.currentTimeMillis()
-        var lastError = "Failed"
+        var lastError = tr(R.string.main_view_model_failed)
         for ((index, resolver) in resolvers.withIndex()) {
             val elapsed = System.currentTimeMillis() - budgetStart
             val remainingBudget = E2E_TOTAL_BUDGET_MS - elapsed
             if (remainingBudget <= 1000L) {
-                lastError = "Timeout (${index} of ${resolvers.size} resolvers tried)"
+                lastError = tr(R.string.main_view_model_timeout_of_resolvers_tried, index, resolvers.size)
                 break
             }
             val perResolverTimeout = minOf(E2E_TIMEOUT_MS, remainingBudget)
@@ -991,9 +993,9 @@ class MainViewModel @Inject constructor(
                 if (result.success) {
                     return PingResult.Success(result.totalMs)
                 }
-                lastError = result.errorMessage?.take(25) ?: "Failed"
+                lastError = result.errorMessage?.take(25) ?: tr(R.string.main_view_model_failed)
             } catch (e: Exception) {
-                lastError = e.message?.take(25) ?: "Failed"
+                lastError = e.message?.take(25) ?: tr(R.string.main_view_model_failed)
             }
         }
         return PingResult.Error(lastError)
@@ -1003,7 +1005,7 @@ class MainViewModel @Inject constructor(
      * Simple TCP ping for non-tunnel profiles (SSH, Naive, DOH).
      */
     private suspend fun pingProfileTcp(profile: ServerProfile): PingResult {
-        val target = getTcpTarget(profile) ?: return PingResult.Error("No target")
+        val target = getTcpTarget(profile) ?: return PingResult.Error(tr(R.string.main_view_model_no_target))
 
         return withContext(Dispatchers.IO) {
             try {
@@ -1015,10 +1017,10 @@ class MainViewModel @Inject constructor(
                 PingResult.Success(elapsed)
             } catch (e: Exception) {
                 val msg = when (e) {
-                    is java.net.SocketTimeoutException -> "Timeout"
-                    is java.net.ConnectException -> "Refused"
-                    is java.net.UnknownHostException -> "DNS failed"
-                    else -> e.message?.take(20) ?: "Failed"
+                    is java.net.SocketTimeoutException -> tr(R.string.main_view_model_timeout)
+                    is java.net.ConnectException -> tr(R.string.main_view_model_refused)
+                    is java.net.UnknownHostException -> tr(R.string.main_view_model_dns_failed)
+                    else -> e.message?.take(20) ?: tr(R.string.main_view_model_failed)
                 }
                 PingResult.Error(msg)
             }

@@ -50,6 +50,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import app.slipnet.R
+import app.slipnet.util.tr
 
 data class CidrGroup(
     val firstOctet: Int,
@@ -159,7 +161,7 @@ data class DnsScannerUiState(
         get() = selectedResolvers.size >= MAX_SELECTED_RESOLVERS
 
     val selectionLimitMessage: String
-        get() = "Maximum $MAX_SELECTED_RESOLVERS resolvers can be selected"
+        get() = tr(R.string.dns_scanner_view_model_maximum_resolvers_can_be_selected, MAX_SELECTED_RESOLVERS)
 
     /** The profile's public key, used directly for Prism mode. */
     val profilePubkey: String get() = profile?.dnsttPublicKey.orEmpty()
@@ -1011,12 +1013,12 @@ class DnsScannerViewModel @Inject constructor(
                 if (tooMany) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingList = false,
-                        error = "Too many IPs (over 100,000). Use smaller ranges."
+                        error = tr(R.string.dns_scanner_view_model_too_many_ips_over_100_000)
                     )
                 } else if (ips.isEmpty()) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingList = false,
-                        error = "No valid IP addresses or ranges found in file"
+                        error = tr(R.string.dns_scanner_view_model_no_valid_ip_addresses_or_ranges)
                     )
                 } else {
                     clearSavedSession()
@@ -1037,7 +1039,7 @@ class DnsScannerViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoadingList = false,
-                    error = "Failed to parse file: ${e.message}"
+                    error = tr(R.string.dns_scanner_view_model_failed_to_parse_file, e.message)
                 )
             }
         }
@@ -1285,7 +1287,7 @@ class DnsScannerViewModel @Inject constructor(
                 if (selectedRanges.isEmpty()) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingList = false,
-                        error = "No IP ranges selected"
+                        error = tr(R.string.dns_scanner_view_model_no_ip_ranges_selected)
                     )
                     return@launch
                 }
@@ -1294,7 +1296,7 @@ class DnsScannerViewModel @Inject constructor(
                 if (ips.isEmpty()) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingList = false,
-                        error = "No CIDR ranges found for ${state.selectedCountry.displayName}"
+                        error = tr(R.string.dns_scanner_view_model_no_cidr_ranges_found_for, state.selectedCountry.displayName)
                     )
                 } else {
                     clearSavedSession()
@@ -1315,7 +1317,7 @@ class DnsScannerViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoadingList = false,
-                    error = "Failed to generate IPs: ${e.message}"
+                    error = tr(R.string.dns_scanner_view_model_failed_to_generate_ips, e.message)
                 )
             }
         }
@@ -1361,7 +1363,7 @@ class DnsScannerViewModel @Inject constructor(
                 if (selectedRanges.isEmpty()) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingList = false,
-                        error = "No IP ranges selected"
+                        error = tr(R.string.dns_scanner_view_model_no_ip_ranges_selected)
                     )
                     return@launch
                 }
@@ -1370,7 +1372,7 @@ class DnsScannerViewModel @Inject constructor(
                 if (ips.isEmpty()) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingList = false,
-                        error = "No CIDR ranges found in IR DNS list"
+                        error = tr(R.string.dns_scanner_view_model_no_cidr_ranges_found_in_ir)
                     )
                 } else {
                     clearSavedSession()
@@ -1391,7 +1393,7 @@ class DnsScannerViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoadingList = false,
-                    error = "Failed to load IR DNS IPs: ${e.message}"
+                    error = tr(R.string.dns_scanner_view_model_failed_to_load_ir_dns_ips, e.message)
                 )
             }
         }
@@ -1444,7 +1446,7 @@ class DnsScannerViewModel @Inject constructor(
                 if (selectedRanges.isEmpty()) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingList = false,
-                        error = "No IP ranges selected"
+                        error = tr(R.string.dns_scanner_view_model_no_ip_ranges_selected)
                     )
                     return@launch
                 }
@@ -1453,7 +1455,7 @@ class DnsScannerViewModel @Inject constructor(
                 if (ips.isEmpty()) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingList = false,
-                        error = "No CIDR ranges found in IR DNS Lite list"
+                        error = tr(R.string.dns_scanner_view_model_no_cidr_ranges_found_in_ir_2)
                     )
                 } else {
                     clearSavedSession()
@@ -1474,7 +1476,7 @@ class DnsScannerViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoadingList = false,
-                    error = "Failed to load IR DNS Lite IPs: ${e.message}"
+                    error = tr(R.string.dns_scanner_view_model_failed_to_load_ir_dns_lite, e.message)
                 )
             }
         }
@@ -1525,7 +1527,7 @@ class DnsScannerViewModel @Inject constructor(
 
         if (ranges.isEmpty()) {
             _uiState.value = _uiState.value.copy(
-                error = "No valid IP ranges found. Use CIDR (8.8.8.0/24), range (8.8.8.1-8.8.8.254), single IP, or comma-separated IPs."
+                error = tr(R.string.dns_scanner_view_model_no_valid_ip_ranges_found_use)
             )
             return
         }
@@ -1536,7 +1538,7 @@ class DnsScannerViewModel @Inject constructor(
             totalCount += (end - start + 1)
             if (totalCount > 100_000) {
                 _uiState.value = _uiState.value.copy(
-                    error = "Too many IPs (over 100,000). Use smaller ranges."
+                    error = tr(R.string.dns_scanner_view_model_too_many_ips_over_100_000)
                 )
                 return
             }
@@ -1564,7 +1566,7 @@ class DnsScannerViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoadingList = false,
-                    error = "Failed to expand IP ranges: ${e.message}"
+                    error = tr(R.string.dns_scanner_view_model_failed_to_expand_ip_ranges, e.message)
                 )
             }
         }
@@ -1625,22 +1627,22 @@ class DnsScannerViewModel @Inject constructor(
     fun startScan() {
         val state = _uiState.value
         if (state.resolverList.isEmpty()) {
-            _uiState.value = _uiState.value.copy(error = "No resolvers to scan")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.dns_scanner_view_model_no_resolvers_to_scan))
             return
         }
 
         if (state.effectiveTestDomain.isBlank()) {
-            _uiState.value = _uiState.value.copy(error = "Test domain is required")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.dns_scanner_view_model_test_domain_is_required))
             return
         }
 
         // Prism mode requires a profile with a valid Noise public key
         if (state.scanMode == ScanMode.PRISM && !state.profilePubkeyValid) {
-            _uiState.value = _uiState.value.copy(error = "Prism requires a VPN profile with a valid server public key")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.dns_scanner_view_model_prism_requires_a_vpn_profile_with))
             return
         }
         if (state.scanMode == ScanMode.PRISM && state.prismSettingsInvalid) {
-            _uiState.value = _uiState.value.copy(error = "Per-probe timeout too low (${state.prismPerProbeMs}ms). Increase timeout or lower pass threshold.")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.dns_scanner_view_model_per_probe_timeout_too_low_ms, state.prismPerProbeMs))
             return
         }
 
@@ -1801,7 +1803,7 @@ class DnsScannerViewModel @Inject constructor(
 
         if (state.scanMode == ScanMode.PRISM) {
             if (!state.profilePubkeyValid) {
-                _uiState.value = _uiState.value.copy(error = "Prism requires a VPN profile with a valid server public key")
+                _uiState.value = _uiState.value.copy(error = tr(R.string.dns_scanner_view_model_prism_requires_a_vpn_profile_with))
                 releaseWakeLock()
                 return
             }
@@ -1937,7 +1939,7 @@ class DnsScannerViewModel @Inject constructor(
     private fun resumeSimpleScan() {
         val state = _uiState.value
         val profile = state.profile ?: run {
-            _uiState.value = state.copy(error = "No profile loaded")
+            _uiState.value = state.copy(error = tr(R.string.dns_scanner_view_model_no_profile_loaded))
             releaseWakeLock()
             return
         }
@@ -2169,7 +2171,7 @@ class DnsScannerViewModel @Inject constructor(
     private fun resumeE2eScan() {
         val state = _uiState.value
         val profile = state.profile ?: run {
-            _uiState.value = state.copy(error = "No profile loaded")
+            _uiState.value = state.copy(error = tr(R.string.dns_scanner_view_model_no_profile_loaded))
             releaseWakeLock()
             return
         }
@@ -2504,7 +2506,7 @@ class DnsScannerViewModel @Inject constructor(
         port: Int = 53
     ) {
         val profile = _uiState.value.profile ?: run {
-            _uiState.value = _uiState.value.copy(error = "No profile loaded")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.dns_scanner_view_model_no_profile_loaded))
             return
         }
         val skipScoreFilter = profile.tunnelType in DnsScannerUiState.SCORE_IRRELEVANT_TUNNEL_TYPES
@@ -2692,7 +2694,7 @@ class DnsScannerViewModel @Inject constructor(
         existingResults: Map<String, ResolverScanResult> = emptyMap()
     ) {
         val profile = _uiState.value.profile ?: run {
-            _uiState.value = _uiState.value.copy(error = "No profile loaded")
+            _uiState.value = _uiState.value.copy(error = tr(R.string.dns_scanner_view_model_no_profile_loaded))
             return
         }
 
@@ -2997,7 +2999,7 @@ class DnsScannerViewModel @Inject constructor(
             launch {
                 while (true) {
                     val (host, port) = queue.take() ?: break
-                    onActiveChanged { it + (host to "Starting...") }
+                    onActiveChanged { it + (host to tr(R.string.dns_scanner_view_model_starting)) }
 
                     val e2eResult = try {
                         if (useIsolated) {
@@ -3018,7 +3020,7 @@ class DnsScannerViewModel @Inject constructor(
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        E2eTestResult(errorMessage = e.message ?: "Worker error")
+                        E2eTestResult(errorMessage = e.message ?: tr(R.string.dns_scanner_view_model_worker_error))
                     }
 
                     val newTested = testedCount.incrementAndGet()
@@ -3142,12 +3144,12 @@ class DnsScannerViewModel @Inject constructor(
 
         val state = _uiState.value
         val profile = state.profile ?: run {
-            _uiState.value = state.copy(error = "No profile loaded")
+            _uiState.value = state.copy(error = tr(R.string.dns_scanner_view_model_no_profile_loaded))
             return
         }
 
         if (vpnRepository.isConnected()) {
-            _uiState.value = state.copy(error = "Disconnect VPN before running E2E test")
+            _uiState.value = state.copy(error = tr(R.string.dns_scanner_view_model_disconnect_vpn_before_running_e2e_test))
             return
         }
 
@@ -3159,7 +3161,7 @@ class DnsScannerViewModel @Inject constructor(
             }
 
         if (allWorking.isEmpty()) {
-            _uiState.value = state.copy(error = "No working resolvers to test")
+            _uiState.value = state.copy(error = tr(R.string.dns_scanner_view_model_no_working_resolvers_to_test))
             return
         }
 
@@ -3175,7 +3177,7 @@ class DnsScannerViewModel @Inject constructor(
         val remaining = if (comparator != null) remainingUnsorted.sortedWith(comparator) else remainingUnsorted
 
         if (remaining.isEmpty()) {
-            _uiState.value = state.copy(error = "All working resolvers already tested")
+            _uiState.value = state.copy(error = tr(R.string.dns_scanner_view_model_all_working_resolvers_already_tested))
             return
         }
 

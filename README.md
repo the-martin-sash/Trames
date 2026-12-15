@@ -4,7 +4,7 @@
 >
 > Changes in Trames so far: own application id (`app.trames`) and name so it can be installed next to SlipNet; in-app update check pointed at this fork; CI builds on every push and publishes test APKs as pre-releases. Planned: Xray-core with 3x-ui subscriptions, AmneziaWG 3.1, automatic switching to the fastest working protocol.
 >
-> Test APKs: see this repository's [Releases](https://github.com/the-martin-sash/Trames/releases) (the `full` APK).
+> Test APKs: see this repository's [Releases](https://github.com/the-martin-sash/Trames/releases) (the `arm64-v8a` APK, or `universal`).
 
 The original SlipNet README follows.
 

@@ -23,9 +23,9 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:layout_gravity="center"
-            android:src="@drawable/ic_vpn_key"
+            android:src="@drawable/ic_trames_glyph"
             android:tint="#FF333333"
-            android:contentDescription="VPN status" />
+            android:contentDescription="@string/layout_vpn_status" />
 
     </FrameLayout>
 
@@ -41,7 +41,7 @@
             android:id="@+id/widget_status_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Disconnected"
+            android:text="@string/layout_disconnected"
             android:textColor="#FF333333"
             android:textSize="15sp"
             android:textStyle="bold"

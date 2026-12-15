@@ -130,6 +130,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlin.math.roundToInt
+import app.slipnet.R
+import app.slipnet.util.findActivity
+import app.slipnet.util.tr
+
+/** Trames: name of an interface language choice, shown in that language's own words for clarity. */
+private fun languageLabel(language: String): String = when (language) {
+    app.slipnet.util.AppLanguage.RUSSIAN -> "Русский"
+    app.slipnet.util.AppLanguage.ENGLISH -> "English"
+    else -> tr(R.string.settings_language_system)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,6 +153,7 @@ fun SettingsScreen(
     val scrollState = rememberScrollState()
 
     var showDarkModeDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var showSshCipherDialog by remember { mutableStateOf(false) }
     var showSplitModeDialog by remember { mutableStateOf(false) }
     var showDomainRoutingModeDialog by remember { mutableStateOf(false) }
@@ -199,15 +210,15 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(tr(R.string.settings_screen_settings)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.settings_screen_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { showAboutDialog = true }) {
-                        Icon(Icons.Default.Help, contentDescription = "About")
+                        Icon(Icons.Default.Help, contentDescription = tr(R.string.settings_screen_about))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -235,11 +246,11 @@ fun SettingsScreen(
             DonateCard()
 
             // Connection Settings
-            SettingsSection(title = "Connection") {
+            SettingsSection(title = tr(R.string.settings_screen_connection)) {
                 SwitchSettingItem(
                     icon = Icons.Default.PowerSettingsNew,
-                    title = "Auto-connect on boot",
-                    description = "Automatically connect when device starts",
+                    title = tr(R.string.settings_screen_auto_connect_on_boot),
+                    description = tr(R.string.settings_screen_automatically_connect_when_device_starts),
                     checked = uiState.autoConnectOnBoot,
                     onCheckedChange = { viewModel.setAutoConnectOnBoot(it) }
                 )
@@ -248,8 +259,8 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.SettingsEthernet,
-                    title = "Proxy-only mode",
-                    description = "Expose SOCKS5 proxy without creating VPN tunnel",
+                    title = tr(R.string.settings_screen_proxy_only_mode),
+                    description = tr(R.string.settings_screen_expose_socks5_proxy_without_creating_vpn),
                     checked = uiState.proxyOnlyMode,
                     onCheckedChange = { viewModel.setProxyOnlyMode(it) }
                 )
@@ -258,8 +269,8 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.Shield,
-                    title = "Kill switch",
-                    description = "Block all traffic if VPN connection drops",
+                    title = tr(R.string.settings_screen_kill_switch),
+                    description = tr(R.string.settings_screen_block_all_traffic_if_vpn_connection),
                     checked = uiState.killSwitch,
                     onCheckedChange = { viewModel.setKillSwitch(it) }
                 )
@@ -268,8 +279,8 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.Sync,
-                    title = "Auto-reconnect",
-                    description = "Automatically reconnect if VPN drops unexpectedly",
+                    title = tr(R.string.settings_screen_auto_reconnect),
+                    description = tr(R.string.settings_screen_automatically_reconnect_if_vpn_drops_une),
                     checked = uiState.autoReconnect,
                     onCheckedChange = { viewModel.setAutoReconnect(it) }
                 )
@@ -278,8 +289,8 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.Notifications,
-                    title = "Notification traffic counter",
-                    description = "Show upload/download speed and data usage in notification",
+                    title = tr(R.string.settings_screen_notification_traffic_counter),
+                    description = tr(R.string.settings_screen_show_upload_download_speed_and_data),
                     checked = uiState.showNotificationTraffic,
                     onCheckedChange = { viewModel.setShowNotificationTraffic(it) }
                 )
@@ -288,12 +299,12 @@ fun SettingsScreen(
 
                 StepperSettingItem(
                     icon = Icons.Default.Timer,
-                    title = "Sleep timer",
-                    description = "Auto-disconnect after a set time",
+                    title = tr(R.string.settings_screen_sleep_timer),
+                    description = tr(R.string.settings_screen_auto_disconnect_after_a_set_time),
                     value = uiState.sleepTimerMinutes,
                     step = 5,
                     range = 0..120,
-                    valueFormatter = { if (it == 0) "Off" else "$it min" },
+                    valueFormatter = { if (it == 0) tr(R.string.settings_screen_off) else tr(R.string.settings_screen_min, it) },
                     onValueChange = { viewModel.setSleepTimerMinutes(it) }
                 )
 
@@ -301,9 +312,9 @@ fun SettingsScreen(
 
                 ClickableSettingItem(
                     icon = Icons.Default.BatteryAlert,
-                    title = "Battery optimization",
-                    description = if (isBatteryOptimized) "Not exempted — VPN may disconnect in background"
-                                  else "Exempted — VPN will run reliably in background",
+                    title = tr(R.string.settings_screen_battery_optimization),
+                    description = if (isBatteryOptimized) tr(R.string.settings_screen_not_exempted_vpn_may_disconnect_in)
+                                  else tr(R.string.settings_screen_exempted_vpn_will_run_reliably_in),
                     onClick = {
                         if (isBatteryOptimized) {
                             try {
@@ -326,11 +337,11 @@ fun SettingsScreen(
 
             // Tools Section
             if (onNavigateToScanner != null) {
-                SettingsSection(title = "Tools") {
+                SettingsSection(title = tr(R.string.settings_screen_tools)) {
                     ClickableSettingItem(
                         icon = Icons.Default.Search,
-                        title = "DNS Resolver Scanner",
-                        description = "Find working DNS resolvers for your profiles",
+                        title = tr(R.string.settings_screen_dns_resolver_scanner),
+                        description = tr(R.string.settings_screen_find_working_dns_resolvers_for_your),
                         onClick = onNavigateToScanner
                     )
                 }
@@ -338,8 +349,8 @@ fun SettingsScreen(
 
             // Proxy Settings
             SettingsSection(
-                title = "Proxy Settings",
-                subtitle = "Changes apply on next connection"
+                title = tr(R.string.settings_screen_proxy_settings),
+                subtitle = tr(R.string.settings_screen_changes_apply_on_next_connection)
             ) {
                 AddressSettingItem(
                     value = uiState.proxyListenAddress,
@@ -355,10 +366,10 @@ fun SettingsScreen(
 
                 TextFieldSettingItem(
                     icon = Icons.Default.Numbers,
-                    title = "Listen Port",
+                    title = tr(R.string.settings_screen_listen_port),
                     value = proxyPort,
                     placeholder = "10880",
-                    supportingText = if (portsConflict) "Must differ from HTTP proxy port" else "Local SOCKS5 proxy port",
+                    supportingText = if (portsConflict) tr(R.string.settings_screen_must_differ_from_http_proxy_port) else tr(R.string.settings_screen_local_socks5_proxy_port),
                     isError = portsConflict,
                     keyboardType = KeyboardType.Number,
                     onValueChange = { text ->
@@ -371,9 +382,9 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.Lock,
-                    title = "Proxy Authentication",
-                    description = if (uiState.proxyAuthEnabled) "Username/password required to use the proxy"
-                        else "Any app can use the local proxy without credentials",
+                    title = tr(R.string.settings_screen_proxy_authentication),
+                    description = if (uiState.proxyAuthEnabled) tr(R.string.settings_screen_username_password_required_to_use_the)
+                        else tr(R.string.settings_screen_any_app_can_use_the_local),
                     checked = uiState.proxyAuthEnabled,
                     onCheckedChange = { viewModel.setProxyAuthEnabled(it) }
                 )
@@ -391,7 +402,7 @@ fun SettingsScreen(
                                 proxyAuthUsername = text
                                 viewModel.setProxyAuthUsername(text)
                             },
-                            label = { Text("Username") },
+                            label = { Text(tr(R.string.settings_screen_username)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                             modifier = Modifier.weight(1f)
@@ -402,7 +413,7 @@ fun SettingsScreen(
                                 proxyAuthPassword = text
                                 viewModel.setProxyAuthPassword(text)
                             },
-                            label = { Text("Password") },
+                            label = { Text(tr(R.string.settings_screen_password)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                             modifier = Modifier.weight(1f)
@@ -410,7 +421,7 @@ fun SettingsScreen(
                     }
                 } else {
                     Text(
-                        text = "Keeping authentication enabled is recommended for security.",
+                        text = tr(R.string.settings_screen_keeping_authentication_enabled_is_recomm),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -421,8 +432,8 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.Lan,
-                    title = "HTTP proxy",
-                    description = "Enable HTTP proxy for devices that don't support SOCKS5",
+                    title = tr(R.string.settings_screen_http_proxy),
+                    description = tr(R.string.settings_screen_enable_http_proxy_for_devices_that),
                     checked = uiState.httpProxyEnabled,
                     onCheckedChange = { viewModel.setHttpProxyEnabled(it) }
                 )
@@ -432,10 +443,10 @@ fun SettingsScreen(
 
                     TextFieldSettingItem(
                         icon = Icons.Default.Numbers,
-                        title = "HTTP Proxy Port",
+                        title = tr(R.string.settings_screen_http_proxy_port),
                         value = httpProxyPort,
                         placeholder = "8080",
-                        supportingText = if (portsConflict) "Must differ from SOCKS5 listen port" else "Local HTTP proxy port",
+                        supportingText = if (portsConflict) tr(R.string.settings_screen_must_differ_from_socks5_listen_port) else tr(R.string.settings_screen_local_http_proxy_port),
                         isError = portsConflict,
                         keyboardType = KeyboardType.Number,
                         onValueChange = { text ->
@@ -464,7 +475,7 @@ fun SettingsScreen(
             // DNS Settings
             SettingsSection(
                 title = "DNS",
-                subtitle = "Changes apply on next connection"
+                subtitle = tr(R.string.settings_screen_changes_apply_on_next_connection)
             ) {
                 // The override only actually applies when the toggle is on AND
                 // the IP list is non-empty (matches SlipNetVpnService's
@@ -476,11 +487,11 @@ fun SettingsScreen(
                 // Global resolver override
                 SwitchSettingItem(
                     icon = Icons.Default.AltRoute,
-                    title = "Global resolver override",
+                    title = tr(R.string.settings_screen_global_resolver_override),
                     description = if (uiState.globalResolverEnabled) {
-                        uiState.globalResolverList.ifBlank { "No IPs set — tap Edit IPs below" }
+                        uiState.globalResolverList.ifBlank { tr(R.string.settings_screen_no_ips_set_tap_edit_ips) }
                     } else {
-                        "Force a fixed resolver list across all profiles"
+                        tr(R.string.settings_screen_force_a_fixed_resolver_list_across)
                     },
                     checked = uiState.globalResolverEnabled,
                     onCheckedChange = { viewModel.setGlobalResolverEnabled(it) }
@@ -488,8 +499,8 @@ fun SettingsScreen(
                 if (uiState.globalResolverEnabled) {
                     IndentedSettingItem(
                         icon = Icons.Default.Edit,
-                        title = "Edit IPs",
-                        description = uiState.globalResolverList.ifBlank { "Tap to set resolver IPs" },
+                        title = tr(R.string.settings_screen_edit_ips),
+                        description = uiState.globalResolverList.ifBlank { tr(R.string.settings_screen_tap_to_set_resolver_ips) },
                         onClick = { showGlobalResolverDialog = true }
                     )
                 }
@@ -497,8 +508,8 @@ fun SettingsScreen(
                 // DNS pool — muted when the override is actually active
                 SwitchSettingItem(
                     icon = Icons.Default.AutoAwesome,
-                    title = "DNS pool",
-                    description = "Auto-pick the fastest resolvers on each connect",
+                    title = tr(R.string.settings_screen_dns_pool),
+                    description = tr(R.string.settings_screen_auto_pick_the_fastest_resolvers_on),
                     checked = uiState.dnsPoolEnabled,
                     onCheckedChange = { viewModel.setDnsPoolEnabled(it) },
                     inactive = overrideActive
@@ -506,18 +517,18 @@ fun SettingsScreen(
                 if (uiState.dnsPoolEnabled) {
                     IndentedSettingItem(
                         icon = Icons.Default.Edit,
-                        title = "Edit pool",
-                        description = "Tap to manage the candidate list",
+                        title = tr(R.string.settings_screen_edit_pool),
+                        description = tr(R.string.settings_screen_tap_to_manage_the_candidate_list),
                         onClick = { showDnsPoolDialog = true },
                         inactive = overrideActive
                     )
                     SwitchSettingItem(
                         icon = Icons.Default.VerifiedUser,
-                        title = "HTTP/SSH verification",
+                        title = tr(R.string.settings_screen_http_ssh_verification),
                         description = if (uiState.dnsPoolFullVerification)
-                            "Verifies real traffic through tunnel — 18s timeout per resolver"
+                            tr(R.string.settings_screen_verifies_real_traffic_through_tunnel_18s)
                         else
-                            "Handshake-only — faster scan, 10s timeout per resolver",
+                            tr(R.string.settings_screen_handshake_only_faster_scan_10s_timeout),
                         checked = uiState.dnsPoolFullVerification,
                         onCheckedChange = { viewModel.setDnsPoolFullVerification(it) },
                         inactive = overrideActive
@@ -527,20 +538,20 @@ fun SettingsScreen(
                 // Conflict notice — only when override is *actually* active
                 if (overrideActive && uiState.dnsPoolEnabled) {
                     InfoNoticeRow(
-                        text = "Override active — pool is ignored."
+                        text = tr(R.string.settings_screen_override_active_pool_is_ignored)
                     )
                 }
 
                 // Remote DNS server (always shown — system-level fallback)
                 ClickableSettingItem(
                     icon = Icons.Default.Dns,
-                    title = "Remote DNS server",
+                    title = tr(R.string.settings_screen_remote_dns_server),
                     description = if (uiState.remoteDnsMode == "custom") {
                         val primary = uiState.customRemoteDns.ifBlank { "8.8.8.8" }
                         val fallback = uiState.customRemoteDnsFallback.ifBlank { "1.1.1.1" }
-                        "Custom ($primary, $fallback)"
+                        tr(R.string.settings_screen_custom, primary, fallback)
                     } else {
-                        "Default (8.8.8.8, 1.1.1.1)"
+                        tr(R.string.settings_screen_default_8_8_8_8_1)
                     },
                     onClick = { showRemoteDnsDialog = true }
                 )
@@ -549,10 +560,10 @@ fun SettingsScreen(
 
                 ClickableSettingItem(
                     icon = Icons.Default.Hub,
-                    title = "DNS workers",
+                    title = tr(R.string.settings_screen_dns_workers),
                     description = buildString {
-                        append("${uiState.dnsWorkerMode.displayName} (DNSTT/Slipstream, SSH always uses 5)")
-                        if (uiState.dnsWorkerMode.poolSize >= 3) append(" — may increase data usage")
+                        append(tr(R.string.settings_screen_dnstt_slipstream_ssh_always_uses_5, uiState.dnsWorkerMode.displayName))
+                        if (uiState.dnsWorkerMode.poolSize >= 3) append(tr(R.string.settings_screen_may_increase_data_usage))
                     },
                     onClick = { showDnsWorkerDialog = true }
                 )
@@ -560,13 +571,13 @@ fun SettingsScreen(
 
             // Network Settings
             SettingsSection(
-                title = "Network",
-                subtitle = "Changes apply on next connection"
+                title = tr(R.string.settings_screen_network),
+                subtitle = tr(R.string.settings_screen_changes_apply_on_next_connection)
             ) {
                 SwitchSettingItem(
                     icon = Icons.Default.Block,
-                    title = "Disable QUIC",
-                    description = "Block QUIC protocol to force TCP (faster page loads over tunnels)",
+                    title = tr(R.string.settings_screen_disable_quic),
+                    description = tr(R.string.settings_screen_block_quic_protocol_to_force_tcp),
                     checked = uiState.disableQuic,
                     onCheckedChange = { viewModel.setDisableQuic(it) }
                 )
@@ -576,7 +587,7 @@ fun SettingsScreen(
                 ClickableSettingItem(
                     icon = Icons.Default.SettingsEthernet,
                     title = "VPN MTU",
-                    description = "VPN packet size: ${uiState.vpnMtu}. Lower values improve compatibility on mobile networks.",
+                    description = tr(R.string.settings_screen_vpn_packet_size_lower_values_improve, uiState.vpnMtu),
                     onClick = { showMtuDialog = true }
                 )
 
@@ -584,11 +595,11 @@ fun SettingsScreen(
 
                 ClickableSettingItem(
                     icon = Icons.Default.Speed,
-                    title = "Bandwidth Limit",
+                    title = tr(R.string.settings_screen_bandwidth_limit),
                     description = run {
-                        val ul = if (uiState.uploadLimitKbps > 0) "${uiState.uploadLimitKbps} KB/s" else "Unlimited"
-                        val dl = if (uiState.downloadLimitKbps > 0) "${uiState.downloadLimitKbps} KB/s" else "Unlimited"
-                        "Upload: $ul / Download: $dl"
+                        val ul = if (uiState.uploadLimitKbps > 0) "${uiState.uploadLimitKbps} KB/s" else tr(R.string.settings_screen_unlimited)
+                        val dl = if (uiState.downloadLimitKbps > 0) "${uiState.downloadLimitKbps} KB/s" else tr(R.string.settings_screen_unlimited)
+                        tr(R.string.settings_screen_upload_download, ul, dl)
                     },
                     onClick = { showBandwidthLimitDialog = true }
                 )
@@ -597,15 +608,15 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.Lan,
-                    title = "Append HTTP Proxy to VPN",
-                    description = "Route app traffic through HTTP proxy directly, bypassing TUN for better speeds (Android 10+)",
+                    title = tr(R.string.settings_screen_append_http_proxy_to_vpn),
+                    description = tr(R.string.settings_screen_route_app_traffic_through_http_proxy),
                     checked = uiState.appendHttpProxyToVpn,
                     onCheckedChange = { viewModel.setAppendHttpProxyToVpn(it) }
                 )
 
                 if (uiState.appendHttpProxyToVpn && !uiState.httpProxyEnabled) {
                     Text(
-                        text = "To also share the HTTP proxy with other devices, enable \"HTTP proxy\" in Proxy Settings above.",
+                        text = tr(R.string.settings_screen_to_also_share_the_http_proxy),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp)
@@ -615,13 +626,13 @@ fun SettingsScreen(
 
             // Split Tunneling Settings
             SettingsSection(
-                title = "Split Tunneling",
-                subtitle = "Changes apply on next connection"
+                title = tr(R.string.settings_screen_split_tunneling),
+                subtitle = tr(R.string.settings_screen_changes_apply_on_next_connection)
             ) {
                 SwitchSettingItem(
                     icon = Icons.Default.CallSplit,
-                    title = "Enable split tunneling",
-                    description = "Choose which apps use the VPN",
+                    title = tr(R.string.settings_screen_enable_split_tunneling),
+                    description = tr(R.string.settings_screen_choose_which_apps_use_the_vpn),
                     checked = uiState.splitTunnelingEnabled,
                     onCheckedChange = { viewModel.setSplitTunnelingEnabled(it) }
                 )
@@ -631,10 +642,10 @@ fun SettingsScreen(
 
                     ClickableSettingItem(
                         icon = Icons.Default.FilterList,
-                        title = "Mode",
+                        title = tr(R.string.settings_screen_mode),
                         description = when (uiState.splitTunnelingMode) {
-                            SplitTunnelingMode.DISALLOW -> "Selected apps bypass VPN"
-                            SplitTunnelingMode.ALLOW -> "Only selected apps use VPN"
+                            SplitTunnelingMode.DISALLOW -> tr(R.string.settings_screen_selected_apps_bypass_vpn)
+                            SplitTunnelingMode.ALLOW -> tr(R.string.settings_screen_only_selected_apps_use_vpn)
                         },
                         onClick = { showSplitModeDialog = true }
                     )
@@ -643,8 +654,8 @@ fun SettingsScreen(
 
                     ClickableSettingItem(
                         icon = Icons.Default.Apps,
-                        title = "Select apps",
-                        description = "${uiState.splitTunnelingApps.size} apps selected",
+                        title = tr(R.string.settings_screen_select_apps),
+                        description = tr(R.string.settings_screen_apps_selected, uiState.splitTunnelingApps.size),
                         onClick = onNavigateToAppSelector
                     )
                 }
@@ -652,13 +663,13 @@ fun SettingsScreen(
 
             // Domain Routing Settings
             SettingsSection(
-                title = "Domain Routing",
-                subtitle = "Changes apply on next connection"
+                title = tr(R.string.settings_screen_domain_routing),
+                subtitle = tr(R.string.settings_screen_changes_apply_on_next_connection)
             ) {
                 SwitchSettingItem(
                     icon = Icons.Default.Language,
-                    title = "Enable domain routing",
-                    description = "Route specific domains through or around the VPN",
+                    title = tr(R.string.settings_screen_enable_domain_routing),
+                    description = tr(R.string.settings_screen_route_specific_domains_through_or_around),
                     checked = uiState.domainRoutingEnabled,
                     onCheckedChange = { viewModel.setDomainRoutingEnabled(it) }
                 )
@@ -668,10 +679,10 @@ fun SettingsScreen(
 
                     ClickableSettingItem(
                         icon = Icons.Default.FilterList,
-                        title = "Routing mode",
+                        title = tr(R.string.settings_screen_routing_mode),
                         description = when (uiState.domainRoutingMode) {
-                            DomainRoutingMode.BYPASS -> "Listed domains bypass VPN"
-                            DomainRoutingMode.ONLY_VPN -> "Only listed domains use VPN"
+                            DomainRoutingMode.BYPASS -> tr(R.string.settings_screen_listed_domains_bypass_vpn)
+                            DomainRoutingMode.ONLY_VPN -> tr(R.string.settings_screen_only_listed_domains_use_vpn)
                         },
                         onClick = { showDomainRoutingModeDialog = true }
                     )
@@ -680,8 +691,8 @@ fun SettingsScreen(
 
                     ClickableSettingItem(
                         icon = Icons.Default.TravelExplore,
-                        title = "Manage domains",
-                        description = "${uiState.domainRoutingDomains.size} domains configured",
+                        title = tr(R.string.settings_screen_manage_domains),
+                        description = tr(R.string.settings_screen_domains_configured, uiState.domainRoutingDomains.size),
                         onClick = { showDomainManagementDialog = true }
                     )
                 }
@@ -689,13 +700,13 @@ fun SettingsScreen(
 
             // Geo-Bypass Settings
             SettingsSection(
-                title = "Geo-Bypass",
-                subtitle = "Changes apply on next connection"
+                title = tr(R.string.settings_screen_geo_bypass),
+                subtitle = tr(R.string.settings_screen_changes_apply_on_next_connection)
             ) {
                 SwitchSettingItem(
                     icon = Icons.Default.Public,
-                    title = "Enable geo-bypass",
-                    description = "Route domestic traffic directly, bypass VPN for local sites",
+                    title = tr(R.string.settings_screen_enable_geo_bypass),
+                    description = tr(R.string.settings_screen_route_domestic_traffic_directly_bypass_v),
                     checked = uiState.geoBypassEnabled,
                     onCheckedChange = { viewModel.setGeoBypassEnabled(it) }
                 )
@@ -705,7 +716,7 @@ fun SettingsScreen(
 
                     ClickableSettingItem(
                         icon = Icons.Default.Language,
-                        title = "Country",
+                        title = tr(R.string.settings_screen_country),
                         description = uiState.geoBypassCountry.displayName,
                         onClick = { showGeoBypassCountryDialog = true }
                     )
@@ -714,17 +725,17 @@ fun SettingsScreen(
 
             // SSH Tunnel Settings
             SettingsSection(
-                title = "SSH Tunnel",
-                subtitle = "Changes apply on next connection"
+                title = tr(R.string.settings_screen_ssh_tunnel),
+                subtitle = tr(R.string.settings_screen_changes_apply_on_next_connection)
             ) {
                 ClickableSettingItem(
                     icon = Icons.Default.Lock,
-                    title = "Cipher",
+                    title = tr(R.string.settings_screen_cipher),
                     description = when (uiState.sshCipher) {
-                        SshCipher.AUTO -> "Auto (Fastest)"
+                        SshCipher.AUTO -> tr(R.string.settings_screen_auto_fastest)
                         SshCipher.AES_128_GCM -> "AES-128-GCM"
                         SshCipher.CHACHA20 -> "ChaCha20-Poly1305"
-                        SshCipher.AES_128_CTR -> "AES-128-CTR (Legacy)"
+                        SshCipher.AES_128_CTR -> tr(R.string.settings_screen_aes_128_ctr_legacy)
                     },
                     onClick = { showSshCipherDialog = true }
                 )
@@ -733,8 +744,8 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.Compress,
-                    title = "Compression",
-                    description = "Compress data through SSH (helps on slow links, hurts with HTTPS)",
+                    title = tr(R.string.settings_screen_compression),
+                    description = tr(R.string.settings_screen_compress_data_through_ssh_helps_on),
                     checked = uiState.sshCompression,
                     onCheckedChange = { viewModel.setSshCompression(it) }
                 )
@@ -743,10 +754,10 @@ fun SettingsScreen(
 
                 SliderSettingItem(
                     icon = Icons.Default.Hub,
-                    title = "Max Channels",
+                    title = tr(R.string.settings_screen_max_channels),
                     subtitle = when {
-                        !uiState.sshMaxChannelsIsCustom -> "Auto (adapts per tunnel type)"
-                        uiState.sshMaxChannels > 12 -> "High values may cause instability on DNS tunnels"
+                        !uiState.sshMaxChannelsIsCustom -> tr(R.string.settings_screen_auto_adapts_per_tunnel_type)
+                        uiState.sshMaxChannels > 12 -> tr(R.string.settings_screen_high_values_may_cause_instability_on)
                         else -> null
                     },
                     subtitleColor = if (uiState.sshMaxChannelsIsCustom && uiState.sshMaxChannels > 12) Color(0xFFFF9800) else null,
@@ -762,48 +773,55 @@ fun SettingsScreen(
 
                 SwitchSettingItem(
                     icon = Icons.Default.Shield,
-                    title = "Prevent DNS Fallback",
+                    title = tr(R.string.settings_screen_prevent_dns_fallback),
                     description = if (uiState.preventDnsFallback)
-                        "DNS queries fail if SSH tunnel is down (no leak)"
+                        tr(R.string.settings_screen_dns_queries_fail_if_ssh_tunnel)
                     else
-                        "Falls back to direct DNS if SSH fails (may expose queries)",
+                        tr(R.string.settings_screen_falls_back_to_direct_dns_if),
                     checked = uiState.preventDnsFallback,
                     onCheckedChange = { viewModel.setPreventDnsFallback(it) }
                 )
             }
 
             // Appearance Settings
-            SettingsSection(title = "Appearance") {
+            SettingsSection(title = tr(R.string.settings_screen_appearance)) {
                 ClickableSettingItem(
                     icon = Icons.Default.DarkMode,
-                    title = "Dark mode",
+                    title = tr(R.string.settings_screen_dark_mode),
                     description = when (uiState.darkMode) {
-                        DarkMode.LIGHT -> "Light"
-                        DarkMode.DARK -> "Dark"
-                        DarkMode.AMOLED -> "AMOLED Dark"
-                        DarkMode.SYSTEM -> "Follow system"
+                        DarkMode.LIGHT -> tr(R.string.settings_screen_light)
+                        DarkMode.DARK -> tr(R.string.settings_screen_dark)
+                        DarkMode.AMOLED -> tr(R.string.settings_screen_amoled_dark)
+                        DarkMode.SYSTEM -> tr(R.string.settings_screen_follow_system)
                     },
                     onClick = { showDarkModeDialog = true }
+                )
+                // Trames: interface language
+                ClickableSettingItem(
+                    icon = Icons.Default.Language,
+                    title = tr(R.string.settings_language),
+                    description = languageLabel(app.slipnet.util.AppLanguage.get(context)),
+                    onClick = { showLanguageDialog = true }
                 )
             }
 
             // Debug Settings
-            SettingsSection(title = "Debug") {
+            SettingsSection(title = tr(R.string.settings_screen_debug)) {
                 SwitchSettingItem(
                     icon = Icons.Default.BugReport,
-                    title = "Debug logging",
-                    description = "Enable verbose logging for troubleshooting",
+                    title = tr(R.string.settings_screen_debug_logging),
+                    description = tr(R.string.settings_screen_enable_verbose_logging_for_troubleshooti),
                     checked = uiState.debugLogging,
                     onCheckedChange = { viewModel.setDebugLogging(it) }
                 )
             }
 
             // Reset Settings
-            SettingsSection(title = "Reset") {
+            SettingsSection(title = tr(R.string.settings_screen_reset)) {
                 ClickableSettingItem(
                     icon = Icons.Default.RestartAlt,
-                    title = "Reset all settings",
-                    description = "Restore all settings to their default values",
+                    title = tr(R.string.settings_screen_reset_all_settings),
+                    description = tr(R.string.settings_screen_restore_all_settings_to_their_default),
                     onClick = { showResetSettingsDialog = true }
                 )
             }
@@ -822,7 +840,7 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Device ID: $deviceId",
+                    text = tr(R.string.settings_screen_device_id, deviceId),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -835,7 +853,7 @@ fun SettingsScreen(
                 ) {
                     Icon(
                         Icons.Default.ContentCopy,
-                        contentDescription = "Copy device ID",
+                        contentDescription = tr(R.string.settings_screen_copy_device_id),
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -848,7 +866,7 @@ fun SettingsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "SlipNet VPN v${BuildConfig.VERSION_NAME}",
+                    text = tr(R.string.settings_screen_trames_v, BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -864,7 +882,7 @@ fun SettingsScreen(
                                 strokeWidth = 2.dp
                             )
                             Text(
-                                text = "Checking...",
+                                text = tr(R.string.settings_screen_checking),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -872,7 +890,7 @@ fun SettingsScreen(
                     }
                     UpdateCheckResult.UP_TO_DATE -> {
                         Text(
-                            text = "You're up to date",
+                            text = tr(R.string.settings_screen_you_re_up_to_date),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -880,7 +898,7 @@ fun SettingsScreen(
                     else -> {
                         TextButton(onClick = { viewModel.checkForUpdate() }) {
                             Text(
-                                text = "Check for updates",
+                                text = tr(R.string.settings_screen_check_for_updates),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -895,10 +913,10 @@ fun SettingsScreen(
     // Dark Mode Dialog
     if (showMtuDialog) {
         val mtuPresets = listOf(
-            1500 to "Best throughput on clean networks",
-            1400 to "Recommended for most mobile networks",
-            1350 to "Conservative, for double-NAT or PPPoE",
-            1280 to "Maximum compatibility"
+            1500 to tr(R.string.settings_screen_best_throughput_on_clean_networks),
+            1400 to tr(R.string.settings_screen_recommended_for_most_mobile_networks),
+            1350 to tr(R.string.settings_screen_conservative_for_double_nat_or_pppoe),
+            1280 to tr(R.string.settings_screen_maximum_compatibility)
         )
         val isCustom = mtuPresets.none { it.first == uiState.vpnMtu }
         var customMtuText by remember { mutableStateOf(if (isCustom) uiState.vpnMtu.toString() else "") }
@@ -955,7 +973,7 @@ fun SettingsScreen(
                             value = customMtuText,
                             onValueChange = { customMtuText = it.filter { c -> c.isDigit() }.take(5) },
                             enabled = useCustom,
-                            label = { Text("Custom") },
+                            label = { Text(tr(R.string.settings_screen_custom_2)) },
                             placeholder = { Text("512–1500") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
@@ -977,13 +995,13 @@ fun SettingsScreen(
                             }
                         }
                     ) {
-                        Text("Apply")
+                        Text(tr(R.string.settings_screen_apply))
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showMtuDialog = false }) {
-                    Text("Cancel")
+                    Text(tr(R.string.settings_screen_cancel))
                 }
             }
         )
@@ -1005,11 +1023,11 @@ fun SettingsScreen(
     if (showDnsWorkerDialog) {
         AlertDialog(
             onDismissRequest = { showDnsWorkerDialog = false },
-            title = { Text("DNS Workers") },
+            title = { Text(tr(R.string.settings_screen_dns_workers_2)) },
             text = {
                 Column {
                     Text(
-                        text = "Controls how DNS is resolved through the tunnel. Fewer workers = more stable on restricted networks. Per-query creates a fresh connection for each DNS lookup.",
+                        text = tr(R.string.settings_screen_controls_how_dns_is_resolved_through),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 12.dp)
@@ -1041,7 +1059,7 @@ fun SettingsScreen(
                     }
                     if (uiState.dnsWorkerMode.poolSize >= 3) {
                         Text(
-                            text = "Higher worker counts increase background data usage due to keepalive traffic on each connection. Use 2 or per-query if data usage is a concern.",
+                            text = tr(R.string.settings_screen_higher_worker_counts_increase_background),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(top = 8.dp)
@@ -1051,7 +1069,47 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showDnsWorkerDialog = false }) {
-                    Text("Cancel")
+                    Text(tr(R.string.settings_screen_cancel))
+                }
+            }
+        )
+    }
+
+    if (showLanguageDialog) {
+        val current = app.slipnet.util.AppLanguage.get(context)
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(tr(R.string.settings_language)) },
+            text = {
+                Column {
+                    listOf(
+                        app.slipnet.util.AppLanguage.SYSTEM,
+                        app.slipnet.util.AppLanguage.RUSSIAN,
+                        app.slipnet.util.AppLanguage.ENGLISH
+                    ).forEach { lang ->
+                        val choose = {
+                            showLanguageDialog = false
+                            if (lang != current) {
+                                context.findActivity()?.let { app.slipnet.util.AppLanguage.set(it, lang) }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { choose() }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = current == lang, onClick = { choose() })
+                            Text(text = languageLabel(lang), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(tr(R.string.settings_screen_cancel))
                 }
             }
         )
@@ -1060,7 +1118,7 @@ fun SettingsScreen(
     if (showDarkModeDialog) {
         AlertDialog(
             onDismissRequest = { showDarkModeDialog = false },
-            title = { Text("Dark Mode") },
+            title = { Text(tr(R.string.settings_screen_dark_mode_2)) },
             text = {
                 Column {
                     DarkMode.entries.forEach { mode ->
@@ -1084,10 +1142,10 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = when (mode) {
-                                    DarkMode.LIGHT -> "Light"
-                                    DarkMode.DARK -> "Dark"
-                                    DarkMode.AMOLED -> "AMOLED Dark"
-                                    DarkMode.SYSTEM -> "Follow system"
+                                    DarkMode.LIGHT -> tr(R.string.settings_screen_light)
+                                    DarkMode.DARK -> tr(R.string.settings_screen_dark)
+                                    DarkMode.AMOLED -> tr(R.string.settings_screen_amoled_dark)
+                                    DarkMode.SYSTEM -> tr(R.string.settings_screen_follow_system)
                                 },
                                 modifier = Modifier.padding(start = 8.dp)
                             )
@@ -1097,7 +1155,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showDarkModeDialog = false }) {
-                    Text("Cancel")
+                    Text(tr(R.string.settings_screen_cancel))
                 }
             }
         )
@@ -1107,7 +1165,7 @@ fun SettingsScreen(
     if (showSplitModeDialog) {
         AlertDialog(
             onDismissRequest = { showSplitModeDialog = false },
-            title = { Text("Split Tunneling Mode") },
+            title = { Text(tr(R.string.settings_screen_split_tunneling_mode)) },
             text = {
                 Column {
                     SplitTunnelingMode.entries.forEach { mode ->
@@ -1132,14 +1190,14 @@ fun SettingsScreen(
                             Column(modifier = Modifier.padding(start = 8.dp)) {
                                 Text(
                                     text = when (mode) {
-                                        SplitTunnelingMode.DISALLOW -> "Bypass"
-                                        SplitTunnelingMode.ALLOW -> "Only"
+                                        SplitTunnelingMode.DISALLOW -> tr(R.string.settings_screen_bypass)
+                                        SplitTunnelingMode.ALLOW -> tr(R.string.settings_screen_only)
                                     }
                                 )
                                 Text(
                                     text = when (mode) {
-                                        SplitTunnelingMode.DISALLOW -> "Selected apps bypass VPN"
-                                        SplitTunnelingMode.ALLOW -> "Only selected apps use VPN"
+                                        SplitTunnelingMode.DISALLOW -> tr(R.string.settings_screen_selected_apps_bypass_vpn)
+                                        SplitTunnelingMode.ALLOW -> tr(R.string.settings_screen_only_selected_apps_use_vpn)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1151,7 +1209,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSplitModeDialog = false }) {
-                    Text("Cancel")
+                    Text(tr(R.string.settings_screen_cancel))
                 }
             }
         )
@@ -1161,7 +1219,7 @@ fun SettingsScreen(
     if (showDomainRoutingModeDialog) {
         AlertDialog(
             onDismissRequest = { showDomainRoutingModeDialog = false },
-            title = { Text("Domain Routing Mode") },
+            title = { Text(tr(R.string.settings_screen_domain_routing_mode)) },
             text = {
                 Column {
                     DomainRoutingMode.entries.forEach { mode ->
@@ -1186,14 +1244,14 @@ fun SettingsScreen(
                             Column(modifier = Modifier.padding(start = 8.dp)) {
                                 Text(
                                     text = when (mode) {
-                                        DomainRoutingMode.BYPASS -> "Bypass VPN"
-                                        DomainRoutingMode.ONLY_VPN -> "Only VPN"
+                                        DomainRoutingMode.BYPASS -> tr(R.string.settings_screen_bypass_vpn)
+                                        DomainRoutingMode.ONLY_VPN -> tr(R.string.settings_screen_only_vpn)
                                     }
                                 )
                                 Text(
                                     text = when (mode) {
-                                        DomainRoutingMode.BYPASS -> "Listed domains connect directly"
-                                        DomainRoutingMode.ONLY_VPN -> "Only listed domains use the VPN"
+                                        DomainRoutingMode.BYPASS -> tr(R.string.settings_screen_listed_domains_connect_directly)
+                                        DomainRoutingMode.ONLY_VPN -> tr(R.string.settings_screen_only_listed_domains_use_the_vpn)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1205,7 +1263,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showDomainRoutingModeDialog = false }) {
-                    Text("Cancel")
+                    Text(tr(R.string.settings_screen_cancel))
                 }
             }
         )
@@ -1225,7 +1283,7 @@ fun SettingsScreen(
     if (showGeoBypassCountryDialog) {
         AlertDialog(
             onDismissRequest = { showGeoBypassCountryDialog = false },
-            title = { Text("Select Country") },
+            title = { Text(tr(R.string.settings_screen_select_country)) },
             text = {
                 Column {
                     GeoBypassCountry.entries.forEach { country ->
@@ -1257,7 +1315,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showGeoBypassCountryDialog = false }) {
-                    Text("Cancel")
+                    Text(tr(R.string.settings_screen_cancel))
                 }
             }
         )
@@ -1274,11 +1332,11 @@ fun SettingsScreen(
         val hasInvalid = invalidEntries.isNotEmpty()
         AlertDialog(
             onDismissRequest = { showGlobalResolverDialog = false },
-            title = { Text("Global DNS Resolvers") },
+            title = { Text(tr(R.string.settings_screen_global_dns_resolvers)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Enter DNS resolver IPs, one per line or comma-separated (max 10). These override the resolvers in all DNS tunnel profiles and are used to resolve SSH hostnames.",
+                        tr(R.string.settings_screen_enter_dns_resolver_ips_one_per),
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
@@ -1292,19 +1350,19 @@ fun SettingsScreen(
                     )
                     if (tooMany) {
                         Text(
-                            "Maximum 10 resolvers ($resolverCount entered)",
+                            tr(R.string.settings_screen_maximum_10_resolvers_entered, resolverCount),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
                     } else if (hasInvalid) {
                         Text(
-                            "Invalid IP: ${invalidEntries.first()}",
+                            tr(R.string.settings_screen_invalid_ip, invalidEntries.first()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
                     } else if (resolverCount > 0) {
                         Text(
-                            "$resolverCount resolver${if (resolverCount > 1) "s" else ""}",
+                            tr(R.string.settings_screen_resolver, resolverCount, if (resolverCount > 1) "s" else ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1320,10 +1378,10 @@ fun SettingsScreen(
                         showGlobalResolverDialog = false
                     },
                     enabled = !tooMany && !hasInvalid && resolverCount > 0
-                ) { Text("Save") }
+                ) { Text(tr(R.string.settings_screen_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showGlobalResolverDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showGlobalResolverDialog = false }) { Text(tr(R.string.settings_screen_cancel)) }
             }
         )
     }
@@ -1364,7 +1422,7 @@ fun SettingsScreen(
     if (showSshCipherDialog) {
         AlertDialog(
             onDismissRequest = { showSshCipherDialog = false },
-            title = { Text("SSH Cipher") },
+            title = { Text(tr(R.string.settings_screen_ssh_cipher)) },
             text = {
                 Column {
                     SshCipher.entries.forEach { cipher ->
@@ -1396,7 +1454,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSshCipherDialog = false }) {
-                    Text("Cancel")
+                    Text(tr(R.string.settings_screen_cancel))
                 }
             }
         )
@@ -1406,21 +1464,21 @@ fun SettingsScreen(
     if (showResetSettingsDialog) {
         AlertDialog(
             onDismissRequest = { showResetSettingsDialog = false },
-            title = { Text("Reset all settings?") },
+            title = { Text(tr(R.string.settings_screen_reset_all_settings_2)) },
             text = {
-                Text("This will restore all settings to their default values. Your profiles and connection stats will not be affected.")
+                Text(tr(R.string.settings_screen_this_will_restore_all_settings_to))
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.resetAllSettings()
                     showResetSettingsDialog = false
                 }) {
-                    Text("Reset", color = MaterialTheme.colorScheme.error)
+                    Text(tr(R.string.settings_screen_reset_2), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetSettingsDialog = false }) {
-                    Text("Cancel")
+                    Text(tr(R.string.settings_screen_cancel))
                 }
             }
         )
@@ -1430,11 +1488,11 @@ fun SettingsScreen(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            title = { Text("About SlipNet") },
+            title = { Text(tr(R.string.settings_screen_about_trames)) },
             text = { AboutDialogContent() },
             confirmButton = {
                 TextButton(onClick = { showAboutDialog = false }) {
-                    Text("Close")
+                    Text(tr(R.string.settings_screen_close))
                 }
             }
         )
@@ -1447,9 +1505,9 @@ fun SettingsScreen(
             val context = LocalContext.current
             AlertDialog(
                 onDismissRequest = { viewModel.clearUpdateCheck() },
-                title = { Text("Update Available") },
+                title = { Text(tr(R.string.settings_screen_update_available)) },
                 text = {
-                    Text("Version ${update.versionName} is available. You are on ${BuildConfig.VERSION_NAME}.")
+                    Text(tr(R.string.settings_screen_version_is_available_you_are_on, update.versionName, BuildConfig.VERSION_NAME))
                 },
                 confirmButton = {
                     TextButton(onClick = {
@@ -1460,12 +1518,12 @@ fun SettingsScreen(
                         )
                         context.startActivity(intent)
                     }) {
-                        Text("Download")
+                        Text(tr(R.string.settings_screen_download))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { viewModel.clearUpdateCheck() }) {
-                        Text("Later")
+                        Text(tr(R.string.settings_screen_later))
                     }
                 }
             )
@@ -1493,7 +1551,7 @@ private fun DomainManagementDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Manage Domains") },
+        title = { Text(tr(R.string.settings_screen_manage_domains_2)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth()
@@ -1507,14 +1565,14 @@ private fun DomainManagementDialog(
                     OutlinedTextField(
                         value = newDomain,
                         onValueChange = { newDomain = it },
-                        placeholder = { Text("e.g., google.com") },
+                        placeholder = { Text(tr(R.string.settings_screen_e_g_google_com)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions.Default,
                         keyboardActions = KeyboardActions(onDone = { addDomain() }),
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = { addDomain() }) {
-                        Icon(Icons.Default.Add, contentDescription = "Add domain")
+                        Icon(Icons.Default.Add, contentDescription = tr(R.string.settings_screen_add_domain))
                     }
                 }
 
@@ -1522,7 +1580,7 @@ private fun DomainManagementDialog(
 
                 if (sortedDomains.isEmpty()) {
                     Text(
-                        text = "No domains configured",
+                        text = tr(R.string.settings_screen_no_domains_configured),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp)
@@ -1551,7 +1609,7 @@ private fun DomainManagementDialog(
                                 ) {
                                     Icon(
                                         Icons.Default.Delete,
-                                        contentDescription = "Remove $domain",
+                                        contentDescription = tr(R.string.settings_screen_remove, domain),
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -1564,7 +1622,7 @@ private fun DomainManagementDialog(
         },
         confirmButton = {
             TextButton(onClick = { addDomain(); onDismiss() }) {
-                Text("Done")
+                Text(tr(R.string.settings_screen_done))
             }
         }
     )
@@ -1585,11 +1643,11 @@ private fun RemoteDnsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Remote DNS Server") },
+        title = { Text(tr(R.string.settings_screen_remote_dns_server_2)) },
         text = {
             Column {
                 Text(
-                    text = "DNS servers used on the remote side of the tunnel for resolving domain names.",
+                    text = tr(R.string.settings_screen_dns_servers_used_on_the_remote),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 12.dp)
@@ -1609,9 +1667,9 @@ private fun RemoteDnsDialog(
                         onClick = { selectedMode = "default" }
                     )
                     Column(modifier = Modifier.padding(start = 8.dp)) {
-                        Text("Default (8.8.8.8, 1.1.1.1)")
+                        Text(tr(R.string.settings_screen_default_8_8_8_8_1))
                         Text(
-                            text = "Google primary, Cloudflare fallback",
+                            text = tr(R.string.settings_screen_google_primary_cloudflare_fallback),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1632,7 +1690,7 @@ private fun RemoteDnsDialog(
                         onClick = { selectedMode = "custom" }
                     )
                     Text(
-                        text = "Custom",
+                        text = tr(R.string.settings_screen_custom_2),
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 }
@@ -1642,7 +1700,7 @@ private fun RemoteDnsDialog(
                         value = customDns,
                         onValueChange = { customDns = it },
                         placeholder = { Text("e.g., 9.9.9.9") },
-                        supportingText = { Text("Primary DNS server") },
+                        supportingText = { Text(tr(R.string.settings_screen_primary_dns_server)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -1654,7 +1712,7 @@ private fun RemoteDnsDialog(
                         value = customDnsFallback,
                         onValueChange = { customDnsFallback = it },
                         placeholder = { Text("e.g., 8.8.8.8") },
-                        supportingText = { Text("Fallback DNS server") },
+                        supportingText = { Text(tr(R.string.settings_screen_fallback_dns_server)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -1679,7 +1737,7 @@ private fun RemoteDnsDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr(R.string.settings_screen_cancel))
             }
         }
     )
@@ -1937,7 +1995,7 @@ private fun SliderSettingItem(
             }
             if (onReset != null) {
                 TextButton(onClick = onReset) {
-                    Text("Auto", style = MaterialTheme.typography.labelSmall)
+                    Text(tr(R.string.settings_screen_auto), style = MaterialTheme.typography.labelSmall)
                 }
             }
             Text(
@@ -2008,7 +2066,7 @@ private fun StepperSettingItem(
             ) {
                 Icon(
                     Icons.Default.Remove,
-                    contentDescription = "Decrease",
+                    contentDescription = tr(R.string.settings_screen_decrease),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -2026,7 +2084,7 @@ private fun StepperSettingItem(
             ) {
                 Icon(
                     Icons.Default.Add,
-                    contentDescription = "Increase",
+                    contentDescription = tr(R.string.settings_screen_increase),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -2138,7 +2196,7 @@ private fun HotspotInfoCard(
                     .padding(horizontal = 12.dp)
             ) {
                 Text(
-                    text = if (isHotspot) "Hotspot proxy address" else "Device IP",
+                    text = if (isHotspot) tr(R.string.settings_screen_hotspot_proxy_address) else tr(R.string.settings_screen_device_ip),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isHotspot)
                         MaterialTheme.colorScheme.onPrimaryContainer
@@ -2165,13 +2223,13 @@ private fun HotspotInfoCard(
                 }
                 if (isHotspot) {
                     Text(
-                        text = "Use as proxy on connected devices",
+                        text = tr(R.string.settings_screen_use_as_proxy_on_connected_devices),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                     )
                 } else {
                     Text(
-                        text = "Enable hotspot to share with other devices",
+                        text = tr(R.string.settings_screen_enable_hotspot_to_share_with_other),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2183,7 +2241,7 @@ private fun HotspotInfoCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "Copy address",
+                    contentDescription = tr(R.string.settings_screen_copy_address),
                     tint = if (isHotspot)
                         MaterialTheme.colorScheme.onPrimaryContainer
                     else
@@ -2234,7 +2292,7 @@ private fun LocalProxyInfoCard(
                     .padding(horizontal = 12.dp)
             ) {
                 Text(
-                    text = "Proxy address",
+                    text = tr(R.string.settings_screen_proxy_address),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2249,7 +2307,7 @@ private fun LocalProxyInfoCard(
                     )
                 }
                 Text(
-                    text = "Configure this in your app's proxy settings",
+                    text = tr(R.string.settings_screen_configure_this_in_your_app_s),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2260,7 +2318,7 @@ private fun LocalProxyInfoCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "Copy address",
+                    contentDescription = tr(R.string.settings_screen_copy_address),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
@@ -2299,7 +2357,7 @@ private fun AddressSettingItem(
                 modifier = Modifier.size(24.dp)
             )
             Text(
-                text = "Listen Address",
+                text = tr(R.string.settings_screen_listen_address),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(start = 16.dp)
             )
@@ -2405,19 +2463,19 @@ private fun BandwidthLimitDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bandwidth Limit") },
+        title = { Text(tr(R.string.settings_screen_bandwidth_limit)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Set speed limits in KB/s. Leave empty or 0 for unlimited. Applies on next connection.",
+                    text = tr(R.string.settings_screen_set_speed_limits_in_kb_s),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = uploadText,
                     onValueChange = { uploadText = it.filter { c -> c.isDigit() }.take(6) },
-                    label = { Text("Upload (KB/s)") },
-                    placeholder = { Text("Unlimited") },
+                    label = { Text(tr(R.string.settings_screen_upload_kb_s)) },
+                    placeholder = { Text(tr(R.string.settings_screen_unlimited)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -2425,8 +2483,8 @@ private fun BandwidthLimitDialog(
                 OutlinedTextField(
                     value = downloadText,
                     onValueChange = { downloadText = it.filter { c -> c.isDigit() }.take(6) },
-                    label = { Text("Download (KB/s)") },
-                    placeholder = { Text("Unlimited") },
+                    label = { Text(tr(R.string.settings_screen_download_kb_s)) },
+                    placeholder = { Text(tr(R.string.settings_screen_unlimited)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -2441,12 +2499,12 @@ private fun BandwidthLimitDialog(
                     onApply(up.coerceAtLeast(0), down.coerceAtLeast(0))
                 }
             ) {
-                Text("Apply")
+                Text(tr(R.string.settings_screen_apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr(R.string.settings_screen_cancel))
             }
         }
     )
@@ -2485,12 +2543,12 @@ private fun DonateCard() {
                     .padding(horizontal = 12.dp)
             ) {
                 Text(
-                    text = "Support SlipNet",
+                    text = tr(R.string.settings_screen_support_slipnet),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Help keep this project free and maintained",
+                    text = tr(R.string.settings_screen_help_keep_this_project_free_and),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2507,13 +2565,13 @@ private fun DonateCard() {
     if (showDonateDialog) {
         AlertDialog(
             onDismissRequest = { showDonateDialog = false },
-            title = { Text("Support SlipNet") },
+            title = { Text(tr(R.string.settings_screen_support_slipnet)) },
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "SlipNet is free, source-available, and built to fight internet censorship. No ads, no data collection, no subscriptions. Your donation helps keep this tool free and improving for everyone who needs it.",
+                        text = tr(R.string.settings_screen_slipnet_is_free_source_available_and),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2542,7 +2600,7 @@ private fun DonateCard() {
                         ) {
                             Icon(
                                 Icons.Default.ContentCopy,
-                                contentDescription = "Copy address",
+                                contentDescription = tr(R.string.settings_screen_copy_address),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -2573,13 +2631,13 @@ private fun DonateCard() {
                         ) {
                             Icon(
                                 Icons.Default.ContentCopy,
-                                contentDescription = "Copy address",
+                                contentDescription = tr(R.string.settings_screen_copy_address),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                     Text(
-                        text = "Even a small amount makes a difference. Thank you.",
+                        text = tr(R.string.settings_screen_even_a_small_amount_makes_a),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2587,7 +2645,7 @@ private fun DonateCard() {
             },
             confirmButton = {
                 TextButton(onClick = { showDonateDialog = false }) {
-                    Text("Close")
+                    Text(tr(R.string.settings_screen_close))
                 }
             }
         )
@@ -2627,7 +2685,7 @@ private fun DnsPoolDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "DNS Resolver Pool",
+                    text = tr(R.string.settings_screen_dns_resolver_pool),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
@@ -2637,7 +2695,7 @@ private fun DnsPoolDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Candidates scanned on each connect — top 10 lowest-latency win.",
+                    tr(R.string.settings_screen_candidates_scanned_on_each_connect_top),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2647,13 +2705,13 @@ private fun DnsPoolDialog(
                 ) {
                     PoolActionButton(
                         icon = Icons.Default.UploadFile,
-                        label = "Import",
+                        label = tr(R.string.settings_screen_import),
                         onClick = { importLauncher.launch(arrayOf("text/plain", "*/*")) },
                         modifier = Modifier.weight(1f)
                     )
                     PoolActionButton(
                         icon = Icons.Default.Shuffle,
-                        label = "Random",
+                        label = tr(R.string.settings_screen_random),
                         onClick = {
                             val sampled = sampleRandomResolversFromBuiltIn(context, count = max)
                             if (sampled.isNotBlank()) text = sampled
@@ -2662,7 +2720,7 @@ private fun DnsPoolDialog(
                     )
                     PoolActionButton(
                         icon = Icons.Default.Delete,
-                        label = "Clear",
+                        label = tr(R.string.settings_screen_clear),
                         onClick = { text = "" },
                         modifier = Modifier.weight(1f),
                         enabled = text.isNotEmpty()
@@ -2671,7 +2729,7 @@ private fun DnsPoolDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = capPoolText(it, max) },
-                    placeholder = { Text("One IP or host[:port] per line or comma-separated.\nLines starting with # are comments.") },
+                    placeholder = { Text(tr(R.string.settings_screen_one_ip_or_host_port_per)) },
                     minLines = 8,
                     maxLines = 12,
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -2680,10 +2738,10 @@ private fun DnsPoolDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text) }) { Text("Save") }
+            TextButton(onClick = { onSave(text) }) { Text(tr(R.string.settings_screen_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(tr(R.string.settings_screen_cancel)) }
         }
     )
 }

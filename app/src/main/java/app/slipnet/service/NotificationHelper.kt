@@ -14,6 +14,7 @@ import app.slipnet.presentation.MainActivity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import app.slipnet.util.tr
 
 @Singleton
 class NotificationHelper @Inject constructor(
@@ -68,7 +69,7 @@ class NotificationHelper @Inject constructor(
         )
 
         val builder = NotificationCompat.Builder(context, SlipNetApp.CHANNEL_VPN_STATUS)
-            .setSmallIcon(R.drawable.ic_shield)
+            .setSmallIcon(R.drawable.ic_trames_glyph)
             .setContentIntent(mainPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -81,13 +82,13 @@ class NotificationHelper @Inject constructor(
         when (state) {
             is ConnectionState.Disconnected -> {
                 builder
-                    .setContentTitle("SlipNet")
-                    .setContentText("Disconnected")
+                    .setContentTitle(tr(R.string.notification_helper_trames))
+                    .setContentText(tr(R.string.notification_helper_disconnected))
             }
             is ConnectionState.Connecting -> {
                 builder
-                    .setContentTitle("SlipNet")
-                    .setContentText("Connecting...")
+                    .setContentTitle(tr(R.string.notification_helper_trames))
+                    .setContentText(tr(R.string.notification_helper_connecting))
                     .setProgress(0, 0, true)
             }
             is ConnectionState.Connected -> {
@@ -114,7 +115,7 @@ class NotificationHelper @Inject constructor(
                     val downLine = "\u2193 ${trafficStats.formatBytesReceived()}  ${TrafficStats.formatSpeed(downloadSpeed)}"
                     "$upLine\n$downLine"
                 } else {
-                    if (isProxyOnly) "Proxy is active" else "VPN is active"
+                    if (isProxyOnly) tr(R.string.notification_helper_proxy_is_active) else tr(R.string.notification_helper_vpn_is_active)
                 }
 
                 if (hasTraffic) {
@@ -122,29 +123,29 @@ class NotificationHelper @Inject constructor(
                 }
 
                 builder
-                    .setContentTitle("Connected: ${state.profile.name}")
+                    .setContentTitle(tr(R.string.notification_helper_connected, state.profile.name))
                     .setContentText(bodyText)
                     .addAction(
                         R.drawable.ic_shield,
-                        "Reconnect",
+                        tr(R.string.notification_helper_reconnect),
                         reconnectPendingIntent
                     )
                     .addAction(
                         R.drawable.ic_shield,
-                        "Disconnect",
+                        tr(R.string.notification_helper_disconnect),
                         disconnectPendingIntent
                     )
             }
             is ConnectionState.Disconnecting -> {
                 builder
-                    .setContentTitle("SlipNet")
-                    .setContentText("Disconnecting...")
+                    .setContentTitle(tr(R.string.notification_helper_trames))
+                    .setContentText(tr(R.string.notification_helper_disconnecting))
                     .setProgress(0, 0, true)
             }
             is ConnectionState.Error -> {
                 builder
-                    .setContentTitle("SlipNet")
-                    .setContentText("Error: ${state.message}")
+                    .setContentTitle(tr(R.string.notification_helper_trames))
+                    .setContentText(tr(R.string.notification_helper_error, state.message))
             }
         }
 
@@ -171,15 +172,15 @@ class NotificationHelper @Inject constructor(
         )
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_VPN_STATUS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("Traffic blocked \u2014 Kill switch active")
-            .setContentText("Reconnecting to $profileName\u2026")
+            .setSmallIcon(R.drawable.ic_trames_glyph)
+            .setContentTitle(tr(R.string.notification_helper_traffic_blocked_kill_switch_active))
+            .setContentText(tr(R.string.notification_helper_reconnecting_to, profileName))
             .setContentIntent(mainPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .addAction(R.drawable.ic_shield, "Disconnect", disconnectPendingIntent)
+            .addAction(R.drawable.ic_shield, tr(R.string.notification_helper_disconnect), disconnectPendingIntent)
             .build()
     }
 
@@ -207,15 +208,15 @@ class NotificationHelper @Inject constructor(
         )
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_VPN_STATUS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("Reconnecting to $profileName\u2026")
-            .setContentText("Attempt $attempt of $maxAttempts")
+            .setSmallIcon(R.drawable.ic_trames_glyph)
+            .setContentTitle(tr(R.string.notification_helper_reconnecting_to, profileName))
+            .setContentText(tr(R.string.notification_helper_attempt_of, attempt, maxAttempts))
             .setContentIntent(mainPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .addAction(R.drawable.ic_shield, "Cancel", disconnectPendingIntent)
+            .addAction(R.drawable.ic_shield, tr(R.string.notification_helper_cancel), disconnectPendingIntent)
             .build()
     }
 
@@ -243,15 +244,15 @@ class NotificationHelper @Inject constructor(
         )
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_VPN_STATUS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("Waiting for network\u2026")
-            .setContentText("Attempt $attempt of $maxAttempts \u2014 ${profileName.ifEmpty { "VPN" }}")
+            .setSmallIcon(R.drawable.ic_trames_glyph)
+            .setContentTitle(tr(R.string.notification_helper_waiting_for_network))
+            .setContentText(tr(R.string.notification_helper_attempt_of_2, attempt, maxAttempts, profileName.ifEmpty { "VPN" }))
             .setContentIntent(mainPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .addAction(R.drawable.ic_shield, "Cancel", disconnectPendingIntent)
+            .addAction(R.drawable.ic_shield, tr(R.string.notification_helper_cancel), disconnectPendingIntent)
             .build()
     }
 
@@ -280,11 +281,11 @@ class NotificationHelper @Inject constructor(
         )
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_CONNECTION_EVENTS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("Connection Lost")
+            .setSmallIcon(R.drawable.ic_trames_glyph)
+            .setContentTitle(tr(R.string.notification_helper_connection_lost))
             .setContentText(message)
             .setContentIntent(mainPendingIntent)
-            .addAction(R.drawable.ic_shield, "Reconnect", reconnectPendingIntent)
+            .addAction(R.drawable.ic_shield, tr(R.string.notification_helper_reconnect), reconnectPendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
@@ -306,9 +307,9 @@ class NotificationHelper @Inject constructor(
         )
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_VPN_STATUS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("Smart Connect: Trying $transportName...")
-            .setContentText("Attempt $attempt of $total")
+            .setSmallIcon(R.drawable.ic_trames_glyph)
+            .setContentTitle(tr(R.string.notification_helper_smart_connect_trying, transportName))
+            .setContentText(tr(R.string.notification_helper_attempt_of, attempt, total))
             .setContentIntent(mainPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -343,11 +344,11 @@ class NotificationHelper @Inject constructor(
         )
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_CONNECTION_EVENTS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("VPN Disconnected")
-            .setContentText("Connection to $profileName was interrupted")
+            .setSmallIcon(R.drawable.ic_trames_glyph)
+            .setContentTitle(tr(R.string.notification_helper_vpn_disconnected))
+            .setContentText(tr(R.string.notification_helper_connection_to_was_interrupted, profileName))
             .setContentIntent(mainPendingIntent)
-            .addAction(R.drawable.ic_shield, "Reconnect", reconnectPendingIntent)
+            .addAction(R.drawable.ic_shield, tr(R.string.notification_helper_reconnect), reconnectPendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
@@ -375,11 +376,11 @@ class NotificationHelper @Inject constructor(
         )
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_CONNECTION_EVENTS)
-            .setSmallIcon(R.drawable.ic_shield)
-            .setContentTitle("Tunnel not passing traffic")
-            .setContentText("The VPN tunnel appears to be broken")
+            .setSmallIcon(R.drawable.ic_trames_glyph)
+            .setContentTitle(tr(R.string.notification_helper_tunnel_not_passing_traffic))
+            .setContentText(tr(R.string.notification_helper_the_vpn_tunnel_appears_to_be))
             .setContentIntent(mainPendingIntent)
-            .addAction(R.drawable.ic_shield, "Reconnect", reconnectPendingIntent)
+            .addAction(R.drawable.ic_shield, tr(R.string.notification_helper_reconnect), reconnectPendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
@@ -414,16 +415,16 @@ class NotificationHelper @Inject constructor(
         )
 
         val title = when {
-            isE2eRunning && !isScanning -> "Testing tunnel connections"
-            isE2eRunning -> "Scanning & testing resolvers"
-            else -> "Scanning DNS resolvers"
+            isE2eRunning && !isScanning -> tr(R.string.notification_helper_testing_tunnel_connections)
+            isE2eRunning -> tr(R.string.notification_helper_scanning_testing_resolvers)
+            else -> tr(R.string.notification_helper_scanning_dns_resolvers)
         }
         val text = when {
             isE2eRunning && !isScanning && e2eTotalCount > 0 ->
-                "$e2eTestedCount / $e2eTotalCount tested  \u2022  $e2ePassedCount passed"
+                tr(R.string.notification_helper_tested_passed, e2eTestedCount, e2eTotalCount, e2ePassedCount)
             totalCount > 0 ->
-                "$scannedCount / $totalCount checked  \u2022  $workingCount working"
-            else -> "Starting scan\u2026"
+                tr(R.string.notification_helper_checked_working, scannedCount, totalCount, workingCount)
+            else -> tr(R.string.notification_helper_starting_scan)
         }
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_SCAN_STATUS)
@@ -436,7 +437,7 @@ class NotificationHelper @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setProgress(totalCount, scannedCount, totalCount == 0)
-            .addAction(R.drawable.ic_search, "Stop", stopPendingIntent)
+            .addAction(R.drawable.ic_search, tr(R.string.notification_helper_stop), stopPendingIntent)
             .build()
     }
 
@@ -455,7 +456,7 @@ class NotificationHelper @Inject constructor(
         )
 
         return NotificationCompat.Builder(context, SlipNetApp.CHANNEL_CONNECTION_EVENTS)
-            .setSmallIcon(R.drawable.ic_shield)
+            .setSmallIcon(R.drawable.ic_trames_glyph)
             .setContentTitle(title)
             .setContentText(message)
             .setContentIntent(mainPendingIntent)

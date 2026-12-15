@@ -115,7 +115,7 @@ jobs:
 
       - name: Build Go mobile libraries
         working-directory: gomobile-build
-        run: make build
+        run: make build-full
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -167,14 +167,11 @@ jobs:
       - name: Build Full Release APK
         run: ./gradlew assembleFullRelease --no-daemon
 
-      - name: Build Lite Release APK
-        run: ./gradlew assembleLiteRelease --no-daemon
 
       - name: Collect release APKs
         run: |
           mkdir -p release-apks
-          cp app/build/outputs/apk/full/release/Trames-*-full-*.apk release-apks/ 2>/dev/null || true
-          cp app/build/outputs/apk/lite/release/Trames-*-lite-*.apk release-apks/ 2>/dev/null || true
+          cp app/build/outputs/apk/full/release/Trames-*.apk release-apks/ 2>/dev/null || true
           ls release-apks/*.apk >/dev/null 2>&1 || { echo "No APKs were produced"; exit 1; }
           ls -la release-apks/
 
@@ -232,7 +229,7 @@ jobs:
           name: Trames ${{ needs.build.outputs.version }} test build ${{ github.run_number }} (${{ github.ref_name }})
           body: |
             Test build from branch `${{ github.ref_name }}`, commit ${{ github.sha }}.
-            Install the `full` APK on the phone. It is a test build, not a stable release.
+            Install `arm64-v8a` on a modern phone, or `universal` if unsure. It is a test build, not a stable release.
           files: ./artifacts/*.apk
           prerelease: true
           make_latest: false

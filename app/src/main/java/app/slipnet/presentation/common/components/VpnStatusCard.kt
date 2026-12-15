@@ -34,6 +34,8 @@ import app.slipnet.domain.model.ConnectionState
 import app.slipnet.presentation.theme.ConnectedGreen
 import app.slipnet.presentation.theme.ConnectingOrange
 import app.slipnet.presentation.theme.DisconnectedRed
+import app.slipnet.R
+import app.slipnet.util.tr
 
 @Composable
 fun VpnStatusCard(
@@ -119,7 +121,7 @@ private fun StatusIndicator(
             is ConnectionState.Connected -> {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Connected",
+                    contentDescription = tr(R.string.vpn_status_card_connected),
                     modifier = Modifier.size(40.dp),
                     tint = statusColor
                 )
@@ -134,7 +136,7 @@ private fun StatusIndicator(
             is ConnectionState.Error -> {
                 Icon(
                     imageVector = Icons.Default.Warning,
-                    contentDescription = "Error",
+                    contentDescription = tr(R.string.vpn_status_card_error),
                     modifier = Modifier.size(40.dp),
                     tint = statusColor
                 )
@@ -142,7 +144,7 @@ private fun StatusIndicator(
             is ConnectionState.Disconnected -> {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Disconnected",
+                    contentDescription = tr(R.string.vpn_status_card_disconnected),
                     modifier = Modifier.size(40.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )

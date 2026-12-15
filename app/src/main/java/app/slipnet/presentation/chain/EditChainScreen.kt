@@ -48,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import app.slipnet.R
+import app.slipnet.util.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,10 +66,10 @@ fun EditChainScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (uiState.isEditing) "Edit Chain" else "New Chain") },
+                title = { Text(if (uiState.isEditing) tr(R.string.edit_chain_screen_edit_chain) else tr(R.string.edit_chain_screen_new_chain)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.edit_chain_screen_back))
                     }
                 }
             )
@@ -82,7 +84,7 @@ fun EditChainScreen(
             OutlinedTextField(
                 value = uiState.name,
                 onValueChange = viewModel::setName,
-                label = { Text("Chain Name") },
+                label = { Text(tr(R.string.edit_chain_screen_chain_name)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -90,12 +92,12 @@ fun EditChainScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                "Layers",
+                tr(R.string.edit_chain_screen_layers),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Top layer reaches the Internet. Bottom layer receives your apps.",
+                tr(R.string.edit_chain_screen_top_layer_reaches_the_internet_bottom),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -140,12 +142,12 @@ fun EditChainScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = profile?.name ?: "Deleted profile",
+                                    text = profile?.name ?: tr(R.string.edit_chain_screen_deleted_profile),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = profile?.tunnelType?.displayName ?: "Unknown",
+                                    text = profile?.tunnelType?.displayName ?: tr(R.string.edit_chain_screen_unknown),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -157,7 +159,7 @@ fun EditChainScreen(
                                     onClick = { viewModel.moveProfile(index, index - 1) },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Default.KeyboardArrowUp, "Move up", modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.KeyboardArrowUp, tr(R.string.edit_chain_screen_move_up), modifier = Modifier.size(20.dp))
                                 }
                             }
                             if (index < uiState.selectedProfileIds.size - 1) {
@@ -165,14 +167,14 @@ fun EditChainScreen(
                                     onClick = { viewModel.moveProfile(index, index + 1) },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Default.KeyboardArrowDown, "Move down", modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.KeyboardArrowDown, tr(R.string.edit_chain_screen_move_down), modifier = Modifier.size(20.dp))
                                 }
                             }
                             IconButton(
                                 onClick = { viewModel.removeProfile(index) },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.Delete, "Remove", modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Delete, tr(R.string.edit_chain_screen_remove), modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -192,7 +194,7 @@ fun EditChainScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Add Layer")
+                        Text(tr(R.string.edit_chain_screen_add_layer))
                     }
 
                     DropdownMenu(
@@ -239,7 +241,7 @@ fun EditChainScreen(
                     .padding(vertical = 16.dp),
                 enabled = uiState.selectedProfileIds.size >= 2 && uiState.name.isNotBlank() && uiState.validationError == null
             ) {
-                Text(if (uiState.isEditing) "Save Chain" else "Create Chain")
+                Text(if (uiState.isEditing) tr(R.string.edit_chain_screen_save_chain) else tr(R.string.edit_chain_screen_create_chain))
             }
         }
     }

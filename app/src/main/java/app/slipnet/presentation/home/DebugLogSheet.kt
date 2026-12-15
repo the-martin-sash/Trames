@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.slipnet.util.AppLog
+import app.slipnet.R
+import app.slipnet.util.tr
 
 @Composable
 fun DebugLogSheet(onDismiss: () -> Unit) {
@@ -87,12 +89,12 @@ fun DebugLogSheet(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Debug Logs",
+                        text = tr(R.string.debug_log_sheet_debug_logs),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = "${lines.size} lines",
+                        text = tr(R.string.debug_log_sheet_lines, lines.size),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -103,21 +105,21 @@ fun DebugLogSheet(onDismiss: () -> Unit) {
                     }) {
                         Icon(
                             Icons.Default.ContentCopy,
-                            contentDescription = "Copy logs",
+                            contentDescription = tr(R.string.debug_log_sheet_copy_logs),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = { AppLog.clear() }) {
                         Icon(
                             Icons.Default.DeleteSweep,
-                            contentDescription = "Clear logs",
+                            contentDescription = tr(R.string.debug_log_sheet_clear_logs),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(
                             Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = tr(R.string.debug_log_sheet_close),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

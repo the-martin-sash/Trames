@@ -110,6 +110,8 @@ import app.slipnet.domain.model.SoarConfig
 import app.slipnet.domain.model.SshAuthType
 import app.slipnet.tunnel.DOH_SERVERS
 import app.slipnet.tunnel.DohServer
+import app.slipnet.R
+import app.slipnet.util.tr
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -146,7 +148,7 @@ fun EditProfileScreen(
         when (selectedResolversTransportHint) {
             "UDP", "TCP" -> viewModel.applyScanTransportHint(selectedResolversTransportHint)
             "MIXED" -> snackbarHostState.showSnackbar(
-                "Selected resolvers don't share a transport — pick UDP or TCP manually."
+                tr(R.string.edit_profile_screen_selected_resolvers_don_t_share_a)
             )
             else -> {}
         }
@@ -157,7 +159,7 @@ fun EditProfileScreen(
             if (uiState.showRestartVpnMessage) {
                 android.widget.Toast.makeText(
                     context,
-                    "Profile saved. Turn VPN off and on to apply changes.",
+                    tr(R.string.edit_profile_screen_profile_saved_turn_vpn_off_and),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }
@@ -185,14 +187,14 @@ fun EditProfileScreen(
             TopAppBar(
                 title = {
                     Text(
-                        if (uiState.isLocked) "Locked Profile"
-                        else if (profileId != null) "Edit Profile"
-                        else "Add Profile"
+                        if (uiState.isLocked) tr(R.string.edit_profile_screen_locked_profile)
+                        else if (profileId != null) tr(R.string.edit_profile_screen_edit_profile)
+                        else tr(R.string.edit_profile_screen_add_profile)
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.edit_profile_screen_back))
                     }
                 },
                 actions = {
@@ -210,7 +212,7 @@ fun EditProfileScreen(
                             )
                         } else {
                             IconButton(onClick = { viewModel.save() }) {
-                                Icon(Icons.Default.Check, contentDescription = "Save")
+                                Icon(Icons.Default.Check, contentDescription = tr(R.string.edit_profile_screen_save))
                             }
                         }
                     }
@@ -292,7 +294,7 @@ fun EditProfileScreen(
                                 .format(java.util.Date(uiState.expirationDate))
                             LockedInfoRow(
                                 icon = if (isExpired) Icons.Default.Warning else Icons.Default.Schedule,
-                                label = if (isExpired) "Expired" else "Expires",
+                                label = if (isExpired) tr(R.string.edit_profile_screen_expired) else tr(R.string.edit_profile_screen_expires),
                                 value = dateStr,
                                 valueColor = if (isExpired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                             )
@@ -300,8 +302,8 @@ fun EditProfileScreen(
                         if (uiState.boundDeviceId.isNotEmpty()) {
                             LockedInfoRow(
                                 icon = Icons.Default.PhoneAndroid,
-                                label = "Device",
-                                value = "Bound"
+                                label = tr(R.string.edit_profile_screen_device),
+                                value = tr(R.string.edit_profile_screen_bound)
                             )
                         }
                         val displayUsername = when {
@@ -313,14 +315,14 @@ fun EditProfileScreen(
                         if (displayUsername != null) {
                             LockedInfoRow(
                                 icon = Icons.Default.Person,
-                                label = "Username",
+                                label = tr(R.string.edit_profile_screen_username),
                                 value = displayUsername
                             )
                         }
                         LockedInfoRow(
                             icon = Icons.Default.Share,
-                            label = "Re-sharing",
-                            value = if (uiState.allowSharing) "Allowed" else "Disabled"
+                            label = tr(R.string.edit_profile_screen_re_sharing),
+                            value = if (uiState.allowSharing) tr(R.string.edit_profile_screen_allowed) else tr(R.string.edit_profile_screen_disabled)
                         )
                     }
                 }
@@ -328,13 +330,13 @@ fun EditProfileScreen(
                 // DNS settings section
                 if (uiState.isDnsttOrNoizOrVaydnsBased || uiState.isSlipstreamBased || uiState.isSoarBased) {
                     Text(
-                        text = "DNS Settings",
+                        text = tr(R.string.edit_profile_screen_dns_settings),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     Text(
-                        text = "You can change DNS settings. Other profile details are locked.",
+                        text = tr(R.string.edit_profile_screen_you_can_change_dns_settings_other),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -346,7 +348,7 @@ fun EditProfileScreen(
                             // DNS Transport selector (DNSTT-based profiles only)
                             if (uiState.isDnsttOrNoizOrVaydnsBased) {
                                 Text(
-                                    text = "DNS Transport",
+                                    text = tr(R.string.edit_profile_screen_dns_transport),
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.padding(top = 8.dp)
                                 )
@@ -398,7 +400,7 @@ fun EditProfileScreen(
                                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                     ) {
                                         Text(
-                                            text = "Global DNS resolver override is active in Settings. Profile resolvers will be ignored at connection time.",
+                                            text = tr(R.string.edit_profile_screen_global_dns_resolver_override_is_active),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.padding(12.dp)
@@ -409,8 +411,8 @@ fun EditProfileScreen(
                                     // Hidden resolver: show count and toggle for custom override
                                     val resolverCount = uiState.defaultResolversList.size
                                     Text(
-                                        text = if (resolverCount > 0) "DNS Resolver: $resolverCount resolver${if (resolverCount != 1) "s" else ""} (hidden)"
-                                               else "DNS Resolver: Default (hidden)",
+                                        text = if (resolverCount > 0) tr(R.string.edit_profile_screen_dns_resolver_resolver_hidden, resolverCount, if (resolverCount != 1) "s" else "")
+                                               else tr(R.string.edit_profile_screen_dns_resolver_default_hidden),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -420,7 +422,7 @@ fun EditProfileScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = "Use custom resolver",
+                                            text = tr(R.string.edit_profile_screen_use_custom_resolver),
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                         Switch(
@@ -433,11 +435,11 @@ fun EditProfileScreen(
                                         OutlinedTextField(
                                             value = uiState.resolvers,
                                             onValueChange = { viewModel.updateResolvers(it) },
-                                            label = { Text("DNS Resolver") },
-                                            placeholder = { Text(if (isDoT) "e.g. dns.google:853" else "e.g. 8.8.8.8:53") },
+                                            label = { Text(tr(R.string.edit_profile_screen_dns_resolver)) },
+                                            placeholder = { Text(if (isDoT) tr(R.string.edit_profile_screen_e_g_dns_google_853) else "e.g. 8.8.8.8:53") },
                                             isError = uiState.resolversError != null,
                                             supportingText = {
-                                                Text(uiState.resolversError ?: if (isDoT) "IP or domain (host:853)" else "IP or domain (host:port)")
+                                                Text(uiState.resolversError ?: if (isDoT) tr(R.string.edit_profile_screen_ip_or_domain_host_853) else tr(R.string.edit_profile_screen_ip_or_domain_host_port))
                                             },
                                             trailingIcon = {
                                                 IconButton(
@@ -451,7 +453,7 @@ fun EditProfileScreen(
                                                         )
                                                     } else {
                                                         Text(
-                                                            text = "Local",
+                                                            text = tr(R.string.edit_profile_screen_local),
                                                             style = MaterialTheme.typography.labelMedium,
                                                             color = MaterialTheme.colorScheme.primary
                                                         )
@@ -470,7 +472,7 @@ fun EditProfileScreen(
                                             ) {
                                                 Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(8.dp))
-                                                Text("Scan for Working Resolvers")
+                                                Text(tr(R.string.edit_profile_screen_scan_for_working_resolvers))
                                             }
                                         }
                                     }
@@ -479,11 +481,11 @@ fun EditProfileScreen(
                                     OutlinedTextField(
                                         value = uiState.resolvers,
                                         onValueChange = { viewModel.updateResolvers(it) },
-                                        label = { Text("DNS Resolver") },
-                                        placeholder = { Text(if (isDoT) "e.g. dns.google:853" else "e.g. 8.8.8.8:53") },
+                                        label = { Text(tr(R.string.edit_profile_screen_dns_resolver)) },
+                                        placeholder = { Text(if (isDoT) tr(R.string.edit_profile_screen_e_g_dns_google_853) else "e.g. 8.8.8.8:53") },
                                         isError = uiState.resolversError != null,
                                         supportingText = {
-                                            Text(uiState.resolversError ?: if (isDoT) "IP or domain (host:853)" else "IP or domain (host:port)")
+                                            Text(uiState.resolversError ?: if (isDoT) tr(R.string.edit_profile_screen_ip_or_domain_host_853) else tr(R.string.edit_profile_screen_ip_or_domain_host_port))
                                         },
                                         trailingIcon = {
                                             IconButton(
@@ -497,7 +499,7 @@ fun EditProfileScreen(
                                                     )
                                                 } else {
                                                     Text(
-                                                        text = "Local",
+                                                        text = tr(R.string.edit_profile_screen_local),
                                                         style = MaterialTheme.typography.labelMedium,
                                                         color = MaterialTheme.colorScheme.primary
                                                     )
@@ -517,7 +519,7 @@ fun EditProfileScreen(
                                         ) {
                                             Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
-                                            Text("Scan for Working Resolvers")
+                                            Text(tr(R.string.edit_profile_screen_scan_for_working_resolvers))
                                         }
                                     }
                                 }
@@ -570,12 +572,12 @@ fun EditProfileScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "DNS Query Size",
+                                            text = tr(R.string.edit_profile_screen_dns_query_size),
                                             style = MaterialTheme.typography.bodyLarge
                                         )
                                         Text(
-                                            text = if (uiState.dnsPayloadSize == 0) "Full capacity (fastest)"
-                                                   else "${uiState.dnsPayloadSize} bytes per query",
+                                            text = if (uiState.dnsPayloadSize == 0) tr(R.string.edit_profile_screen_full_capacity_fastest)
+                                                   else tr(R.string.edit_profile_screen_bytes_per_query, uiState.dnsPayloadSize),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -589,22 +591,22 @@ fun EditProfileScreen(
 
                                 if (showMtuDialogLocked) {
                                     val mtuPresetsLocked = listOf(
-                                        0 to "Full capacity — fastest, largest queries",
-                                        100 to "Large — good balance",
-                                        80 to "Medium — less conspicuous",
-                                        60 to "Small — stealthier, slower",
-                                        50 to "Minimum — most stealthy, slowest"
+                                        0 to tr(R.string.edit_profile_screen_full_capacity_fastest_largest_queries),
+                                        100 to tr(R.string.edit_profile_screen_large_good_balance),
+                                        80 to tr(R.string.edit_profile_screen_medium_less_conspicuous),
+                                        60 to tr(R.string.edit_profile_screen_small_stealthier_slower),
+                                        50 to tr(R.string.edit_profile_screen_minimum_most_stealthy_slowest)
                                     )
                                     val isCustomLocked = mtuPresetsLocked.none { it.first == uiState.dnsPayloadSize }
                                     var customMtuTextLocked by remember { mutableStateOf(if (isCustomLocked) uiState.dnsPayloadSize.toString() else "") }
                                     var useCustomLocked by remember { mutableStateOf(isCustomLocked) }
                                     AlertDialog(
                                         onDismissRequest = { showMtuDialogLocked = false },
-                                        title = { Text("DNS Query Size") },
+                                        title = { Text(tr(R.string.edit_profile_screen_dns_query_size)) },
                                         text = {
                                             Column {
                                                 Text(
-                                                    text = "Bytes of data per DNS query. Smaller values produce shorter, less suspicious queries at the cost of speed.",
+                                                    text = tr(R.string.edit_profile_screen_bytes_of_data_per_dns_query),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.padding(bottom = 12.dp)
@@ -631,7 +633,7 @@ fun EditProfileScreen(
                                                             }
                                                         )
                                                         Column(modifier = Modifier.padding(start = 8.dp)) {
-                                                            Text(text = if (size == 0) "Full" else "$size")
+                                                            Text(text = if (size == 0) tr(R.string.edit_profile_screen_full) else "$size")
                                                             Text(
                                                                 text = desc,
                                                                 style = MaterialTheme.typography.bodySmall,
@@ -656,7 +658,7 @@ fun EditProfileScreen(
                                                         value = customMtuTextLocked,
                                                         onValueChange = { customMtuTextLocked = it.filter { c -> c.isDigit() }.take(3) },
                                                         enabled = useCustomLocked,
-                                                        label = { Text("Custom") },
+                                                        label = { Text(tr(R.string.edit_profile_screen_custom)) },
                                                         placeholder = { Text("50–120") },
                                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                                         singleLine = true,
@@ -678,13 +680,13 @@ fun EditProfileScreen(
                                                         }
                                                     }
                                                 ) {
-                                                    Text("Apply")
+                                                    Text(tr(R.string.edit_profile_screen_apply))
                                                 }
                                             }
                                         },
                                         dismissButton = {
                                             TextButton(onClick = { showMtuDialogLocked = false }) {
-                                                Text("Cancel")
+                                                Text(tr(R.string.edit_profile_screen_cancel))
                                             }
                                         }
                                     )
@@ -703,11 +705,11 @@ fun EditProfileScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Auto-tune",
+                                            text = tr(R.string.edit_profile_screen_auto_tune),
                                             style = MaterialTheme.typography.bodyLarge
                                         )
                                         Text(
-                                            text = "Probe resolver at connect time to pick query length",
+                                            text = tr(R.string.edit_profile_screen_probe_resolver_at_connect_time_to),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -731,11 +733,11 @@ fun EditProfileScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Stealth mode",
+                                            text = tr(R.string.edit_profile_screen_stealth_mode),
                                             style = MaterialTheme.typography.bodyLarge
                                         )
                                         Text(
-                                            text = "Slower speed, harder to detect",
+                                            text = tr(R.string.edit_profile_screen_slower_speed_harder_to_detect),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -747,7 +749,7 @@ fun EditProfileScreen(
                                 }
                                 if (uiState.noizdnsStealth && !uiState.dnsttAuthoritative) {
                                     Text(
-                                        text = "Internet speed will be reduced.",
+                                        text = tr(R.string.edit_profile_screen_internet_speed_will_be_reduced),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -760,12 +762,12 @@ fun EditProfileScreen(
 
                                 // Response Record Type selector
                                 Text(
-                                    text = "Response Record Type",
+                                    text = tr(R.string.edit_profile_screen_response_record_type),
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.padding(top = 8.dp)
                                 )
                                 Text(
-                                    text = "Must match the server configuration. Try CNAME or A if TXT is blocked.",
+                                    text = tr(R.string.edit_profile_screen_must_match_the_server_configuration_try),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(bottom = 4.dp)
@@ -799,11 +801,11 @@ fun EditProfileScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Auto-tune",
+                                            text = tr(R.string.edit_profile_screen_auto_tune),
                                             style = MaterialTheme.typography.bodyLarge
                                         )
                                         Text(
-                                            text = "Probe resolver at connect time to pick query length and rate limit",
+                                            text = tr(R.string.edit_profile_screen_probe_resolver_at_connect_time_to_2),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -828,15 +830,15 @@ fun EditProfileScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Query Length",
+                                            text = tr(R.string.edit_profile_screen_query_length),
                                             style = MaterialTheme.typography.bodyLarge
                                         )
                                         Text(
-                                            text = "${uiState.vaydnsMaxQnameLen} bytes" + when {
-                                                uiState.vaydnsMaxQnameLen <= 80 -> " — stealthy"
-                                                uiState.vaydnsMaxQnameLen <= 120 -> " — balanced"
-                                                uiState.vaydnsMaxQnameLen <= 180 -> " — fast"
-                                                else -> " — maximum"
+                                            text = tr(R.string.edit_profile_screen_bytes, uiState.vaydnsMaxQnameLen) + when {
+                                                uiState.vaydnsMaxQnameLen <= 80 -> tr(R.string.edit_profile_screen_stealthy)
+                                                uiState.vaydnsMaxQnameLen <= 120 -> tr(R.string.edit_profile_screen_balanced)
+                                                uiState.vaydnsMaxQnameLen <= 180 -> tr(R.string.edit_profile_screen_fast)
+                                                else -> tr(R.string.edit_profile_screen_maximum)
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -871,11 +873,11 @@ fun EditProfileScreen(
                                     var customError by remember { mutableStateOf(false) }
                                     AlertDialog(
                                         onDismissRequest = { showQnameDialogLocked = false },
-                                        title = { Text("Query Length") },
+                                        title = { Text(tr(R.string.edit_profile_screen_query_length)) },
                                         text = {
                                             Column {
                                                 Text(
-                                                    text = "$displayValue bytes",
+                                                    text = tr(R.string.edit_profile_screen_bytes, displayValue),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     modifier = Modifier.fillMaxWidth(),
                                                     textAlign = TextAlign.Center
@@ -891,9 +893,9 @@ fun EditProfileScreen(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.SpaceBetween
                                                 ) {
-                                                    Text("60\nStealthy", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                                                    Text("101\nDefault", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                                                    Text("253\nFastest", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                                    Text(tr(R.string.edit_profile_screen_60_stealthy), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                                    Text(tr(R.string.edit_profile_screen_101_default), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                                    Text(tr(R.string.edit_profile_screen_253_fastest), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                                                 }
                                                 Spacer(modifier = Modifier.height(12.dp))
                                                 OutlinedTextField(
@@ -908,10 +910,10 @@ fun EditProfileScreen(
                                                             customError = text.isNotEmpty()
                                                         }
                                                     },
-                                                    label = { Text("Custom value") },
+                                                    label = { Text(tr(R.string.edit_profile_screen_custom_value)) },
                                                     placeholder = { Text("$minQname–$maxQname") },
                                                     isError = customError,
-                                                    supportingText = if (customError) {{ Text("Must be $minQname–$maxQname") }} else null,
+                                                    supportingText = if (customError) {{ Text(tr(R.string.edit_profile_screen_must_be, minQname, maxQname)) }} else null,
                                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                                     singleLine = true,
                                                     modifier = Modifier.fillMaxWidth()
@@ -924,7 +926,7 @@ fun EditProfileScreen(
                                                 val finalValue = if (custom != null && custom in minQname..maxQname) custom else displayValue
                                                 viewModel.updateVaydnsMaxQnameLen(finalValue)
                                                 showQnameDialogLocked = false
-                                            }) { Text("Apply") }
+                                            }) { Text(tr(R.string.edit_profile_screen_apply)) }
                                         },
                                         dismissButton = {
                                             Row {
@@ -933,9 +935,9 @@ fun EditProfileScreen(
                                                         sliderValue = 0.5f; customText = ""; customError = false
                                                         viewModel.updateVaydnsMaxQnameLen(midQname)
                                                         showQnameDialogLocked = false
-                                                    }) { Text("Reset") }
+                                                    }) { Text(tr(R.string.edit_profile_screen_reset)) }
                                                 }
-                                                TextButton(onClick = { showQnameDialogLocked = false }) { Text("Cancel") }
+                                                TextButton(onClick = { showQnameDialogLocked = false }) { Text(tr(R.string.edit_profile_screen_cancel)) }
                                             }
                                         }
                                     )
@@ -947,8 +949,8 @@ fun EditProfileScreen(
                                     OutlinedTextField(
                                         value = uiState.vaydnsRps,
                                         onValueChange = { viewModel.updateVaydnsRps(it.filter { c -> c.isDigit() || c == '.' }.take(6)) },
-                                        label = { Text("Query Rate Limit (q/s)") },
-                                        supportingText = { Text("Max DNS queries per second. 0 = unlimited.") },
+                                        label = { Text(tr(R.string.edit_profile_screen_query_rate_limit_q_s)) },
+                                        supportingText = { Text(tr(R.string.edit_profile_screen_max_dns_queries_per_second_0)) },
                                         modifier = Modifier.fillMaxWidth(),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true
@@ -966,12 +968,12 @@ fun EditProfileScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Advanced",
+                                        text = tr(R.string.edit_profile_screen_advanced),
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Icon(
                                         Icons.Default.KeyboardArrowRight,
-                                        contentDescription = if (uiState.vaydnsAdvancedExpanded) "Collapse" else "Expand",
+                                        contentDescription = if (uiState.vaydnsAdvancedExpanded) tr(R.string.edit_profile_screen_collapse) else tr(R.string.edit_profile_screen_expand),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.rotate(if (uiState.vaydnsAdvancedExpanded) 90f else 0f)
                                     )
@@ -983,7 +985,7 @@ fun EditProfileScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "Only change these if you know what you're doing. 0 = use default.",
+                                            text = tr(R.string.edit_profile_screen_only_change_these_if_you_know),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(bottom = 4.dp)
@@ -991,9 +993,9 @@ fun EditProfileScreen(
                                         OutlinedTextField(
                                             value = uiState.vaydnsIdleTimeout,
                                             onValueChange = { viewModel.updateVaydnsIdleTimeout(it.filter { c -> c.isDigit() }.take(4)) },
-                                            label = { Text("Idle Timeout (seconds)") },
-                                            placeholder = { Text("10 (default)") },
-                                            supportingText = { Text("Session idle timeout.") },
+                                            label = { Text(tr(R.string.edit_profile_screen_idle_timeout_seconds)) },
+                                            placeholder = { Text(tr(R.string.edit_profile_screen_10_default)) },
+                                            supportingText = { Text(tr(R.string.edit_profile_screen_session_idle_timeout)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             singleLine = true
@@ -1001,9 +1003,9 @@ fun EditProfileScreen(
                                         OutlinedTextField(
                                             value = uiState.vaydnsKeepalive,
                                             onValueChange = { viewModel.updateVaydnsKeepalive(it.filter { c -> c.isDigit() }.take(4)) },
-                                            label = { Text("Keepalive (seconds)") },
-                                            placeholder = { Text("2 (default)") },
-                                            supportingText = { Text("Keepalive interval.") },
+                                            label = { Text(tr(R.string.edit_profile_screen_keepalive_seconds)) },
+                                            placeholder = { Text(tr(R.string.edit_profile_screen_2_default)) },
+                                            supportingText = { Text(tr(R.string.edit_profile_screen_keepalive_interval)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             singleLine = true
@@ -1011,9 +1013,9 @@ fun EditProfileScreen(
                                         OutlinedTextField(
                                             value = uiState.vaydnsUdpTimeout,
                                             onValueChange = { viewModel.updateVaydnsUdpTimeout(it.filter { c -> c.isDigit() }.take(5)) },
-                                            label = { Text("UDP Timeout (ms)") },
-                                            placeholder = { Text("500 (default)") },
-                                            supportingText = { Text("Per-query UDP response timeout. Default: ~500ms.") },
+                                            label = { Text(tr(R.string.edit_profile_screen_udp_timeout_ms)) },
+                                            placeholder = { Text(tr(R.string.edit_profile_screen_500_default)) },
+                                            supportingText = { Text(tr(R.string.edit_profile_screen_per_query_udp_response_timeout_default)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             singleLine = true
@@ -1021,9 +1023,9 @@ fun EditProfileScreen(
                                         OutlinedTextField(
                                             value = uiState.vaydnsMaxNumLabels,
                                             onValueChange = { viewModel.updateVaydnsMaxNumLabels(it.filter { c -> c.isDigit() }.take(2)) },
-                                            label = { Text("Max Labels") },
+                                            label = { Text(tr(R.string.edit_profile_screen_max_labels)) },
                                             placeholder = { Text("unlimited") },
-                                            supportingText = { Text("Max data labels in query name. 0 = unlimited.") },
+                                            supportingText = { Text(tr(R.string.edit_profile_screen_max_data_labels_in_query_name)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             singleLine = true
@@ -1031,9 +1033,9 @@ fun EditProfileScreen(
                                         OutlinedTextField(
                                             value = uiState.vaydnsClientIdSize,
                                             onValueChange = { viewModel.updateVaydnsClientIdSize(it.filter { c -> c.isDigit() }.take(2)) },
-                                            label = { Text("Client ID Size (bytes)") },
-                                            placeholder = { Text("2 (default)") },
-                                            supportingText = { Text("ClientID length on the wire. Must match server. Ignored when DNSTT compat is on (fixed at 8).") },
+                                            label = { Text(tr(R.string.edit_profile_screen_client_id_size_bytes)) },
+                                            placeholder = { Text(tr(R.string.edit_profile_screen_2_default)) },
+                                            supportingText = { Text(tr(R.string.edit_profile_screen_clientid_length_on_the_wire_must)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             singleLine = true
@@ -1051,13 +1053,13 @@ fun EditProfileScreen(
                 val showNaiveCreds = uiState.isNaiveBased
                 if (showSshCreds || showSocksCreds || showNaiveCreds) {
                     Text(
-                        text = "Credentials",
+                        text = tr(R.string.edit_profile_screen_credentials),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     Text(
-                        text = "You can change the username and password.",
+                        text = tr(R.string.edit_profile_screen_you_can_change_the_username_and),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1070,7 +1072,7 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.socksUsername,
                                     onValueChange = { viewModel.updateSocksUsername(it) },
-                                    label = { Text("SOCKS5 Username") },
+                                    label = { Text(tr(R.string.edit_profile_screen_socks5_username)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp)
@@ -1079,12 +1081,12 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.socksPassword,
                                     onValueChange = { viewModel.updateSocksPassword(it) },
-                                    label = { Text("SOCKS5 Password") },
+                                    label = { Text(tr(R.string.edit_profile_screen_socks5_password)) },
                                     visualTransformation = if (lockedSocksPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                                     trailingIcon = {
                                         IconButton(onClick = { lockedSocksPasswordVisible = !lockedSocksPasswordVisible }) {
                                             Text(
-                                                text = if (lockedSocksPasswordVisible) "Hide" else "Show",
+                                                text = if (lockedSocksPasswordVisible) tr(R.string.edit_profile_screen_hide) else tr(R.string.edit_profile_screen_show),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -1100,7 +1102,7 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.naiveUsername,
                                     onValueChange = { viewModel.updateNaiveUsername(it) },
-                                    label = { Text("Proxy Username") },
+                                    label = { Text(tr(R.string.edit_profile_screen_proxy_username)) },
                                     isError = uiState.naiveUsernameError != null,
                                     supportingText = uiState.naiveUsernameError?.let { { Text(it) } },
                                     singleLine = true,
@@ -1110,7 +1112,7 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.naivePassword,
                                     onValueChange = { viewModel.updateNaivePassword(it) },
-                                    label = { Text("Proxy Password") },
+                                    label = { Text(tr(R.string.edit_profile_screen_proxy_password)) },
                                     visualTransformation = PasswordVisualTransformation(),
                                     isError = uiState.naivePasswordError != null,
                                     supportingText = uiState.naivePasswordError?.let { { Text(it) } },
@@ -1124,7 +1126,7 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.sshUsername,
                                     onValueChange = { viewModel.updateSshUsername(it) },
-                                    label = { Text("SSH Username") },
+                                    label = { Text(tr(R.string.edit_profile_screen_ssh_username)) },
                                     isError = uiState.sshUsernameError != null,
                                     supportingText = uiState.sshUsernameError?.let { { Text(it) } },
                                     singleLine = true,
@@ -1135,12 +1137,12 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.sshPassword,
                                     onValueChange = { viewModel.updateSshPassword(it) },
-                                    label = { Text("SSH Password") },
+                                    label = { Text(tr(R.string.edit_profile_screen_ssh_password)) },
                                     visualTransformation = if (lockedSshPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                                     trailingIcon = {
                                         IconButton(onClick = { lockedSshPasswordVisible = !lockedSshPasswordVisible }) {
                                             Text(
-                                                text = if (lockedSshPasswordVisible) "Hide" else "Show",
+                                                text = if (lockedSshPasswordVisible) tr(R.string.edit_profile_screen_hide) else tr(R.string.edit_profile_screen_show),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -1177,7 +1179,7 @@ fun EditProfileScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Unlock Profile")
+                    Text(tr(R.string.edit_profile_screen_unlock_profile))
                 }
             }
 
@@ -1185,21 +1187,21 @@ fun EditProfileScreen(
             if (showUnlockDialog) {
                 AlertDialog(
                     onDismissRequest = { showUnlockDialog = false },
-                    title = { Text("Unlock Profile") },
+                    title = { Text(tr(R.string.edit_profile_screen_unlock_profile_2)) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Enter the admin password to permanently unlock this profile.")
+                            Text(tr(R.string.edit_profile_screen_enter_the_admin_password_to_permanently))
                             OutlinedTextField(
                                 value = unlockPassword,
                                 onValueChange = {
                                     unlockPassword = it
                                     unlockError = false
                                 },
-                                label = { Text("Password") },
+                                label = { Text(tr(R.string.edit_profile_screen_password)) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 isError = unlockError,
                                 supportingText = if (unlockError) {
-                                    { Text("Incorrect password") }
+                                    { Text(tr(R.string.edit_profile_screen_incorrect_password)) }
                                 } else null,
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -1218,10 +1220,10 @@ fun EditProfileScreen(
                                 }
                             },
                             enabled = unlockPassword.isNotBlank()
-                        ) { Text("Unlock") }
+                        ) { Text(tr(R.string.edit_profile_screen_unlock)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showUnlockDialog = false }) { Text("Cancel") }
+                        TextButton(onClick = { showUnlockDialog = false }) { Text(tr(R.string.edit_profile_screen_cancel)) }
                     }
                 )
             }
@@ -1239,8 +1241,8 @@ fun EditProfileScreen(
                 OutlinedTextField(
                     value = uiState.name,
                     onValueChange = { viewModel.updateName(it) },
-                    label = { Text("Profile Name") },
-                    placeholder = { Text("My VPN Server") },
+                    label = { Text(tr(R.string.edit_profile_screen_profile_name)) },
+                    placeholder = { Text(tr(R.string.edit_profile_screen_my_vpn_server)) },
                     isError = uiState.nameError != null,
                     supportingText = uiState.nameError?.let { { Text(it) } },
                     singleLine = true,
@@ -1255,9 +1257,9 @@ fun EditProfileScreen(
                         label = {
                             Text(
                                 when {
-                                    uiState.isSshOnly -> "SSH Server"
-                                    uiState.isNaiveBased -> "Server"
-                                    else -> "Domain"
+                                    uiState.isSshOnly -> tr(R.string.edit_profile_screen_ssh_server)
+                                    uiState.isNaiveBased -> tr(R.string.edit_profile_screen_server)
+                                    else -> tr(R.string.edit_profile_screen_domain)
                                 }
                             )
                         },
@@ -1275,13 +1277,13 @@ fun EditProfileScreen(
                         supportingText = {
                             Text(
                                 uiState.domainError ?: when {
-                                    uiState.isNoizdnsBased -> "NoizDNS tunnel domain"
-                                    uiState.isVaydnsBased -> "VayDNS tunnel domain"
-                                    uiState.isSoarBased -> "Soar tunnel zone (delegated to the Soar server)"
-                                    uiState.isDnsttBased -> "DNSTT tunnel domain"
-                                    uiState.isSlipstreamBased -> "Slipstream tunnel domain"
-                                    uiState.isNaiveBased -> "Caddy server hostname"
-                                    else -> "SSH server hostname or IP"
+                                    uiState.isNoizdnsBased -> tr(R.string.edit_profile_screen_noizdns_tunnel_domain)
+                                    uiState.isVaydnsBased -> tr(R.string.edit_profile_screen_vaydns_tunnel_domain)
+                                    uiState.isSoarBased -> tr(R.string.edit_profile_screen_soar_tunnel_zone_delegated_to_the)
+                                    uiState.isDnsttBased -> tr(R.string.edit_profile_screen_dnstt_tunnel_domain)
+                                    uiState.isSlipstreamBased -> tr(R.string.edit_profile_screen_slipstream_tunnel_domain)
+                                    uiState.isNaiveBased -> tr(R.string.edit_profile_screen_caddy_server_hostname)
+                                    else -> tr(R.string.edit_profile_screen_ssh_server_hostname_or_ip)
                                 }
                             )
                         },
@@ -1295,20 +1297,20 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.domain,
                         onValueChange = { viewModel.updateDomain(it) },
-                        label = { Text("SOCKS5 Server") },
+                        label = { Text(tr(R.string.edit_profile_screen_socks5_server)) },
                         placeholder = { Text("proxy.example.com") },
                         isError = uiState.domainError != null,
-                        supportingText = { Text(uiState.domainError ?: "Remote SOCKS5 proxy hostname or IP") },
+                        supportingText = { Text(uiState.domainError ?: tr(R.string.edit_profile_screen_remote_socks5_proxy_hostname_or_ip)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = uiState.socks5ServerPort,
                         onValueChange = { viewModel.updateSocks5ServerPort(it) },
-                        label = { Text("Port") },
+                        label = { Text(tr(R.string.edit_profile_screen_port)) },
                         placeholder = { Text("1080") },
                         isError = uiState.socks5ServerPortError != null,
-                        supportingText = { Text(uiState.socks5ServerPortError ?: "SOCKS5 proxy port") },
+                        supportingText = { Text(uiState.socks5ServerPortError ?: tr(R.string.edit_profile_screen_socks5_proxy_port)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
@@ -1316,7 +1318,7 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.socksUsername,
                         onValueChange = { viewModel.updateSocksUsername(it) },
-                        label = { Text("Username (optional)") },
+                        label = { Text(tr(R.string.edit_profile_screen_username_optional)) },
                         placeholder = { Text("") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1325,14 +1327,14 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.socksPassword,
                         onValueChange = { viewModel.updateSocksPassword(it) },
-                        label = { Text("Password (optional)") },
+                        label = { Text(tr(R.string.edit_profile_screen_password_optional)) },
                         placeholder = { Text("") },
                         singleLine = true,
                         visualTransformation = if (socks5PasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { socks5PasswordVisible = !socks5PasswordVisible }) {
                                 Text(
-                                    text = if (socks5PasswordVisible) "Hide" else "Show",
+                                    text = if (socks5PasswordVisible) tr(R.string.edit_profile_screen_hide) else tr(R.string.edit_profile_screen_show),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -1350,17 +1352,17 @@ fun EditProfileScreen(
                         label = { Text("UUID") },
                         placeholder = { Text("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx") },
                         isError = uiState.vlessUuidError != null,
-                        supportingText = { Text(uiState.vlessUuidError ?: "VLESS user ID") },
+                        supportingText = { Text(uiState.vlessUuidError ?: tr(R.string.edit_profile_screen_vless_user_id)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = uiState.domain,
                         onValueChange = { viewModel.updateDomain(it) },
-                        label = { Text("Server Domain") },
+                        label = { Text(tr(R.string.edit_profile_screen_server_domain)) },
                         placeholder = { Text("your-domain.example.com") },
                         isError = uiState.domainError != null,
-                        supportingText = { Text(uiState.domainError ?: "Your domain behind Cloudflare (used as TLS SNI and WS Host)") },
+                        supportingText = { Text(uiState.domainError ?: tr(R.string.edit_profile_screen_your_domain_behind_cloudflare_used_as)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1370,13 +1372,13 @@ fun EditProfileScreen(
                         label = { Text("CDN IP") },
                         placeholder = { Text("188.114.98.0") },
                         isError = uiState.cdnIpError != null,
-                        supportingText = { Text(uiState.cdnIpError ?: "Cloudflare clean IP address") },
+                        supportingText = { Text(uiState.cdnIpError ?: tr(R.string.edit_profile_screen_cloudflare_clean_ip_address)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     // Security + Transport selector
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("tls" to "TLS", "none" to "None").forEach { (value, label) ->
+                        listOf("tls" to "TLS", "none" to tr(R.string.edit_profile_screen_none)).forEach { (value, label) ->
                             FilterChip(
                                 selected = uiState.vlessSecurity == value,
                                 onClick = { viewModel.updateVlessSecurity(value) },
@@ -1389,7 +1391,7 @@ fun EditProfileScreen(
                         OutlinedTextField(
                             value = uiState.cdnPort,
                             onValueChange = { viewModel.updateCdnPort(it) },
-                            label = { Text("CDN Port") },
+                            label = { Text(tr(R.string.edit_profile_screen_cdn_port)) },
                             placeholder = { Text("443") },
                             isError = uiState.cdnPortError != null,
                             supportingText = { Text(uiState.cdnPortError ?: "") },
@@ -1400,7 +1402,7 @@ fun EditProfileScreen(
                         OutlinedTextField(
                             value = uiState.vlessWsPath,
                             onValueChange = { viewModel.updateVlessWsPath(it) },
-                            label = { Text("WS Path") },
+                            label = { Text(tr(R.string.edit_profile_screen_ws_path)) },
                             placeholder = { Text("/") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1413,8 +1415,8 @@ fun EditProfileScreen(
                             value = uiState.vlessSni,
                             onValueChange = { viewModel.updateVlessSni(it) },
                             label = { Text("TLS SNI") },
-                            placeholder = { Text("leave empty to use WS Host") },
-                            supportingText = { Text("Sent in the TLS ClientHello. Must match the CDN cert hostname for CDN routing; on direct servers any hostname works.") },
+                            placeholder = { Text(tr(R.string.edit_profile_screen_leave_empty_to_use_ws_host)) },
+                            supportingText = { Text(tr(R.string.edit_profile_screen_sent_in_the_tls_clienthello_must)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1425,7 +1427,7 @@ fun EditProfileScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("SNI Fragmentation", style = MaterialTheme.typography.bodyLarge)
+                            Text(tr(R.string.edit_profile_screen_sni_fragmentation), style = MaterialTheme.typography.bodyLarge)
                             Switch(
                                 checked = uiState.sniFragmentEnabled,
                                 onCheckedChange = { viewModel.updateSniFragmentEnabled(it) }
@@ -1457,16 +1459,16 @@ fun EditProfileScreen(
                                 }
                             }
                             Text(
-                                text = "★★ = strongest (1 byte per TLS record + MSS cap, trades throughput). ★ = recommended against strict DPI.",
+                                text = tr(R.string.edit_profile_screen_strongest_1_byte_per_tls_record),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             OutlinedTextField(
                                 value = uiState.sniFragmentDelayMs,
                                 onValueChange = { viewModel.updateSniFragmentDelayMs(it) },
-                                label = { Text("Fragment Delay (ms)") },
+                                label = { Text(tr(R.string.edit_profile_screen_fragment_delay_ms)) },
                                 placeholder = { Text("300") },
-                                supportingText = { Text("Delay between TLS fragments. 100ms works on most networks; try 300–500ms against strict reassembling DPI. In Micro mode this also controls per-record jitter.") },
+                                supportingText = { Text(tr(R.string.edit_profile_screen_delay_between_tls_fragments_100ms_works)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.fillMaxWidth()
@@ -1475,9 +1477,9 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.sniSpoofTtl,
                                     onValueChange = { viewModel.updateSniSpoofTtl(it) },
-                                    label = { Text("Decoy TTL (hops)") },
+                                    label = { Text(tr(R.string.edit_profile_screen_decoy_ttl_hops)) },
                                     placeholder = { Text("8") },
-                                    supportingText = { Text("Decoy packet must die between local DPI and CDN edge. Try 4–12 if connections fail; lower it if your CDN POP is close.") },
+                                    supportingText = { Text(tr(R.string.edit_profile_screen_decoy_packet_must_die_between_local)) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.fillMaxWidth()
@@ -1487,9 +1489,9 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.fakeDecoyHost,
                                     onValueChange = { viewModel.updateFakeDecoyHost(it) },
-                                    label = { Text("Decoy Hostname") },
+                                    label = { Text(tr(R.string.edit_profile_screen_decoy_hostname)) },
                                     placeholder = { Text("www.google.com") },
-                                    supportingText = { Text("SNI written into the decoy ClientHello. Pick a host the local DPI is known to allow. Truncated or space-padded to the real hostname length. Empty = www.google.com.") },
+                                    supportingText = { Text(tr(R.string.edit_profile_screen_sni_written_into_the_decoy_clienthello)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -1497,9 +1499,9 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.tcpMaxSeg,
                                 onValueChange = { viewModel.updateTcpMaxSeg(it) },
-                                label = { Text("Force TCP MSS (advanced)") },
+                                label = { Text(tr(R.string.edit_profile_screen_force_tcp_mss_advanced)) },
                                 placeholder = { Text("0") },
-                                supportingText = { Text("Cap outgoing TCP segment size so each TLS record spills across multiple segments. 0 = auto (on only in Micro / CH-padding). 40–1400 = explicit override; 70 is a good starting point against per-segment DPI. Smaller = slower throughput.") },
+                                supportingText = { Text(tr(R.string.edit_profile_screen_cap_outgoing_tcp_segment_size_so)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.fillMaxWidth()
@@ -1513,8 +1515,8 @@ fun EditProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("ClientHello Padding", style = MaterialTheme.typography.bodyLarge)
-                                Text("Micro-fragment each byte into its own TLS record (~6x wire expansion)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr(R.string.edit_profile_screen_clienthello_padding), style = MaterialTheme.typography.bodyLarge)
+                                Text(tr(R.string.edit_profile_screen_micro_fragment_each_byte_into_its), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = uiState.chPaddingEnabled,
@@ -1530,8 +1532,8 @@ fun EditProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Header Obfuscation", style = MaterialTheme.typography.bodyLarge)
-                                    Text("Add browser headers and randomize order in WS upgrade", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(tr(R.string.edit_profile_screen_header_obfuscation), style = MaterialTheme.typography.bodyLarge)
+                                    Text(tr(R.string.edit_profile_screen_add_browser_headers_and_randomize_order), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(
                                     checked = uiState.wsHeaderObfuscation,
@@ -1545,8 +1547,8 @@ fun EditProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Cover Traffic", style = MaterialTheme.typography.bodyLarge)
-                                    Text("Send random WS pings to mask traffic patterns", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(tr(R.string.edit_profile_screen_cover_traffic), style = MaterialTheme.typography.bodyLarge)
+                                    Text(tr(R.string.edit_profile_screen_send_random_ws_pings_to_mask), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(
                                     checked = uiState.wsPaddingEnabled,
@@ -1587,13 +1589,13 @@ fun EditProfileScreen(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = "DNS-only encryption",
+                                    text = tr(R.string.edit_profile_screen_dns_only_encryption),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                                 Text(
-                                    text = "DoH encrypts DNS queries only. Your IP address remains visible to websites. For bypassing censorship, it may not work on all websites.",
+                                    text = tr(R.string.edit_profile_screen_doh_encrypts_dns_queries_only_your),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
@@ -1607,7 +1609,7 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.naivePort,
                         onValueChange = { viewModel.updateNaivePort(it) },
-                        label = { Text("Server Port") },
+                        label = { Text(tr(R.string.edit_profile_screen_server_port)) },
                         placeholder = { Text("443") },
                         isError = uiState.naivePortError != null,
                         supportingText = uiState.naivePortError?.let { { Text(it) } },
@@ -1618,8 +1620,8 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.naiveUsername,
                         onValueChange = { viewModel.updateNaiveUsername(it) },
-                        label = { Text("Proxy Username") },
-                        placeholder = { Text("HTTP proxy auth username") },
+                        label = { Text(tr(R.string.edit_profile_screen_proxy_username)) },
+                        placeholder = { Text(tr(R.string.edit_profile_screen_http_proxy_auth_username)) },
                         isError = uiState.naiveUsernameError != null,
                         supportingText = uiState.naiveUsernameError?.let { { Text(it) } },
                         singleLine = true,
@@ -1628,8 +1630,8 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.naivePassword,
                         onValueChange = { viewModel.updateNaivePassword(it) },
-                        label = { Text("Proxy Password") },
-                        placeholder = { Text("HTTP proxy auth password") },
+                        label = { Text(tr(R.string.edit_profile_screen_proxy_password)) },
+                        placeholder = { Text(tr(R.string.edit_profile_screen_http_proxy_auth_password)) },
                         isError = uiState.naivePasswordError != null,
                         supportingText = uiState.naivePasswordError?.let { { Text(it) } },
                         singleLine = true,
@@ -1643,7 +1645,7 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.sshPort,
                         onValueChange = { viewModel.updateSshPort(it) },
-                        label = { Text("SSH Port") },
+                        label = { Text(tr(R.string.edit_profile_screen_ssh_port)) },
                         placeholder = { Text("22") },
                         isError = uiState.sshPortError != null,
                         supportingText = uiState.sshPortError?.let { { Text(it) } },
@@ -1658,11 +1660,11 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.dnsttPublicKey,
                         onValueChange = { viewModel.updateDnsttPublicKey(it) },
-                        label = { Text("Public Key") },
-                        placeholder = { Text("Server's Ed25519 public key (base64)") },
+                        label = { Text(tr(R.string.edit_profile_screen_public_key)) },
+                        placeholder = { Text(tr(R.string.edit_profile_screen_server_s_ed25519_public_key_base64)) },
                         isError = uiState.dnsttPublicKeyError != null,
                         supportingText = {
-                            Text(uiState.dnsttPublicKeyError ?: "Output of `soar-server pubkey` on the server")
+                            Text(uiState.dnsttPublicKeyError ?: tr(R.string.edit_profile_screen_output_of_soar_server_pubkey_on))
                         },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1674,11 +1676,11 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.dnsttPublicKey,
                         onValueChange = { viewModel.updateDnsttPublicKey(it) },
-                        label = { Text("Public Key") },
-                        placeholder = { Text("Server's Noise public key (hex)") },
+                        label = { Text(tr(R.string.edit_profile_screen_public_key)) },
+                        placeholder = { Text(tr(R.string.edit_profile_screen_server_s_noise_public_key_hex)) },
                         isError = uiState.dnsttPublicKeyError != null,
                         supportingText = {
-                            Text(uiState.dnsttPublicKeyError ?: "Server's Noise protocol public key in hex format")
+                            Text(uiState.dnsttPublicKeyError ?: tr(R.string.edit_profile_screen_server_s_noise_protocol_public_key))
                         },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1688,7 +1690,7 @@ fun EditProfileScreen(
                 // DNS Transport selector (DNSTT-based profiles only)
                 if (uiState.isDnsttOrNoizOrVaydnsBased) {
                     Text(
-                        text = "DNS Transport",
+                        text = tr(R.string.edit_profile_screen_dns_transport),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 8.dp)
                     )
@@ -1742,7 +1744,7 @@ fun EditProfileScreen(
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                         ) {
                             Text(
-                                text = "Global DNS resolver override is active in Settings. Profile resolvers will be ignored at connection time.",
+                                text = tr(R.string.edit_profile_screen_global_dns_resolver_override_is_active),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(12.dp)
@@ -1752,8 +1754,8 @@ fun EditProfileScreen(
                     if (uiState.resolversHidden) {
                         val resolverCount = uiState.defaultResolversList.size
                         Text(
-                            text = if (resolverCount > 0) "DNS Resolver: $resolverCount resolver${if (resolverCount != 1) "s" else ""} (hidden)"
-                                   else "DNS Resolver: Default (hidden)",
+                            text = if (resolverCount > 0) tr(R.string.edit_profile_screen_dns_resolver_resolver_hidden, resolverCount, if (resolverCount != 1) "s" else "")
+                                   else tr(R.string.edit_profile_screen_dns_resolver_default_hidden),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1763,7 +1765,7 @@ fun EditProfileScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Use custom resolver",
+                                text = tr(R.string.edit_profile_screen_use_custom_resolver),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Switch(
@@ -1776,11 +1778,11 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.resolvers,
                                 onValueChange = { viewModel.updateResolvers(it) },
-                                label = { Text("DNS Resolver") },
-                                placeholder = { Text(if (isDoT) "e.g. dns.google:853" else "e.g. 8.8.8.8:53") },
+                                label = { Text(tr(R.string.edit_profile_screen_dns_resolver)) },
+                                placeholder = { Text(if (isDoT) tr(R.string.edit_profile_screen_e_g_dns_google_853) else "e.g. 8.8.8.8:53") },
                                 isError = uiState.resolversError != null,
                                 supportingText = {
-                                    Text(uiState.resolversError ?: if (isDoT) "IP or domain (host:853)" else "IP or domain (host:port)")
+                                    Text(uiState.resolversError ?: if (isDoT) tr(R.string.edit_profile_screen_ip_or_domain_host_853) else tr(R.string.edit_profile_screen_ip_or_domain_host_port))
                                 },
                                 trailingIcon = {
                                     IconButton(
@@ -1794,7 +1796,7 @@ fun EditProfileScreen(
                                             )
                                         } else {
                                             Text(
-                                                text = "Local",
+                                                text = tr(R.string.edit_profile_screen_local),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -1812,7 +1814,7 @@ fun EditProfileScreen(
                                 ) {
                                     Icon(Icons.Default.Search, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Scan for Working Resolvers")
+                                    Text(tr(R.string.edit_profile_screen_scan_for_working_resolvers))
                                 }
                             }
                         }
@@ -1821,11 +1823,11 @@ fun EditProfileScreen(
                         OutlinedTextField(
                             value = uiState.resolvers,
                             onValueChange = { viewModel.updateResolvers(it) },
-                            label = { Text("DNS Resolver") },
-                            placeholder = { Text(if (isDoT) "e.g. dns.google:853" else "e.g. 8.8.8.8:53") },
+                            label = { Text(tr(R.string.edit_profile_screen_dns_resolver)) },
+                            placeholder = { Text(if (isDoT) tr(R.string.edit_profile_screen_e_g_dns_google_853) else "e.g. 8.8.8.8:53") },
                             isError = uiState.resolversError != null,
                             supportingText = {
-                                Text(uiState.resolversError ?: if (isDoT) "IP or domain (host:853)" else "IP or domain (host:port)")
+                                Text(uiState.resolversError ?: if (isDoT) tr(R.string.edit_profile_screen_ip_or_domain_host_853) else tr(R.string.edit_profile_screen_ip_or_domain_host_port))
                             },
                             trailingIcon = {
                                 IconButton(
@@ -1839,7 +1841,7 @@ fun EditProfileScreen(
                                         )
                                     } else {
                                         Text(
-                                            text = "Local",
+                                            text = tr(R.string.edit_profile_screen_local),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -1858,7 +1860,7 @@ fun EditProfileScreen(
                             ) {
                                 Icon(Icons.Default.Search, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Scan for Working Resolvers")
+                                Text(tr(R.string.edit_profile_screen_scan_for_working_resolvers))
                             }
                         }
                     }
@@ -1904,11 +1906,11 @@ fun EditProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Authoritative Mode",
+                                text = tr(R.string.edit_profile_screen_authoritative_mode),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                text = "Aggressive query rate for faster speeds",
+                                text = tr(R.string.edit_profile_screen_aggressive_query_rate_for_faster_speeds),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1920,7 +1922,7 @@ fun EditProfileScreen(
                     }
                     if (uiState.dnsttAuthoritative) {
                         Text(
-                            text = "Only use when the DNS resolver is your own server. Public resolvers (Google, Cloudflare) will rate-limit and block your connection.",
+                            text = tr(R.string.edit_profile_screen_only_use_when_the_dns_resolver),
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(bottom = 8.dp)
@@ -1932,12 +1934,12 @@ fun EditProfileScreen(
                 if (uiState.isVaydnsBased) {
                     // Response Record Type selector
                     Text(
-                        text = "Response Record Type",
+                        text = tr(R.string.edit_profile_screen_response_record_type),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     Text(
-                        text = "Must match the server configuration. Try CNAME or A if TXT is blocked.",
+                        text = tr(R.string.edit_profile_screen_must_match_the_server_configuration_try),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 4.dp)
@@ -1976,14 +1978,14 @@ fun EditProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Auto-tune",
+                                text = tr(R.string.edit_profile_screen_auto_tune),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
                                 text = if (uiState.isVaydnsBased)
-                                    "Probe resolver at connect time to pick query length and rate limit"
+                                    tr(R.string.edit_profile_screen_probe_resolver_at_connect_time_to_2)
                                 else
-                                    "Probe resolver at connect time to pick query length",
+                                    tr(R.string.edit_profile_screen_probe_resolver_at_connect_time_to),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2010,15 +2012,15 @@ fun EditProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Query Length",
+                                text = tr(R.string.edit_profile_screen_query_length),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                text = "${uiState.vaydnsMaxQnameLen} bytes" + when {
-                                    uiState.vaydnsMaxQnameLen <= 80 -> " — stealthy"
-                                    uiState.vaydnsMaxQnameLen <= 120 -> " — balanced"
-                                    uiState.vaydnsMaxQnameLen <= 180 -> " — fast"
-                                    else -> " — maximum"
+                                text = tr(R.string.edit_profile_screen_bytes, uiState.vaydnsMaxQnameLen) + when {
+                                    uiState.vaydnsMaxQnameLen <= 80 -> tr(R.string.edit_profile_screen_stealthy)
+                                    uiState.vaydnsMaxQnameLen <= 120 -> tr(R.string.edit_profile_screen_balanced)
+                                    uiState.vaydnsMaxQnameLen <= 180 -> tr(R.string.edit_profile_screen_fast)
+                                    else -> tr(R.string.edit_profile_screen_maximum)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2055,17 +2057,17 @@ fun EditProfileScreen(
                         var customError by remember { mutableStateOf(false) }
                         AlertDialog(
                             onDismissRequest = { showQnameDialog = false },
-                            title = { Text("Query Length") },
+                            title = { Text(tr(R.string.edit_profile_screen_query_length)) },
                             text = {
                                 Column {
                                     Text(
-                                        text = "Controls the size of each DNS query on the wire. Shorter queries blend in with normal traffic but carry less data.",
+                                        text = tr(R.string.edit_profile_screen_controls_the_size_of_each_dns),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(bottom = 12.dp)
                                     )
                                     Text(
-                                        text = "$displayValue bytes",
+                                        text = tr(R.string.edit_profile_screen_bytes, displayValue),
                                         style = MaterialTheme.typography.titleMedium,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2087,9 +2089,9 @@ fun EditProfileScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("60\nStealthy", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                                        Text("101\nDefault", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                                        Text("253\nFastest", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                        Text(tr(R.string.edit_profile_screen_60_stealthy), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                        Text(tr(R.string.edit_profile_screen_101_default), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                        Text(tr(R.string.edit_profile_screen_253_fastest), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                                     }
                                     Spacer(modifier = Modifier.height(12.dp))
                                     OutlinedTextField(
@@ -2104,10 +2106,10 @@ fun EditProfileScreen(
                                                 customError = text.isNotEmpty()
                                             }
                                         },
-                                        label = { Text("Custom value") },
+                                        label = { Text(tr(R.string.edit_profile_screen_custom_value)) },
                                         placeholder = { Text("$minQname–$maxQname") },
                                         isError = customError,
-                                        supportingText = if (customError) {{ Text("Must be $minQname–$maxQname") }} else null,
+                                        supportingText = if (customError) {{ Text(tr(R.string.edit_profile_screen_must_be, minQname, maxQname)) }} else null,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
@@ -2123,7 +2125,7 @@ fun EditProfileScreen(
                                         showQnameDialog = false
                                     }
                                 ) {
-                                    Text("Apply")
+                                    Text(tr(R.string.edit_profile_screen_apply))
                                 }
                             },
                             dismissButton = {
@@ -2136,11 +2138,11 @@ fun EditProfileScreen(
                                             viewModel.updateVaydnsMaxQnameLen(midQname)
                                             showQnameDialog = false
                                         }) {
-                                            Text("Reset")
+                                            Text(tr(R.string.edit_profile_screen_reset))
                                         }
                                     }
                                     TextButton(onClick = { showQnameDialog = false }) {
-                                        Text("Cancel")
+                                        Text(tr(R.string.edit_profile_screen_cancel))
                                     }
                                 }
                             }
@@ -2153,8 +2155,8 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.vaydnsRps,
                         onValueChange = { viewModel.updateVaydnsRps(it.filter { c -> c.isDigit() || c == '.' }.take(6)) },
-                        label = { Text("Query Rate Limit (q/s)") },
-                        supportingText = { Text("Max DNS queries per second. 0 = unlimited.") },
+                        label = { Text(tr(R.string.edit_profile_screen_query_rate_limit_q_s)) },
+                        supportingText = { Text(tr(R.string.edit_profile_screen_max_dns_queries_per_second_0)) },
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true
@@ -2173,12 +2175,12 @@ fun EditProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Advanced",
+                            text = tr(R.string.edit_profile_screen_advanced),
                             style = MaterialTheme.typography.titleMedium
                         )
                         Icon(
                             Icons.Default.KeyboardArrowRight,
-                            contentDescription = if (uiState.vaydnsAdvancedExpanded) "Collapse" else "Expand",
+                            contentDescription = if (uiState.vaydnsAdvancedExpanded) tr(R.string.edit_profile_screen_collapse) else tr(R.string.edit_profile_screen_expand),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.rotate(if (uiState.vaydnsAdvancedExpanded) 90f else 0f)
                         )
@@ -2190,7 +2192,7 @@ fun EditProfileScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Only change these if you know what you're doing. 0 = use default.",
+                                text = tr(R.string.edit_profile_screen_only_change_these_if_you_know),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 4.dp)
@@ -2198,9 +2200,9 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.vaydnsIdleTimeout,
                                 onValueChange = { viewModel.updateVaydnsIdleTimeout(it.filter { c -> c.isDigit() }.take(4)) },
-                                label = { Text("Idle Timeout (seconds)") },
-                                placeholder = { Text("10 (default)") },
-                                supportingText = { Text("Session idle timeout.") },
+                                label = { Text(tr(R.string.edit_profile_screen_idle_timeout_seconds)) },
+                                placeholder = { Text(tr(R.string.edit_profile_screen_10_default)) },
+                                supportingText = { Text(tr(R.string.edit_profile_screen_session_idle_timeout)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true
@@ -2208,9 +2210,9 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.vaydnsKeepalive,
                                 onValueChange = { viewModel.updateVaydnsKeepalive(it.filter { c -> c.isDigit() }.take(4)) },
-                                label = { Text("Keepalive (seconds)") },
-                                placeholder = { Text("2 (default)") },
-                                supportingText = { Text("Keepalive interval.") },
+                                label = { Text(tr(R.string.edit_profile_screen_keepalive_seconds)) },
+                                placeholder = { Text(tr(R.string.edit_profile_screen_2_default)) },
+                                supportingText = { Text(tr(R.string.edit_profile_screen_keepalive_interval)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true
@@ -2218,9 +2220,9 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.vaydnsUdpTimeout,
                                 onValueChange = { viewModel.updateVaydnsUdpTimeout(it.filter { c -> c.isDigit() }.take(5)) },
-                                label = { Text("UDP Timeout (ms)") },
-                                placeholder = { Text("500 (default)") },
-                                supportingText = { Text("Per-query UDP response timeout. Default: ~500ms.") },
+                                label = { Text(tr(R.string.edit_profile_screen_udp_timeout_ms)) },
+                                placeholder = { Text(tr(R.string.edit_profile_screen_500_default)) },
+                                supportingText = { Text(tr(R.string.edit_profile_screen_per_query_udp_response_timeout_default)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true
@@ -2228,9 +2230,9 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.vaydnsMaxNumLabels,
                                 onValueChange = { viewModel.updateVaydnsMaxNumLabels(it.filter { c -> c.isDigit() }.take(2)) },
-                                label = { Text("Max Labels") },
+                                label = { Text(tr(R.string.edit_profile_screen_max_labels)) },
                                 placeholder = { Text("unlimited") },
-                                supportingText = { Text("Max data labels in query name. 0 = unlimited.") },
+                                supportingText = { Text(tr(R.string.edit_profile_screen_max_data_labels_in_query_name)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true
@@ -2238,9 +2240,9 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.vaydnsClientIdSize,
                                 onValueChange = { viewModel.updateVaydnsClientIdSize(it.filter { c -> c.isDigit() }.take(2)) },
-                                label = { Text("Client ID Size (bytes)") },
-                                placeholder = { Text("2 (default)") },
-                                supportingText = { Text("ClientID length on the wire. Must match server. Ignored when DNSTT compat is on (fixed at 8).") },
+                                label = { Text(tr(R.string.edit_profile_screen_client_id_size_bytes)) },
+                                placeholder = { Text(tr(R.string.edit_profile_screen_2_default)) },
+                                supportingText = { Text(tr(R.string.edit_profile_screen_clientid_length_on_the_wire_must)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true
@@ -2263,12 +2265,12 @@ fun EditProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "DNS Query Size",
+                                text = tr(R.string.edit_profile_screen_dns_query_size),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                text = if (uiState.dnsPayloadSize == 0) "Full capacity (fastest)"
-                                       else "${uiState.dnsPayloadSize} bytes per query",
+                                text = if (uiState.dnsPayloadSize == 0) tr(R.string.edit_profile_screen_full_capacity_fastest)
+                                       else tr(R.string.edit_profile_screen_bytes_per_query, uiState.dnsPayloadSize),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2283,22 +2285,22 @@ fun EditProfileScreen(
                     if (showMtuDialog) {
                             // DNSTT/NoizDNS: preset list
                             val mtuPresets = listOf(
-                                0 to "Full capacity — fastest, largest queries",
-                                100 to "Large — good balance",
-                                80 to "Medium — less conspicuous",
-                                60 to "Small — stealthier, slower",
-                                50 to "Minimum — most stealthy, slowest"
+                                0 to tr(R.string.edit_profile_screen_full_capacity_fastest_largest_queries),
+                                100 to tr(R.string.edit_profile_screen_large_good_balance),
+                                80 to tr(R.string.edit_profile_screen_medium_less_conspicuous),
+                                60 to tr(R.string.edit_profile_screen_small_stealthier_slower),
+                                50 to tr(R.string.edit_profile_screen_minimum_most_stealthy_slowest)
                             )
                             val isCustom = mtuPresets.none { it.first == uiState.dnsPayloadSize }
                             var customMtuText by remember { mutableStateOf(if (isCustom) uiState.dnsPayloadSize.toString() else "") }
                             var useCustom by remember { mutableStateOf(isCustom) }
                             AlertDialog(
                                 onDismissRequest = { showMtuDialog = false },
-                                title = { Text("DNS Query Size") },
+                                title = { Text(tr(R.string.edit_profile_screen_dns_query_size)) },
                                 text = {
                                     Column {
                                         Text(
-                                            text = "Bytes of data per DNS query. Smaller values produce shorter, less suspicious queries at the cost of speed.",
+                                            text = tr(R.string.edit_profile_screen_bytes_of_data_per_dns_query),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(bottom = 12.dp)
@@ -2325,7 +2327,7 @@ fun EditProfileScreen(
                                                     }
                                                 )
                                                 Column(modifier = Modifier.padding(start = 8.dp)) {
-                                                    Text(text = if (size == 0) "Full" else "$size")
+                                                    Text(text = if (size == 0) tr(R.string.edit_profile_screen_full) else "$size")
                                                     Text(
                                                         text = desc,
                                                         style = MaterialTheme.typography.bodySmall,
@@ -2350,7 +2352,7 @@ fun EditProfileScreen(
                                                 value = customMtuText,
                                                 onValueChange = { customMtuText = it.filter { c -> c.isDigit() }.take(3) },
                                                 enabled = useCustom,
-                                                label = { Text("Custom") },
+                                                label = { Text(tr(R.string.edit_profile_screen_custom)) },
                                                 placeholder = { Text("50–120") },
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                                 singleLine = true,
@@ -2372,13 +2374,13 @@ fun EditProfileScreen(
                                                 }
                                             }
                                         ) {
-                                            Text("Apply")
+                                            Text(tr(R.string.edit_profile_screen_apply))
                                         }
                                     }
                                 },
                                 dismissButton = {
                                     TextButton(onClick = { showMtuDialog = false }) {
-                                        Text("Cancel")
+                                        Text(tr(R.string.edit_profile_screen_cancel))
                                     }
                                 }
                             )
@@ -2396,11 +2398,11 @@ fun EditProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Stealth mode",
+                                text = tr(R.string.edit_profile_screen_stealth_mode),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                text = "Slower speed, harder to detect",
+                                text = tr(R.string.edit_profile_screen_slower_speed_harder_to_detect),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2412,7 +2414,7 @@ fun EditProfileScreen(
                     }
                     if (uiState.noizdnsStealth && !uiState.dnsttAuthoritative) {
                         Text(
-                            text = "Internet speed will be reduced. Use split tunneling to limit which apps use the tunnel for better performance.",
+                            text = tr(R.string.edit_profile_screen_internet_speed_will_be_reduced_use),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(bottom = 8.dp)
@@ -2424,7 +2426,7 @@ fun EditProfileScreen(
                 // Snowflake / Tor bridge config
                 if (uiState.isSnowflake) {
                     Text(
-                        text = "Your bridges",
+                        text = tr(R.string.edit_profile_screen_your_bridges),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 8.dp)
@@ -2442,32 +2444,32 @@ fun EditProfileScreen(
                                 strokeWidth = 2.dp
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Detecting...")
+                            Text(tr(R.string.edit_profile_screen_detecting))
                         } else {
-                            Text("Auto-detect Best Bridge")
+                            Text(tr(R.string.edit_profile_screen_auto_detect_best_bridge))
                         }
                     }
                     Text(
-                        text = "Auto-detect the best transport for your network",
+                        text = tr(R.string.edit_profile_screen_auto_detect_the_best_transport_for),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     // Bridge type selector — vertical radio list
                     val bridgeOptions = listOf(
-                        TorBridgeType.SNOWFLAKE_AMP to Pair("Snowflake (AMP)", "Uses Google AMP cache for rendezvous"),
-                        TorBridgeType.DIRECT to Pair("Direct", "Connect directly without bridges (easiest to block)"),
-                        TorBridgeType.OBFS4 to Pair("obfs4 (built-in)", "Disguises your traffic as random data"),
-                        TorBridgeType.MEEK_AZURE to Pair("Meek (Azure)", "Disguises your traffic as cloud service requests"),
-                        TorBridgeType.SNOWFLAKE to Pair("Snowflake (built-in)", "Disguises your traffic as a video call"),
-                        TorBridgeType.SMART to Pair("Smart Connect", "Automatically tries transports until one works"),
+                        TorBridgeType.SNOWFLAKE_AMP to Pair("Snowflake (AMP)", tr(R.string.edit_profile_screen_uses_google_amp_cache_for_rendezvous)),
+                        TorBridgeType.DIRECT to Pair(tr(R.string.edit_profile_screen_direct), tr(R.string.edit_profile_screen_connect_directly_without_bridges_easiest)),
+                        TorBridgeType.OBFS4 to Pair("obfs4 (built-in)", tr(R.string.edit_profile_screen_disguises_your_traffic_as_random_data)),
+                        TorBridgeType.MEEK_AZURE to Pair("Meek (Azure)", tr(R.string.edit_profile_screen_disguises_your_traffic_as_cloud_service)),
+                        TorBridgeType.SNOWFLAKE to Pair("Snowflake (built-in)", tr(R.string.edit_profile_screen_disguises_your_traffic_as_a_video)),
+                        TorBridgeType.SMART to Pair("Smart Connect", tr(R.string.edit_profile_screen_automatically_tries_transports_until_one)),
                         TorBridgeType.CUSTOM to Pair(
-                            "Manual selection",
+                            tr(R.string.edit_profile_screen_manual_selection),
                             if (uiState.torBridgeLines.isNotBlank() && uiState.torBridgeType == TorBridgeType.CUSTOM) {
                                 val count = uiState.torBridgeLines.lines().count { it.isNotBlank() }
-                                "$count bridge${if (count != 1) "s" else ""} added"
+                                tr(R.string.edit_profile_screen_bridge_added, count, if (count != 1) "s" else "")
                             } else {
-                                "Enter your own bridge lines"
+                                tr(R.string.edit_profile_screen_enter_your_own_bridge_lines)
                             }
                         )
                     )
@@ -2518,7 +2520,7 @@ fun EditProfileScreen(
                         OutlinedTextField(
                             value = uiState.torBridgeLines,
                             onValueChange = { viewModel.updateTorBridgeLines(it) },
-                            label = { Text("Bridge Lines") },
+                            label = { Text(tr(R.string.edit_profile_screen_bridge_lines)) },
                             placeholder = {
                                 Text("obfs4 IP:PORT FINGERPRINT cert=... iat-mode=0")
                             },
@@ -2526,7 +2528,7 @@ fun EditProfileScreen(
                             supportingText = {
                                 Text(
                                     uiState.torBridgeLinesError
-                                        ?: "Supported: obfs4, webtunnel, meek, snowflake (one per line)"
+                                        ?: tr(R.string.edit_profile_screen_supported_obfs4_webtunnel_meek_snowflake)
                                 )
                             },
                             minLines = 3,
@@ -2540,14 +2542,14 @@ fun EditProfileScreen(
 
                     // Find more bridges section
                     Text(
-                        text = "Find more bridges",
+                        text = tr(R.string.edit_profile_screen_find_more_bridges),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 16.dp)
                     )
 
                     Text(
-                        text = "Since bridge addresses aren't public, you'll need to request one from the Tor Project.",
+                        text = tr(R.string.edit_profile_screen_since_bridge_addresses_aren_t_public),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 4.dp)
@@ -2576,12 +2578,12 @@ fun EditProfileScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Bridge Bot",
+                                    text = tr(R.string.edit_profile_screen_bridge_bot),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "Request bridges",
+                                    text = tr(R.string.edit_profile_screen_request_bridges),
                                     style = MaterialTheme.typography.bodyLarge
                                 )
                             }
@@ -2598,9 +2600,9 @@ fun EditProfileScreen(
                     val context = LocalContext.current
                     data class BridgeLink(val label: String, val description: String, val url: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
                     val bridgeLinks = listOf(
-                        BridgeLink("Telegram", "Message @GetBridgesBot", "https://t.me/GetBridgesBot", Icons.Default.Send),
-                        BridgeLink("Web", "bridges.torproject.org", "https://bridges.torproject.org", Icons.Default.Language),
-                        BridgeLink("Gmail or Riseup", "bridges@torproject.org", "mailto:bridges@torproject.org", Icons.Default.Email)
+                        BridgeLink("Telegram", tr(R.string.edit_profile_screen_message_getbridgesbot), "https://t.me/GetBridgesBot", Icons.Default.Send),
+                        BridgeLink(tr(R.string.edit_profile_screen_web), "bridges.torproject.org", "https://bridges.torproject.org", Icons.Default.Language),
+                        BridgeLink(tr(R.string.edit_profile_screen_gmail_or_riseup), "bridges@torproject.org", "mailto:bridges@torproject.org", Icons.Default.Email)
                     )
                     bridgeLinks.forEach { link ->
                         Surface(
@@ -2642,7 +2644,7 @@ fun EditProfileScreen(
                                 }
                                 Icon(
                                     Icons.Default.OpenInNew,
-                                    contentDescription = "Open",
+                                    contentDescription = tr(R.string.edit_profile_screen_open),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -2659,9 +2661,9 @@ fun EditProfileScreen(
                         OutlinedTextField(
                             value = uiState.keepAliveInterval,
                             onValueChange = { viewModel.updateKeepAliveInterval(it) },
-                            label = { Text("Keep-Alive Interval (ms)") },
+                            label = { Text(tr(R.string.edit_profile_screen_keep_alive_interval_ms)) },
                             placeholder = { Text("5000") },
-                            supportingText = { Text("QUIC keep-alive interval in milliseconds") },
+                            supportingText = { Text(tr(R.string.edit_profile_screen_quic_keep_alive_interval_in_milliseconds)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -2684,11 +2686,11 @@ fun EditProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Authoritative Mode",
+                                text = tr(R.string.edit_profile_screen_authoritative_mode),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                text = "Use authoritative DNS resolution (--authoritative)",
+                                text = tr(R.string.edit_profile_screen_use_authoritative_dns_resolution_authori),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2700,7 +2702,7 @@ fun EditProfileScreen(
                     }
                     if (uiState.authoritativeMode) {
                         Text(
-                            text = "Only use when the DNS resolver is your own server. Public resolvers (Google, Cloudflare) will rate-limit and block your connection.",
+                            text = tr(R.string.edit_profile_screen_only_use_when_the_dns_resolver),
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(bottom = 8.dp)
@@ -2721,7 +2723,7 @@ fun EditProfileScreen(
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                text = "Enable GSO for better performance (--gso)",
+                                text = tr(R.string.edit_profile_screen_enable_gso_for_better_performance_gso),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2736,7 +2738,7 @@ fun EditProfileScreen(
                 // Connection Method section (DNSTT & Slipstream only, not SSH-only)
                 if (uiState.showConnectionMethod) {
                     Text(
-                        text = "Connection Method",
+                        text = tr(R.string.edit_profile_screen_connection_method),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 8.dp)
                     )
@@ -2746,7 +2748,7 @@ fun EditProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         // NaiveProxy and Soar servers dial destinations themselves: no SOCKS server to log in to
-                        val directLabel = if (uiState.isNaiveBased || uiState.isSoarBased) "Direct" else "SOCKS"
+                        val directLabel = if (uiState.isNaiveBased || uiState.isSoarBased) tr(R.string.edit_profile_screen_direct) else "SOCKS"
                         val sshLabel = if (uiState.isNaiveBased || uiState.isSoarBased) "+ SSH" else "SSH"
 
                         if (uiState.useSsh) {
@@ -2782,7 +2784,7 @@ fun EditProfileScreen(
                 // Soar+SSH: the Soar server dials SSH itself, and a stock soar-server refuses it
                 if (uiState.isSoarBased && uiState.useSsh) {
                     Text(
-                        text = "The Soar server connects to SSH at 127.0.0.1:${uiState.sshPort.ifBlank { "22" }}. Run soar-server with -allow-private and -allow-ports including the SSH port, or it refuses the connection.",
+                        text = tr(R.string.edit_profile_screen_the_soar_server_connects_to_ssh, uiState.sshPort.ifBlank { "22" }),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2791,7 +2793,7 @@ fun EditProfileScreen(
                 // SOCKS5 Credentials (optional, when SOCKS selected for DNSTT/Slipstream)
                 if (uiState.showConnectionMethod && !uiState.useSsh && !uiState.isNaiveBased && !uiState.isSoarBased) {
                     Text(
-                        text = "SOCKS5 Credentials (Optional)",
+                        text = tr(R.string.edit_profile_screen_socks5_credentials_optional),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 8.dp)
                     )
@@ -2799,8 +2801,8 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.socksUsername,
                         onValueChange = { viewModel.updateSocksUsername(it) },
-                        label = { Text("Username") },
-                        placeholder = { Text("Enter SOCKS username") },
+                        label = { Text(tr(R.string.edit_profile_screen_username)) },
+                        placeholder = { Text(tr(R.string.edit_profile_screen_enter_socks_username)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2809,15 +2811,15 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.socksPassword,
                         onValueChange = { viewModel.updateSocksPassword(it) },
-                        label = { Text("Password") },
-                        placeholder = { Text("Enter SOCKS password") },
+                        label = { Text(tr(R.string.edit_profile_screen_password)) },
+                        placeholder = { Text(tr(R.string.edit_profile_screen_enter_socks_password)) },
                         singleLine = true,
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Text(
-                                    text = if (passwordVisible) "Hide" else "Show",
+                                    text = if (passwordVisible) tr(R.string.edit_profile_screen_hide) else tr(R.string.edit_profile_screen_show),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -2830,7 +2832,7 @@ fun EditProfileScreen(
                 // SSH Credentials (SSH-only, or when SSH selected for DNSTT/Slipstream)
                 if (uiState.useSsh) {
                     Text(
-                        text = "SSH Credentials",
+                        text = tr(R.string.edit_profile_screen_ssh_credentials),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 8.dp)
                     )
@@ -2840,7 +2842,7 @@ fun EditProfileScreen(
                         OutlinedTextField(
                             value = uiState.sshPort,
                             onValueChange = { viewModel.updateSshPort(it) },
-                            label = { Text("SSH Port") },
+                            label = { Text(tr(R.string.edit_profile_screen_ssh_port)) },
                             placeholder = { Text("22") },
                             isError = uiState.sshPortError != null,
                             supportingText = uiState.sshPortError?.let { { Text(it) } },
@@ -2853,8 +2855,8 @@ fun EditProfileScreen(
                     OutlinedTextField(
                         value = uiState.sshUsername,
                         onValueChange = { viewModel.updateSshUsername(it) },
-                        label = { Text("SSH Username") },
-                        placeholder = { Text("Enter SSH username") },
+                        label = { Text(tr(R.string.edit_profile_screen_ssh_username)) },
+                        placeholder = { Text(tr(R.string.edit_profile_screen_enter_ssh_username)) },
                         isError = uiState.sshUsernameError != null,
                         supportingText = uiState.sshUsernameError?.let { { Text(it) } },
                         singleLine = true,
@@ -2871,26 +2873,26 @@ fun EditProfileScreen(
                                 onClick = { },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Password")
+                                Text(tr(R.string.edit_profile_screen_password))
                             }
                             OutlinedButton(
                                 onClick = { viewModel.updateSshAuthType(SshAuthType.KEY) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Key")
+                                Text(tr(R.string.edit_profile_screen_key))
                             }
                         } else {
                             OutlinedButton(
                                 onClick = { viewModel.updateSshAuthType(SshAuthType.PASSWORD) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Password")
+                                Text(tr(R.string.edit_profile_screen_password))
                             }
                             Button(
                                 onClick = { },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Key")
+                                Text(tr(R.string.edit_profile_screen_key))
                             }
                         }
                     }
@@ -2901,8 +2903,8 @@ fun EditProfileScreen(
                         OutlinedTextField(
                             value = uiState.sshPassword,
                             onValueChange = { viewModel.updateSshPassword(it) },
-                            label = { Text("SSH Password") },
-                            placeholder = { Text("Enter SSH password") },
+                            label = { Text(tr(R.string.edit_profile_screen_ssh_password)) },
+                            placeholder = { Text(tr(R.string.edit_profile_screen_enter_ssh_password)) },
                             isError = uiState.sshPasswordError != null,
                             supportingText = uiState.sshPasswordError?.let { { Text(it) } },
                             singleLine = true,
@@ -2911,7 +2913,7 @@ fun EditProfileScreen(
                             trailingIcon = {
                                 IconButton(onClick = { sshPasswordVisible = !sshPasswordVisible }) {
                                     Text(
-                                        text = if (sshPasswordVisible) "Hide" else "Show",
+                                        text = if (sshPasswordVisible) tr(R.string.edit_profile_screen_hide) else tr(R.string.edit_profile_screen_show),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -2937,7 +2939,7 @@ fun EditProfileScreen(
                         OutlinedTextField(
                             value = uiState.sshPrivateKey,
                             onValueChange = { viewModel.updateSshPrivateKey(it) },
-                            label = { Text("SSH Private Key") },
+                            label = { Text(tr(R.string.edit_profile_screen_ssh_private_key)) },
                             placeholder = { Text("-----BEGIN OPENSSH PRIVATE KEY-----") },
                             isError = uiState.sshPrivateKeyError != null,
                             supportingText = uiState.sshPrivateKeyError?.let { { Text(it) } },
@@ -2953,22 +2955,22 @@ fun EditProfileScreen(
                             onClick = { keyFileLauncher.launch(arrayOf("*/*")) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Import Key File")
+                            Text(tr(R.string.edit_profile_screen_import_key_file))
                         }
 
                         var passphraseVisible by remember { mutableStateOf(false) }
                         OutlinedTextField(
                             value = uiState.sshKeyPassphrase,
                             onValueChange = { viewModel.updateSshKeyPassphrase(it) },
-                            label = { Text("Key Passphrase (optional)") },
-                            placeholder = { Text("Enter passphrase if key is encrypted") },
+                            label = { Text(tr(R.string.edit_profile_screen_key_passphrase_optional)) },
+                            placeholder = { Text(tr(R.string.edit_profile_screen_enter_passphrase_if_key_is_encrypted)) },
                             singleLine = true,
                             visualTransformation = if (passphraseVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             trailingIcon = {
                                 IconButton(onClick = { passphraseVisible = !passphraseVisible }) {
                                     Text(
-                                        text = if (passphraseVisible) "Hide" else "Show",
+                                        text = if (passphraseVisible) tr(R.string.edit_profile_screen_hide) else tr(R.string.edit_profile_screen_show),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -2982,7 +2984,7 @@ fun EditProfileScreen(
                     if (uiState.isSshOnly) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "SSH Transport",
+                            text = tr(R.string.edit_profile_screen_ssh_transport),
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(top = 4.dp)
                         )
@@ -3007,7 +3009,7 @@ fun EditProfileScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Wrap in TLS (Stunnel)", style = MaterialTheme.typography.bodyMedium)
+                                Text(tr(R.string.edit_profile_screen_wrap_in_tls_stunnel), style = MaterialTheme.typography.bodyMedium)
                                 Switch(
                                     checked = uiState.sshTlsEnabled,
                                     onCheckedChange = { viewModel.updateSshTlsEnabled(it) }
@@ -3017,7 +3019,7 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.sshTlsSni,
                                     onValueChange = { viewModel.updateSshTlsSni(it) },
-                                    label = { Text("TLS SNI (optional)") },
+                                    label = { Text(tr(R.string.edit_profile_screen_tls_sni_optional)) },
                                     placeholder = { Text("example.com") },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
@@ -3027,7 +3029,7 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.sshPayload,
                                 onValueChange = { viewModel.updateSshPayload(it) },
-                                label = { Text("SSH Payload (optional)") },
+                                label = { Text(tr(R.string.edit_profile_screen_ssh_payload_optional)) },
                                 placeholder = { Text("GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]") },
                                 singleLine = false,
                                 minLines = 2,
@@ -3035,7 +3037,7 @@ fun EditProfileScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                text = "Raw bytes sent before the SSH handshake for firewall bypass. Supports [host], [port], [crlf], [cr], [lf] placeholders.",
+                                text = tr(R.string.edit_profile_screen_raw_bytes_sent_before_the_ssh),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -3046,7 +3048,7 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.sshHttpProxyHost,
                                 onValueChange = { viewModel.updateSshHttpProxyHost(it) },
-                                label = { Text("Proxy Host") },
+                                label = { Text(tr(R.string.edit_profile_screen_proxy_host)) },
                                 placeholder = { Text("proxy.example.com") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -3054,7 +3056,7 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.sshHttpProxyPort,
                                 onValueChange = { viewModel.updateSshHttpProxyPort(it) },
-                                label = { Text("Proxy Port") },
+                                label = { Text(tr(R.string.edit_profile_screen_proxy_port)) },
                                 placeholder = { Text("8080") },
                                 isError = uiState.sshHttpProxyPortError != null,
                                 supportingText = uiState.sshHttpProxyPortError?.let { { Text(it) } },
@@ -3065,7 +3067,7 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.sshHttpProxyCustomHost,
                                 onValueChange = { viewModel.updateSshHttpProxyCustomHost(it) },
-                                label = { Text("Custom Host Header (optional)") },
+                                label = { Text(tr(R.string.edit_profile_screen_custom_host_header_optional)) },
                                 placeholder = { Text("cdn.example.com") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -3075,7 +3077,7 @@ fun EditProfileScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("TLS after CONNECT", style = MaterialTheme.typography.bodyMedium)
+                                Text(tr(R.string.edit_profile_screen_tls_after_connect), style = MaterialTheme.typography.bodyMedium)
                                 Switch(
                                     checked = uiState.sshTlsEnabled,
                                     onCheckedChange = { viewModel.updateSshTlsEnabled(it) }
@@ -3085,14 +3087,14 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.sshTlsSni,
                                     onValueChange = { viewModel.updateSshTlsSni(it) },
-                                    label = { Text("TLS SNI (optional)") },
+                                    label = { Text(tr(R.string.edit_profile_screen_tls_sni_optional)) },
                                     placeholder = { Text("example.com") },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
                             Text(
-                                text = "Tunnel SSH through an HTTP CONNECT proxy. Use Custom Host for CDN facades or header-based routing.",
+                                text = tr(R.string.edit_profile_screen_tunnel_ssh_through_an_http_connect),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -3105,7 +3107,7 @@ fun EditProfileScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Use TLS (wss://)", style = MaterialTheme.typography.bodyMedium)
+                                Text(tr(R.string.edit_profile_screen_use_tls_wss), style = MaterialTheme.typography.bodyMedium)
                                 Switch(
                                     checked = uiState.sshWsUseTls,
                                     onCheckedChange = { viewModel.updateSshWsUseTls(it) }
@@ -3114,7 +3116,7 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.sshWsPath,
                                 onValueChange = { viewModel.updateSshWsPath(it) },
-                                label = { Text("WebSocket Path") },
+                                label = { Text(tr(R.string.edit_profile_screen_websocket_path)) },
                                 placeholder = { Text("/") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -3122,7 +3124,7 @@ fun EditProfileScreen(
                             OutlinedTextField(
                                 value = uiState.sshWsCustomHost,
                                 onValueChange = { viewModel.updateSshWsCustomHost(it) },
-                                label = { Text("Custom Host Header (optional)") },
+                                label = { Text(tr(R.string.edit_profile_screen_custom_host_header_optional)) },
                                 placeholder = { Text("cdn.example.com") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -3131,14 +3133,14 @@ fun EditProfileScreen(
                                 OutlinedTextField(
                                     value = uiState.sshTlsSni,
                                     onValueChange = { viewModel.updateSshTlsSni(it) },
-                                    label = { Text("TLS SNI (optional)") },
+                                    label = { Text(tr(R.string.edit_profile_screen_tls_sni_optional)) },
                                     placeholder = { Text("example.com") },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
                             Text(
-                                text = "Tunnel SSH through a WebSocket connection. Works with CDN proxies (Cloudflare), xray, v2ray, and similar WebSocket-to-TCP bridges.",
+                                text = tr(R.string.edit_profile_screen_tunnel_ssh_through_a_websocket_connectio),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -3177,7 +3179,7 @@ fun EditProfileScreen(
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "Server Setup Guide",
+                            tr(R.string.edit_profile_screen_server_setup_guide),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -3218,7 +3220,7 @@ private fun CongestionControlDropdown(
             value = selected.value.uppercase(),
             onValueChange = { },
             readOnly = true,
-            label = { Text("Congestion Control") },
+            label = { Text(tr(R.string.edit_profile_screen_congestion_control)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
@@ -3262,14 +3264,14 @@ private fun DohServerSelector(
         modifier = Modifier.fillMaxWidth()
     ) {
         OutlinedTextField(
-            value = matchingPreset?.name ?: if (dohUrl.isNotBlank()) "Custom" else "",
+            value = matchingPreset?.name ?: if (dohUrl.isNotBlank()) tr(R.string.edit_profile_screen_custom) else "",
             onValueChange = { },
             readOnly = true,
-            label = { Text("DoH Server") },
-            placeholder = { Text("Select a server") },
+            label = { Text(tr(R.string.edit_profile_screen_doh_server)) },
+            placeholder = { Text(tr(R.string.edit_profile_screen_select_a_server)) },
             isError = dohUrlError != null,
             supportingText = {
-                Text(dohUrlError ?: (matchingPreset?.url ?: "Select a preset or enter custom URL"))
+                Text(dohUrlError ?: (matchingPreset?.url ?: tr(R.string.edit_profile_screen_select_a_preset_or_enter_custom)))
             },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
@@ -3301,7 +3303,7 @@ private fun DohServerSelector(
             }
             DropdownMenuItem(
                 text = {
-                    Text("Custom URL...", style = MaterialTheme.typography.bodyLarge)
+                    Text(tr(R.string.edit_profile_screen_custom_url), style = MaterialTheme.typography.bodyLarge)
                 },
                 onClick = {
                     onUrlChange("")
@@ -3316,11 +3318,11 @@ private fun DohServerSelector(
         OutlinedTextField(
             value = dohUrl,
             onValueChange = onUrlChange,
-            label = { Text("Custom DoH URL") },
+            label = { Text(tr(R.string.edit_profile_screen_custom_doh_url)) },
             placeholder = { Text("https://example.com/dns-query") },
             isError = dohUrlError != null,
             supportingText = if (dohUrl.isNotBlank()) {
-                { Text(dohUrlError ?: "Custom DNS-over-HTTPS endpoint") }
+                { Text(dohUrlError ?: tr(R.string.edit_profile_screen_custom_dns_over_https_endpoint)) }
             } else null,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -3331,9 +3333,9 @@ private fun DohServerSelector(
     OutlinedTextField(
         value = customDohUrls,
         onValueChange = onCustomDohUrlsChange,
-        label = { Text("Custom DoH URLs to Test") },
+        label = { Text(tr(R.string.edit_profile_screen_custom_doh_urls_to_test)) },
         placeholder = { Text("https://example.com/dns-query\nhttps://other.com/dns-query") },
-        supportingText = { Text("One URL per line — tested alongside presets") },
+        supportingText = { Text(tr(R.string.edit_profile_screen_one_url_per_line_tested_alongside)) },
         singleLine = false,
         minLines = 2,
         maxLines = 5,
@@ -3373,7 +3375,7 @@ private fun DohServerSelector(
     ) {
         Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Import List")
+        Text(tr(R.string.edit_profile_screen_import_list))
     }
 
     val presetUrls = remember { DOH_SERVERS.map { it.url }.toSet() }
@@ -3389,7 +3391,7 @@ private fun DohServerSelector(
         ) {
             Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Presets")
+            Text(tr(R.string.edit_profile_screen_presets))
         }
 
         OutlinedButton(
@@ -3399,7 +3401,7 @@ private fun DohServerSelector(
         ) {
             Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Custom")
+            Text(tr(R.string.edit_profile_screen_custom_2))
         }
     }
 }
@@ -3419,7 +3421,7 @@ private fun DohTestDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("DoH Server Test")
+                Text(tr(R.string.edit_profile_screen_doh_server_test))
                 if (isTestingDoh) {
                     Spacer(Modifier.width(12.dp))
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -3433,9 +3435,9 @@ private fun DohTestDialog(
             ) {
                 Text(
                     text = if (isTestingDoh) {
-                        "Testing $completed/$total servers..."
+                        tr(R.string.edit_profile_screen_testing_servers, completed, total)
                     } else {
-                        "$reachable/$total reachable — tap to select"
+                        tr(R.string.edit_profile_screen_reachable_tap_to_select, reachable, total)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -3491,7 +3493,7 @@ private fun DohTestDialog(
                                     }
                                     result.error != null -> {
                                         Text(
-                                            text = "Failed",
+                                            text = tr(R.string.edit_profile_screen_failed),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.error
                                         )
@@ -3505,7 +3507,7 @@ private fun DohTestDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(tr(R.string.edit_profile_screen_close))
             }
         }
     )
@@ -3559,14 +3561,14 @@ private fun MultiResolverSettings(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Resolver Mode",
+                text = tr(R.string.edit_profile_screen_resolver_mode),
                 style = MaterialTheme.typography.bodyLarge
             )
             Text(
                 text = if (resolverMode == ResolverMode.FANOUT)
-                    "Sends to all resolvers"
+                    tr(R.string.edit_profile_screen_sends_to_all_resolvers)
                 else
-                    "Distributes load across resolvers",
+                    tr(R.string.edit_profile_screen_distributes_load_across_resolvers),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3592,14 +3594,14 @@ private fun MultiResolverSettings(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Spread Count",
+                    text = tr(R.string.edit_profile_screen_spread_count),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
                     text = if (rrSpreadCount == 1)
-                        "No duplicates (pure round-robin)"
+                        tr(R.string.edit_profile_screen_no_duplicates_pure_round_robin)
                     else
-                        "Send each query to $rrSpreadCount resolvers",
+                        tr(R.string.edit_profile_screen_send_each_query_to_resolvers, rrSpreadCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3611,7 +3613,7 @@ private fun MultiResolverSettings(
                     onClick = { onSpreadCountChange(rrSpreadCount - 1) },
                     enabled = rrSpreadCount > 1
                 ) {
-                    Icon(Icons.Default.Remove, contentDescription = "Decrease")
+                    Icon(Icons.Default.Remove, contentDescription = tr(R.string.edit_profile_screen_decrease))
                 }
                 Text(
                     text = "$rrSpreadCount",
@@ -3622,7 +3624,7 @@ private fun MultiResolverSettings(
                     onClick = { onSpreadCountChange(rrSpreadCount + 1) },
                     enabled = rrSpreadCount < 5
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Increase")
+                    Icon(Icons.Default.Add, contentDescription = tr(R.string.edit_profile_screen_increase))
                 }
             }
         }
@@ -3658,11 +3660,11 @@ private fun SoarSettings(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Resolver Discovery",
+                text = tr(R.string.edit_profile_screen_resolver_discovery),
                 style = MaterialTheme.typography.bodyLarge
             )
             Text(
-                text = "Find more resolvers that carry the tunnel; each is checked against the server's signed handshake",
+                text = tr(R.string.edit_profile_screen_find_more_resolvers_that_carry_the),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3682,9 +3684,9 @@ private fun SoarSettings(
     if (discovery) {
         Text(
             text = when (discoveryList) {
-                SoarConfig.LIST_APP -> "Discovery list: the app's resolver list (the scanner's default), then public resolvers"
-                SoarConfig.LIST_CUSTOM -> "Discovery list: your resolvers, then public resolvers"
-                else -> "Discovery list: Soar's bundled lists"
+                SoarConfig.LIST_APP -> tr(R.string.edit_profile_screen_discovery_list_the_app_s_resolver)
+                SoarConfig.LIST_CUSTOM -> tr(R.string.edit_profile_screen_discovery_list_your_resolvers_then_publi)
+                else -> tr(R.string.edit_profile_screen_discovery_list_soar_s_bundled_lists)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -3701,9 +3703,9 @@ private fun SoarSettings(
                     label = {
                         Text(
                             when (list) {
-                                SoarConfig.LIST_APP -> "App list"
-                                SoarConfig.LIST_CUSTOM -> "Custom"
-                                else -> "Built-in"
+                                SoarConfig.LIST_APP -> tr(R.string.edit_profile_screen_app_list)
+                                SoarConfig.LIST_CUSTOM -> tr(R.string.edit_profile_screen_custom)
+                                else -> tr(R.string.edit_profile_screen_built_in)
                             }
                         )
                     },
@@ -3714,7 +3716,7 @@ private fun SoarSettings(
         when (discoveryList) {
             SoarConfig.LIST_SOAR -> {
                 Text(
-                    text = "Network country: also try that country's bundled resolver list",
+                    text = tr(R.string.edit_profile_screen_network_country_also_try_that_country),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3727,7 +3729,7 @@ private fun SoarSettings(
                         FilterChip(
                             selected = country == cc,
                             onClick = { onCountryChange(cc) },
-                            label = { Text(cc.ifEmpty { "Global" }) },
+                            label = { Text(cc.ifEmpty { tr(R.string.edit_profile_screen_global) }) },
                             modifier = Modifier.padding(end = 4.dp)
                         )
                     }
@@ -3736,7 +3738,7 @@ private fun SoarSettings(
             SoarConfig.LIST_CUSTOM -> {
                 if (customListHidden) {
                     Text(
-                        text = "Using the custom list that came with this profile",
+                        text = tr(R.string.edit_profile_screen_using_the_custom_list_that_came),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3744,10 +3746,10 @@ private fun SoarSettings(
                     OutlinedTextField(
                         value = customList,
                         onValueChange = onCustomListChange,
-                        label = { Text("Custom resolvers") },
+                        label = { Text(tr(R.string.edit_profile_screen_custom_resolvers)) },
                         placeholder = { Text("e.g. 5.202.171.124\n46.100.40.59:53") },
                         isError = customListError != null,
-                        supportingText = { Text(customListError ?: "One per line: IP or IP:port") },
+                        supportingText = { Text(customListError ?: tr(R.string.edit_profile_screen_one_per_line_ip_or_ip)) },
                         minLines = 3,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth()
@@ -3759,15 +3761,15 @@ private fun SoarSettings(
 
     Column(modifier = Modifier.padding(top = 8.dp)) {
         Text(
-            text = "DNS over TCP",
+            text = tr(R.string.edit_profile_screen_dns_over_tcp),
             style = MaterialTheme.typography.bodyLarge
         )
         Text(
             text = when (tcpMode) {
-                SoarConfig.TCP_ON -> "TCP/53 alongside UDP for every resolver"
-                SoarConfig.TCP_ONLY -> "TCP/53 only, for networks that block or tamper with UDP/53"
-                SoarConfig.TCP_OFF -> "UDP/53 only"
-                else -> "TCP/53 for resolvers whose UDP never answers"
+                SoarConfig.TCP_ON -> tr(R.string.edit_profile_screen_tcp_53_alongside_udp_for_every)
+                SoarConfig.TCP_ONLY -> tr(R.string.edit_profile_screen_tcp_53_only_for_networks_that)
+                SoarConfig.TCP_OFF -> tr(R.string.edit_profile_screen_udp_53_only)
+                else -> tr(R.string.edit_profile_screen_tcp_53_for_resolvers_whose_udp)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

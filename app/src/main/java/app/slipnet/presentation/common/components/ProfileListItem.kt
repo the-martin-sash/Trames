@@ -50,6 +50,8 @@ import app.slipnet.presentation.theme.ConnectingOrange
 import app.slipnet.presentation.theme.DisconnectedRed
 import app.slipnet.presentation.theme.WarningYellow
 import app.slipnet.tunnel.DOH_SERVERS
+import app.slipnet.R
+import app.slipnet.util.tr
 
 @Composable
 fun ProfileListItem(
@@ -128,7 +130,7 @@ fun ProfileListItem(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Default.PushPin,
-                            contentDescription = "Pinned",
+                            contentDescription = tr(R.string.profile_list_item_pinned),
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -137,7 +139,7 @@ fun ProfileListItem(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Default.Lock,
-                            contentDescription = "Locked",
+                            contentDescription = tr(R.string.profile_list_item_locked),
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -145,7 +147,7 @@ fun ProfileListItem(
                     if (profile.isExpired) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Expired",
+                            text = tr(R.string.profile_list_item_expired),
                             style = MaterialTheme.typography.labelSmall,
                             color = DisconnectedRed,
                             modifier = Modifier
@@ -159,7 +161,7 @@ fun ProfileListItem(
                     if (!profile.tunnelType.isAvailable()) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Not available in Lite",
+                            text = tr(R.string.profile_list_item_not_available_in_lite),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
@@ -173,7 +175,7 @@ fun ProfileListItem(
                     if (isConnected) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Connected",
+                            text = tr(R.string.profile_list_item_connected),
                             style = MaterialTheme.typography.labelSmall,
                             color = ConnectedGreen,
                             modifier = Modifier
@@ -186,7 +188,7 @@ fun ProfileListItem(
                     } else if (isSelected) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Selected",
+                            text = tr(R.string.profile_list_item_selected),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
@@ -278,17 +280,17 @@ fun ProfileListItem(
                 // Subtitle: server/domain info (hidden when locked)
                 Text(
                     text = if (profile.isLocked) {
-                        "Locked"
+                        tr(R.string.profile_list_item_locked)
                     } else {
                         when (profile.tunnelType) {
                             TunnelType.DOH -> DOH_SERVERS.firstOrNull { it.url == profile.dohUrl }?.name
                                 ?: profile.dohUrl
                             TunnelType.SSH -> "${profile.domain}:${profile.sshPort}"
-                            TunnelType.DNSTT_SSH -> "${profile.domain} via SSH"
-                            TunnelType.NOIZDNS_SSH -> "${profile.domain} via SSH"
-                            TunnelType.NAIVE_SSH -> "${profile.domain}:${profile.naivePort} via SSH"
+                            TunnelType.DNSTT_SSH -> tr(R.string.profile_list_item_via_ssh, profile.domain)
+                            TunnelType.NOIZDNS_SSH -> tr(R.string.profile_list_item_via_ssh, profile.domain)
+                            TunnelType.NAIVE_SSH -> tr(R.string.profile_list_item_via_ssh_2, profile.domain, profile.naivePort)
                             TunnelType.NAIVE -> "${profile.domain}:${profile.naivePort}"
-                            TunnelType.SNOWFLAKE -> "Tor Network"
+                            TunnelType.SNOWFLAKE -> tr(R.string.profile_list_item_tor_network)
                             else -> profile.domain
                         }
                     },
@@ -321,7 +323,7 @@ fun ProfileListItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit",
+                        contentDescription = tr(R.string.profile_list_item_edit),
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -335,7 +337,7 @@ fun ProfileListItem(
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options",
+                            contentDescription = tr(R.string.profile_list_item_more_options),
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -346,7 +348,7 @@ fun ProfileListItem(
                         onDismissRequest = { showExportMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text(if (profile.isPinned) "Unpin" else "Pin to top") },
+                            text = { Text(if (profile.isPinned) tr(R.string.profile_list_item_unpin) else tr(R.string.profile_list_item_pin_to_top)) },
                             onClick = {
                                 showExportMenu = false
                                 onPinClick()
@@ -364,7 +366,7 @@ fun ProfileListItem(
                         )
                         if (!profile.isLocked || profile.allowSharing) {
                             DropdownMenuItem(
-                                text = { Text("Export") },
+                                text = { Text(tr(R.string.profile_list_item_export)) },
                                 onClick = {
                                     showExportMenu = false
                                     onExportClick()
@@ -374,7 +376,7 @@ fun ProfileListItem(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Share QR Code") },
+                                text = { Text(tr(R.string.profile_list_item_share_qr_code)) },
                                 onClick = {
                                     showExportMenu = false
                                     onShareQrClick()
@@ -385,7 +387,7 @@ fun ProfileListItem(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Real Ping") },
+                            text = { Text(tr(R.string.profile_list_item_real_ping)) },
                             onClick = {
                                 showExportMenu = false
                                 onPingClick()
@@ -405,7 +407,7 @@ fun ProfileListItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = tr(R.string.profile_list_item_delete),
                         modifier = Modifier.size(18.dp),
                         tint = if (!isConnected)
                             MaterialTheme.colorScheme.onSurfaceVariant

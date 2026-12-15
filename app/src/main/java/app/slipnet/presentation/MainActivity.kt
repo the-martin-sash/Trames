@@ -62,6 +62,11 @@ class MainActivity : ComponentActivity() {
         // Notification permission result - continue regardless
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        // Trames: interface language chosen in the app's settings
+        super.attachBaseContext(app.slipnet.util.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

@@ -77,4 +77,5 @@
     <string name="trames_auto_exclude">Не использовать в автовыборе</string>
     <string name="trames_auto_include">Использовать в автовыборе</string>
     <string name="trames_badge_no_auto">без автовыбора</string>
+    <string name="trames_tunnel_no_traffic">Ядро запустилось, но трафик через туннель не идёт (%1$s). Сервер недоступен или заблокирован, либо настройки не совпадают с сервером.</string>
 </resources>

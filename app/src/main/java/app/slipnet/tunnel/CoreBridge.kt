@@ -40,11 +40,15 @@ object CoreBridge {
     val isReady: Boolean get() = main.isReady
     val activeName: String? get() = main.activeName
 
-    fun start(context: Context, link: CoreLink, socks: LocalSocks, debug: Boolean = false, ipPreference: String = "auto") =
-        main.start(context, link, socks, debug, ipPreference)
+    fun start(
+        context: Context, link: CoreLink, socks: LocalSocks, debug: Boolean = false,
+        ipPreference: String = "auto", upstream: LocalSocks? = null
+    ) = main.start(context, link, socks, debug, ipPreference, upstream)
 
-    fun startAwg(context: Context, conf: AwgConf, socks: LocalSocks, debug: Boolean = false, ipPreference: String = "auto") =
-        main.startAwg(context, conf, socks, debug, ipPreference)
+    fun startAwg(
+        context: Context, conf: AwgConf, socks: LocalSocks, debug: Boolean = false,
+        ipPreference: String = "auto", upstream: LocalSocks? = null
+    ) = main.startAwg(context, conf, socks, debug, ipPreference, upstream)
 
     fun stop() = main.stop()
     fun isRunning(): Boolean = main.isRunning()
@@ -105,18 +109,29 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         private set
 
     /** Xray / Hysteria 2 for a share link. Blocking: call from Dispatchers.IO. */
-    fun start(context: Context, link: CoreLink, socks: LocalSocks, debug: Boolean = false, ipPreference: String = "auto"): Result<Unit> {
+    fun start(
+        context: Context,
+        link: CoreLink,
+        socks: LocalSocks,
+        debug: Boolean = false,
+        ipPreference: String = "auto",
+        upstream: LocalSocks? = null
+    ): Result<Unit> {
         stop()
+        if (upstream != null && !link.protocol.usesXray) {
+            return Result.failure(RuntimeException("Hysteria 2 can't connect through another layer"))
+        }
         val useXray = link.protocol.usesXray
         val coreName = if (useXray) "Xray" else "Hysteria 2"
         Log.i(TAG, "Starting $coreName: ${link.label} -> ${link.endpoint}, SOCKS ${socks.host}:${socks.port}")
         val serverIp = try {
-            CoreBridge.resolve(link.host, ipPreference)
+            // Through a previous chain layer the name is resolved at its far end
+            if (upstream != null) link.host else CoreBridge.resolve(link.host, ipPreference)
         } catch (e: Exception) {
             return Result.failure(RuntimeException(e.message ?: "Cannot resolve server '${link.host}'"))
         }
         val config = try {
-            if (useXray) XrayConfig.build(link, serverIp, socks, if (debug) "info" else "warning")
+            if (useXray) XrayConfig.build(link, serverIp, socks, if (debug) "info" else "warning", upstream)
             else HysteriaConfig.build(link, serverIp, socks)
         } catch (e: Exception) {
             return Result.failure(RuntimeException("Bad link: ${e.message}"))
@@ -138,7 +153,14 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
     }
 
     /** AmneziaWG / WireGuard. Ready only after a completed handshake. */
-    fun startAwg(context: Context, conf: AwgConf, socks: LocalSocks, debug: Boolean = false, ipPreference: String = "auto"): Result<Unit> {
+    fun startAwg(
+        context: Context,
+        conf: AwgConf,
+        socks: LocalSocks,
+        debug: Boolean = false,
+        ipPreference: String = "auto",
+        upstream: LocalSocks? = null
+    ): Result<Unit> {
         stop()
         Log.i(TAG, "Starting AmneziaWG: ${conf.label} -> ${conf.endpoint}, SOCKS ${socks.host}:${socks.port}")
         val warpV6 = app.slipnet.trames.core.WarpEndpoints.DEFAULT_ENDPOINT_V6
@@ -157,7 +179,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                 return Result.failure(RuntimeException(e.message ?: "Cannot resolve server '${conf.endpointHost}'"))
             }
         }
-        val config = conf.toRunJson(serverIp, socks, if (debug) "verbose" else "error")
+        val config = conf.toRunJson(serverIp, socks, if (debug) "verbose" else "error", upstream = upstream)
         return launch(
             context = context,
             coreName = conf.version,

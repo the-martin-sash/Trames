@@ -33,21 +33,28 @@ object ChainValidation {
     val CHAINABLE_TYPES = setOf(
         TunnelType.DNSTT, TunnelType.NOIZDNS, TunnelType.VAYDNS, TunnelType.SOAR, TunnelType.SLIPSTREAM,
         TunnelType.SSH, TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.DOH,
-        TunnelType.SOCKS5
+        TunnelType.SOCKS5,
+        // Trames: external cores; each layer runs its own process
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG
     )
+
+    /** Trames: layers that pass UDP through their SOCKS5 (needed under AmneziaWG). */
+    val RELAYS_UDP = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG)
 
     /** Tunnel types that can serve as an intermediate (non-final) layer. */
     val CAN_BE_INTERMEDIATE = setOf(
         TunnelType.DNSTT, TunnelType.NOIZDNS, TunnelType.VAYDNS, TunnelType.SOAR, TunnelType.SLIPSTREAM,
         TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.SOCKS5,
-        TunnelType.SSH, TunnelType.DOH
+        TunnelType.SSH, TunnelType.DOH,
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG
     )
 
     /** Tunnel types that can serve as the final (innermost) layer. */
     val CAN_BE_FINAL = setOf(
         TunnelType.SSH, TunnelType.DNSTT, TunnelType.NOIZDNS, TunnelType.VAYDNS, TunnelType.SOAR,
         TunnelType.SLIPSTREAM, TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.DOH,
-        TunnelType.SOCKS5
+        TunnelType.SOCKS5,
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG
     )
 
     /** What a tunnel type provides to the next layer in the chain. */
@@ -66,6 +73,8 @@ object ChainValidation {
         // with DoH name resolution, so the next layer (e.g. Tor) can CONNECT
         // through it to reach bridges/CDN endpoints that local DNS can't resolve.
         TunnelType.DOH -> LayerOutput.SOCKS5
+        // Trames: cores expose a local SOCKS5 (TCP + UDP)
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> LayerOutput.SOCKS5
         else -> null
     }
 
@@ -86,6 +95,11 @@ object ChainValidation {
         // TOR_PT_PROXY, giving Tor-over-DoH for regions where direct access
         // to bridge endpoints is blocked but a DoH resolver is still reachable.
         TunnelType.SNOWFLAKE -> input == LayerOutput.SOCKS5
+        // Trames: Xray dials its server through the previous SOCKS5 (dialerProxy);
+        // AmneziaWG sends its UDP through it (checked for UDP support in validate);
+        // the official Hysteria 2 client can't use a proxy.
+        TunnelType.XRAY, TunnelType.AMNEZIAWG -> input == LayerOutput.SOCKS5
+        TunnelType.HYSTERIA2 -> false
         else -> false
     }
 
@@ -136,6 +150,7 @@ object ChainValidation {
         for (p in profiles) {
             val group = bridgeGroup(p.tunnelType)
             if (group == "ssh" || group == "socks5") continue  // SSH and SOCKS5 support multiple instances
+            if (p.tunnelType in RELAYS_UDP) continue  // Trames: one process per layer
             if (!groups.add(group)) {
                 return "Cannot have two profiles using the same tunnel type (${p.tunnelType.displayName})"
             }
@@ -154,6 +169,9 @@ object ChainValidation {
             val next = profiles[i + 1]
             if (!canConsumeInput(next.tunnelType, output)) {
                 return "${next.name} (${next.tunnelType.displayName}) cannot connect through ${p.name} (${p.tunnelType.displayName})"
+            }
+            if (next.tunnelType == TunnelType.AMNEZIAWG && p.tunnelType !in RELAYS_UDP) {
+                return "${next.name} (AmneziaWG) needs UDP, which ${p.name} (${p.tunnelType.displayName}) doesn't pass; put Xray, Hysteria 2 or AmneziaWG before it"
             }
         }
 

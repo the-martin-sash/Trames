@@ -20,7 +20,17 @@ data class LocalSocks(
  */
 object XrayConfig {
 
-    fun build(link: CoreLink, serverAddress: String, socks: LocalSocks, logLevel: String = "warning"): String {
+    /**
+     * [upstream]: previous chain layer's SOCKS5; the server connection then
+     * goes through it (sockopt.dialerProxy), [serverAddress] may be a name.
+     */
+    fun build(
+        link: CoreLink,
+        serverAddress: String,
+        socks: LocalSocks,
+        logLevel: String = "warning",
+        upstream: LocalSocks? = null
+    ): String {
         require(link.protocol.usesXray) { "Not an Xray link" }
         val inbound = linkedMapOf<String, Any?>(
             "tag" to "socks-in",
@@ -37,9 +47,30 @@ object XrayConfig {
         val config = linkedMapOf<String, Any?>(
             "log" to mapOf("loglevel" to logLevel),
             "inbounds" to listOf(inbound),
-            "outbounds" to listOf(
-                outbound(link, serverAddress),
-                mapOf("tag" to "block", "protocol" to "blackhole")
+            "outbounds" to listOfNotNull(
+                outbound(link, serverAddress).let { ob ->
+                    if (upstream == null) ob
+                    else LinkedHashMap(ob).apply {
+                        @Suppress("UNCHECKED_CAST")
+                        val stream = LinkedHashMap(ob["streamSettings"] as Map<String, Any?>)
+                        stream["sockopt"] = mapOf("dialerProxy" to "upstream")
+                        put("streamSettings", stream)
+                    }
+                },
+                mapOf("tag" to "block", "protocol" to "blackhole"),
+                upstream?.let { up ->
+                    linkedMapOf(
+                        "tag" to "upstream",
+                        "protocol" to "socks",
+                        "settings" to mapOf(
+                            "servers" to listOf(
+                                linkedMapOf<String, Any?>("address" to up.host, "port" to up.port).apply {
+                                    if (up.hasAuth) put("users", listOf(mapOf("user" to up.username, "pass" to up.password)))
+                                }
+                            )
+                        )
+                    )
+                }
             )
         )
         return MiniJson.write(config, "  ")

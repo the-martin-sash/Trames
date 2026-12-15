@@ -77,4 +77,5 @@
     <string name="trames_auto_exclude">Leave out of automatic choice</string>
     <string name="trames_auto_include">Use in automatic choice</string>
     <string name="trames_badge_no_auto">no auto</string>
+    <string name="trames_tunnel_no_traffic">The core started, but no traffic passes through the tunnel (%1$s). The server may be unreachable or blocked, or the settings don\'t match the server.</string>
 </resources>

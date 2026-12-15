@@ -77,6 +77,8 @@ class SlipNetVpnService : VpnService() {
         private const val VPN_ROUTE = "0.0.0.0"
         // Trames: same address hev-socks5-tunnel uses for its IPv6 side
         private const val VPN_ADDRESS_V6 = "fd00::1"
+        // Trames: external-core layer types
+        private val ChainCoreTypes = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG)
         private const val DEFAULT_DNS = "8.8.8.8"
         private const val WAKELOCK_TIMEOUT_MS = 10 * 60 * 1000L  // 10 minutes (Chinese OEM ROMs kill indefinite WakeLocks)
         private const val WAKELOCK_RENEW_INTERVAL_MS = 9 * 60 * 1000L  // renew 1 min before expiry
@@ -773,6 +775,9 @@ class SlipNetVpnService : VpnService() {
         val outermost = profiles.first()
         val needsVpnFirst = app.slipnet.domain.model.ChainValidation.needsVpnFirst(outermost.tunnelType)
 
+        // Trames: a core as the first layer needs the app excluded from the VPN
+        if (outermost.tunnelType in ChainCoreTypes) currentTunnelType = outermost.tunnelType
+
         if (!isProxyOnly && needsVpnFirst) {
             vpnInterface = establishVpnInterface(dnsServer)
             if (vpnInterface == null) {
@@ -862,7 +867,9 @@ class SlipNetVpnService : VpnService() {
             // Also temporarily set currentTunnelType so waitForProxyReady checks the right bridge
             val savedTunnelType = currentTunnelType
             currentTunnelType = profile.tunnelType
-            val layerReady = if (profile.tunnelType == TunnelType.NAIVE || profile.tunnelType == TunnelType.NAIVE_SSH) {
+            val layerReady = if (profile.tunnelType in ChainCoreTypes) {
+                true // Trames: CoreProcess already waited for its SOCKS port (and handshake)
+            } else if (profile.tunnelType == TunnelType.NAIVE || profile.tunnelType == TunnelType.NAIVE_SSH) {
                 waitForNaiveReady(maxAttempts = 30, delayMs = 100)
             } else {
                 waitForProxyReady(actualPort, maxAttempts = 30, delayMs = 100)
@@ -952,8 +959,10 @@ class SlipNetVpnService : VpnService() {
             return
         }
 
-        // Start tun2socks on the final proxy port
-        val tun2socksResult = vpnRepository.startTun2Socks(profiles.first(), vpnInterface!!)
+        // Start tun2socks on the final proxy port (Trames: a final core needs
+        // standard SOCKS5 UDP and its per-session login, so pass that profile)
+        val tunProfile = if (profiles.last().tunnelType in ChainCoreTypes) profiles.last() else profiles.first()
+        val tun2socksResult = vpnRepository.startTun2Socks(tunProfile, vpnInterface!!)
         if (tun2socksResult.isFailure) {
             connectionManager.onVpnError(tun2socksResult.exceptionOrNull()?.message ?: "Failed to start tunnel")
             for (layer in activeChainLayers.reversed()) stopLayer(layer)
@@ -1306,13 +1315,84 @@ class SlipNetVpnService : VpnService() {
                     )
                 }
             }
+            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG ->
+                startCoreChainLayer(profile, layerIndex, layerPort, layerHost, prevPort, prevHost, prevProfile, isLast)
             else -> Result.failure(Exception("${profile.tunnelType.displayName} cannot be used in a chain"))
         }
     }
 
     /** Stop a single tunnel layer by type. */
+    /** Trames: cores running as non-final chain layers (the final one is CoreBridge's). */
+    private val chainCores = java.util.concurrent.CopyOnWriteArrayList<app.slipnet.tunnel.CoreProcess>()
+
+    /**
+     * Trames: an Xray / Hysteria 2 / AmneziaWG chain layer. The final layer is the
+     * VPN's core (CoreBridge, per-session login, traffic check); earlier layers
+     * run as extra processes with a local SOCKS5 on 127.0.0.1 for the next layer.
+     */
+    private suspend fun startCoreChainLayer(
+        profile: app.slipnet.domain.model.ServerProfile,
+        layerIndex: Int,
+        layerPort: Int,
+        layerHost: String,
+        prevPort: Int,
+        prevHost: String,
+        prevProfile: app.slipnet.domain.model.ServerProfile?,
+        isLast: Boolean
+    ): Result<Unit> {
+        val debug = preferencesDataStore.debugLogging.first()
+        val ipPref = preferencesDataStore.tramesServerIp.first()
+        val upstream = if (prevPort > 0) {
+            app.slipnet.trames.core.LocalSocks(
+                prevHost, prevPort,
+                prevProfile?.socksUsername?.ifBlank { null },
+                prevProfile?.socksPassword?.ifBlank { null }
+            )
+        } else null
+        val socks = if (isLast) {
+            val (user, pass) = app.slipnet.trames.CoreSession.begin(
+                preferencesDataStore.proxyAuthEnabled.first(),
+                preferencesDataStore.proxyAuthUsername.first(),
+                preferencesDataStore.proxyAuthPassword.first(),
+                isProxyOnly
+            )
+            app.slipnet.trames.core.LocalSocks(layerHost, layerPort, user, pass)
+        } else {
+            app.slipnet.trames.core.LocalSocks("127.0.0.1", layerPort)
+        }
+        return withContext(Dispatchers.IO) {
+            val core = if (isLast) null else app.slipnet.tunnel.CoreProcess("chain-$layerIndex").also { chainCores.add(it) }
+            val started = if (profile.tunnelType == TunnelType.AMNEZIAWG) {
+                val conf = app.slipnet.trames.core.AwgConf.parseOrNull(profile.shareLink)
+                    ?: return@withContext Result.failure(Exception("Bad AmneziaWG config"))
+                core?.startAwg(this@SlipNetVpnService, conf, socks, debug, ipPref, upstream)
+                    ?: CoreBridge.startAwg(this@SlipNetVpnService, conf, socks, debug, ipPref, upstream)
+            } else {
+                val link = app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)
+                    ?: return@withContext Result.failure(Exception("Bad share link"))
+                core?.start(this@SlipNetVpnService, link, socks, debug, ipPref, upstream)
+                    ?: CoreBridge.start(this@SlipNetVpnService, link, socks, debug, ipPref, upstream)
+            }
+            if (started.isFailure || !isLast) return@withContext started
+            // Final layer: traffic must pass through the whole chain
+            val check = app.slipnet.trames.core.SocksCheck.check(layerHost, layerPort, socks.username, socks.password, timeoutMs = 15_000)
+            if (check.ok) {
+                Log.i(TAG, "Chain traffic check passed (${check.latencyMs} ms)")
+                Result.success(Unit)
+            } else {
+                CoreBridge.stop()
+                Result.failure(Exception(app.slipnet.util.tr(app.slipnet.R.string.trames_tunnel_no_traffic, check.error ?: "")))
+            }
+        }
+    }
+
     private fun stopLayer(type: TunnelType) {
         when (type) {
+            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> {
+                CoreBridge.stop()
+                chainCores.forEach { it.stop() }
+                chainCores.clear()
+            }
             TunnelType.DNSTT, TunnelType.NOIZDNS -> {
                 DnsttSocksBridge.stop()
                 DnsttBridge.stopClient()

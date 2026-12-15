@@ -60,7 +60,13 @@ data class AwgConf(
         get() = (if (endpointHost.contains(':')) "[$endpointHost]" else endpointHost) + ":" + endpointPort
 
     /** JSON for "libawg.so run". [endpointIp] is the resolved server address. */
-    fun toRunJson(endpointIp: String, socks: LocalSocks, logLevel: String = "error", handshakeTimeoutMs: Int = 10_000): String {
+    fun toRunJson(
+        endpointIp: String,
+        socks: LocalSocks,
+        logLevel: String = "error",
+        handshakeTimeoutMs: Int = 10_000,
+        upstream: LocalSocks? = null
+    ): String {
         val ep = (if (endpointIp.contains(':')) "[$endpointIp]" else endpointIp) + ":" + endpointPort
         return MiniJson.write(
             linkedMapOf(
@@ -83,7 +89,18 @@ data class AwgConf(
                 ),
                 "log_level" to logLevel,
                 "handshake_timeout_ms" to handshakeTimeoutMs
-            ),
+            ).apply {
+                if (upstream != null) {
+                    put(
+                        "upstream",
+                        linkedMapOf(
+                            "address" to (if (upstream.host.contains(':')) "[${upstream.host}]" else upstream.host) + ":" + upstream.port,
+                            "username" to (upstream.username ?: ""),
+                            "password" to (upstream.password ?: "")
+                        )
+                    )
+                }
+            },
             "  "
         )
     }

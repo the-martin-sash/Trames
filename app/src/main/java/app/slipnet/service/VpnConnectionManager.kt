@@ -203,29 +203,29 @@ class VpnConnectionManager @Inject constructor(
         return when {
             // Timeouts (Java + Go)
             lower.contains("i/o timeout") || lower.contains("dial tcp") && lower.contains("timeout") ->
-                "DNS tunnel timed out — server may be unreachable or blocked"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_dns_timeout)
             lower.contains("context deadline exceeded") ->
-                "Connection timed out — server took too long to respond"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_deadline)
             lower.contains("sockettimeoutexception") || lower.contains("read timed out") || lower.contains("connect timed out") ->
-                "Connection timed out — server may be unreachable or blocked"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_timeout)
             // Connection errors
             lower.contains("connectionexception") || lower.contains("connection refused") ->
-                "Connection refused — server may be down"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_refused)
             lower.contains("unknownhostexception") || lower.contains("unable to resolve host") || lower.contains("no such host") ->
-                "DNS lookup failed — check your internet connection"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_dns)
             lower.contains("network is unreachable") || lower.contains("networkunreachable") || lower.contains("no route to host") ->
-                "Network unreachable — check your internet connection"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_network)
             // TLS/SSL
             lower.contains("sslexception") || lower.contains("ssl handshake") || lower.contains("tls handshake") ->
-                "Secure connection failed — TLS handshake error"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_tls)
             // Resets & broken pipes
             lower.contains("econnreset") || lower.contains("connection reset") ->
-                "Connection was reset — the server closed the connection"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_reset)
             lower.contains("broken pipe") || lower.contains("eof") && lower.contains("unexpected") ->
-                "Connection lost — the tunnel was interrupted"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_lost)
             // Permission
             lower.contains("permission denied") ->
-                "Permission denied — check VPN permissions"
+                app.slipnet.util.tr(app.slipnet.R.string.trames_fe_permission)
             else -> raw
         }
     }

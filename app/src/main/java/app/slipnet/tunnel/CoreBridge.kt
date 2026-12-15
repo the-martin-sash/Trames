@@ -119,7 +119,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
     ): Result<Unit> {
         stop()
         if (upstream != null && !link.protocol.usesXray) {
-            return Result.failure(RuntimeException("Hysteria 2 can't connect through another layer"))
+            return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_hy2_chain)))
         }
         val useXray = link.protocol.usesXray
         val coreName = if (useXray) "Xray" else "Hysteria 2"
@@ -134,7 +134,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
             if (useXray) XrayConfig.build(link, serverIp, socks, if (debug) "info" else "warning", upstream)
             else HysteriaConfig.build(link, serverIp, socks)
         } catch (e: Exception) {
-            return Result.failure(RuntimeException("Bad link: ${e.message}"))
+            return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_bad_link, e.message ?: "")))
         }
         return launch(
             context = context,
@@ -206,11 +206,11 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
     ): Result<Unit> {
         val binary = File(context.applicationInfo.nativeLibraryDir, binaryName)
         if (!binary.exists()) {
-            return Result.failure(RuntimeException("$coreName core is missing from this build ($binaryName)"))
+            return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_core_missing, coreName)))
         }
         if (primary) killStale(context)
         if (!waitForPortAvailable(socks.port)) {
-            return Result.failure(RuntimeException("Port ${socks.port} is in use"))
+            return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_port_busy, socks.port)))
         }
         val dir = CoreBridge.coreDir(context)
         val configFile = File(dir, if (primary) configName else "$tag-$configName")
@@ -261,7 +261,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                     val reason = lastError() ?: "exit code ${proc.exitValue()}"
                     stop()
                     configFile.delete()
-                    return Result.failure(RuntimeException("$coreName: $reason"))
+                    return Result.failure(RuntimeException("$coreName: ${explain(reason)}"))
                 }
                 if ((readyMarker == null || markerSeen.get()) && canConnect(socks.port)) {
                     isReady = true
@@ -273,7 +273,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
             if (!isReady) {
                 val reason = lastError()
                 stop()
-                return Result.failure(RuntimeException("$coreName did not start" + (reason?.let { ": $it" } ?: "")))
+                return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_did_not_start, coreName) + (reason?.let { ": " + explain(it) } ?: "")))
             }
             Log.i(TAG, "$coreName ready on ${socks.host}:${socks.port}")
             Result.success(Unit)
@@ -326,6 +326,17 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                 it.contains("Failed", true) || it.contains("error", true) || it.contains("FATAL") || it.contains("fatal")
             } ?: lines.lastOrNull()
         return hit?.let { cleanup(it) }
+    }
+
+    /** Known core messages in the user's language. */
+    private fun explain(reason: String): String = when {
+        reason.contains("no handshake", ignoreCase = true) ->
+            app.slipnet.util.tr(app.slipnet.R.string.trames_err_no_handshake)
+        reason.contains("upstream proxy refused UDP", ignoreCase = true) ->
+            app.slipnet.util.tr(app.slipnet.R.string.trames_err_upstream_udp)
+        reason.contains("connection refused", ignoreCase = true) ->
+            app.slipnet.util.tr(app.slipnet.R.string.trames_err_refused, reason)
+        else -> reason
     }
 
     private fun cleanup(line: String): String {

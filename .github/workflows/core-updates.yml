@@ -1,0 +1,49 @@
+name: Core updates
+
+# Weekly: compare the pinned Xray, Hysteria and amneziawg-go versions with the
+# latest upstream releases and open (or update) an issue when one is newer.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Compare versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pinned_xray=$(sed -n 's/^XRAY_VERSION="\(.*\)"/\1/p' tools/cores/fetch-cores.sh)
+          pinned_hy=$(sed -n 's/^HYSTERIA_VERSION="\(.*\)"/\1/p' tools/cores/fetch-cores.sh)
+          pinned_awg=$(sed -n 's#.*amnezia-vpn/amneziawg-go/v3 \(v[^ ]*\).*#\1#p' awg-helper/go.mod | head -1)
+          latest_xray=$(gh api repos/XTLS/Xray-core/releases/latest --jq .tag_name)
+          latest_hy=$(gh api repos/apernet/hysteria/releases/latest --jq .tag_name)
+          latest_awg=$(gh api repos/amnezia-vpn/amneziawg-go/tags --jq '[.[].name | select(startswith("v3."))] | sort_by(.) | last')
+          body=""
+          check() { # name pinned latest
+            echo "$1: pinned $2, latest $3"
+            if [ -n "$3" ] && [ "$2" != "$3" ]; then body="$body"$'\n'"- **$1**: pinned \`$2\`, latest \`$3\`"; fi
+          }
+          check "Xray-core" "$pinned_xray" "$latest_xray"
+          check "Hysteria" "$pinned_hy" "$latest_hy"
+          check "amneziawg-go" "$pinned_awg" "$latest_awg"
+          if [ -z "$body" ]; then echo "All cores are current."; exit 0; fi
+          title="Core updates available"
+          text="Newer upstream releases:$body"$'\n\n'"Xray/Hysteria: update versions and SHA-256 sums in \`tools/cores/fetch-cores.sh\`. amneziawg-go: update \`awg-helper/go.mod\` and \`go.sum\`."
+          num=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --body "$text"
+          else
+            gh issue create --title "$title" --body "$text"
+          fi

@@ -118,8 +118,9 @@ class ProfileMapper @Inject constructor(
             soarDiscoveryList = entity.soarDiscoveryList,
             soarDiscoveryCustom = entity.soarDiscoveryCustom,
             soarTcpMode = entity.soarTcpMode,
-            shareLink = entity.shareLink,
-            subscriptionUrl = entity.subscriptionUrl
+            // Trames: secrets are encrypted at rest (Android Keystore)
+            shareLink = app.slipnet.trames.SecretBox.decrypt(entity.shareLink),
+            subscriptionUrl = app.slipnet.trames.SecretBox.decrypt(entity.subscriptionUrl)
         )
     }
 
@@ -215,8 +216,8 @@ class ProfileMapper @Inject constructor(
             soarDiscoveryList = profile.soarDiscoveryList,
             soarDiscoveryCustom = profile.soarDiscoveryCustom,
             soarTcpMode = profile.soarTcpMode,
-            shareLink = profile.shareLink,
-            subscriptionUrl = profile.subscriptionUrl
+            shareLink = app.slipnet.trames.SecretBox.encrypt(profile.shareLink),
+            subscriptionUrl = app.slipnet.trames.SecretBox.encrypt(profile.subscriptionUrl)
         )
     }
 

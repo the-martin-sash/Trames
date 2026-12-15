@@ -106,7 +106,23 @@ data class MainUiState(
     // Trames: automatic connection choice
     val autoMode: Boolean = false,
     val auto: app.slipnet.trames.AutoController.State = app.slipnet.trames.AutoController.State(),
-    val autoExcluded: Set<Long> = emptySet()
+    val autoExcluded: Set<Long> = emptySet(),
+    // Trames: "About the connection" dialog (null = closed)
+    val connectionInfo: ConnectionInfo? = null
+)
+
+/** Trames: what the tunnel looks like from the outside. */
+data class ConnectionInfo(
+    val loading: Boolean = true,
+    val name: String = "",
+    val protocol: String = "",
+    val endpoint: String = "",
+    val latencyMs: Long? = null,
+    val ipv4: String? = null,
+    val country: String? = null,
+    val warp: String? = null,
+    val ipv6: String? = null,
+    val error: String? = null
 )
 
 @HiltViewModel
@@ -460,6 +476,74 @@ class MainViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(auto = st, pingResults = merged)
             }
         }
+    }
+
+    fun showConnectionInfo() {
+        val st = _uiState.value.connectionState as? ConnectionState.Connected ?: return
+        val p = st.profile
+        val (protocol, endpoint) = when (p.tunnelType) {
+            TunnelType.AMNEZIAWG -> app.slipnet.trames.core.AwgConf.parseOrNull(p.shareLink)?.let { it.label to it.endpoint }
+            TunnelType.XRAY, TunnelType.HYSTERIA2 -> app.slipnet.trames.core.ShareLinks.parseOrNull(p.shareLink)?.let { it.label to it.endpoint }
+            else -> null
+        } ?: (p.tunnelType.displayName to p.domain)
+        _uiState.value = _uiState.value.copy(
+            connectionInfo = ConnectionInfo(
+                name = st.chainName ?: p.name,
+                protocol = if (st.chainName != null) tr(R.string.trames_info_chain) else protocol,
+                endpoint = endpoint
+            )
+        )
+        viewModelScope.launch {
+            val host = preferencesDataStore.proxyListenAddress.first()
+            val port = preferencesDataStore.proxyListenPort.first()
+            val auth = preferencesDataStore.proxyAuthEnabled.first()
+            // The core's per-session login, the user's login, or none
+            val logins = listOfNotNull(
+                app.slipnet.trames.CoreSession.username?.let { it to app.slipnet.trames.CoreSession.password },
+                if (auth) preferencesDataStore.proxyAuthUsername.first() to preferencesDataStore.proxyAuthPassword.first() else null,
+                null to null
+            )
+            val info = withContext(Dispatchers.IO) {
+                fun req(target: String, body: Boolean): app.slipnet.trames.core.SocksCheck.Result {
+                    var last = app.slipnet.trames.core.SocksCheck.Result(false, error = "—")
+                    for ((u, pw) in logins) {
+                        last = if (target.isEmpty()) {
+                            app.slipnet.trames.core.SocksCheck.check(host, port, u, pw)
+                        } else {
+                            app.slipnet.trames.core.SocksCheck.check(host, port, u, pw, targetHost = target, path = "/cdn-cgi/trace", readBody = body)
+                        }
+                        if (last.error?.contains("auth") != true) break
+                    }
+                    return last
+                }
+                fun trace(r: app.slipnet.trames.core.SocksCheck.Result): Map<String, String> =
+                    r.body.orEmpty().lines().filter { it.contains('=') }.associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
+                val ping = req("", false)
+                val v4 = req("1.1.1.1", true).let { if (it.ok) it else req("cloudflare.com", true) }
+                val v6 = req("2606:4700:4700::1111", true)
+                val t4 = trace(v4)
+                val t6 = trace(v6)
+                ConnectionInfo(
+                    loading = false,
+                    name = _uiState.value.connectionInfo?.name ?: "",
+                    protocol = _uiState.value.connectionInfo?.protocol ?: "",
+                    endpoint = _uiState.value.connectionInfo?.endpoint ?: "",
+                    latencyMs = if (ping.ok) ping.latencyMs else null,
+                    ipv4 = t4["ip"],
+                    country = t4["loc"] ?: t6["loc"],
+                    warp = (t4["warp"] ?: t6["warp"])?.takeIf { it != "off" },
+                    ipv6 = t6["ip"]?.takeIf { it.contains(':') },
+                    error = if (!ping.ok && !v4.ok) (ping.error ?: v4.error) else null
+                )
+            }
+            if (_uiState.value.connectionInfo != null) {
+                _uiState.value = _uiState.value.copy(connectionInfo = info)
+            }
+        }
+    }
+
+    fun hideConnectionInfo() {
+        _uiState.value = _uiState.value.copy(connectionInfo = null)
     }
 
     private suspend fun probeCore(profile: ServerProfile): PingResult {

@@ -550,6 +550,16 @@ fun MainScreen(
                                     showImportDialog = true
                                 }
                             )
+                            // Trames: what the connection looks like from outside
+                            if (uiState.connectionState is ConnectionState.Connected) {
+                                DropdownMenuItem(
+                                    text = { Text(tr(R.string.trames_info_title)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.showConnectionInfo()
+                                    }
+                                )
+                            }
                             // Trames: free Cloudflare WARP account as an AmneziaWG profile
                             DropdownMenuItem(
                                 text = {
@@ -1771,6 +1781,11 @@ fun MainScreen(
         )
     }
 
+    // Trames: connection info
+    uiState.connectionInfo?.let { info ->
+        ConnectionInfoDialog(info = info, onDismiss = { viewModel.hideConnectionInfo() })
+    }
+
     // Trames: get a WARP config
     if (showWarpDialog) {
         AlertDialog(
@@ -2556,5 +2571,54 @@ private fun AutoModeBar(uiState: MainUiState, onToggle: (Boolean) -> Unit) {
             }
             Switch(checked = uiState.autoMode, onCheckedChange = onToggle)
         }
+    }
+}
+
+@Composable
+private fun ConnectionInfoDialog(info: ConnectionInfo, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr(R.string.trames_info_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                InfoRow(tr(R.string.trames_info_profile), info.name)
+                InfoRow(tr(R.string.trames_info_protocol), info.protocol)
+                InfoRow(tr(R.string.trames_info_server), info.endpoint)
+                if (info.loading) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr(R.string.trames_info_checking), style = MaterialTheme.typography.bodySmall)
+                    }
+                } else {
+                    InfoRow(tr(R.string.trames_info_delay), info.latencyMs?.let { tr(R.string.trames_info_ms, it) })
+                    InfoRow(tr(R.string.trames_info_ipv4), info.ipv4)
+                    InfoRow(tr(R.string.trames_info_country), info.country)
+                    InfoRow(tr(R.string.trames_info_ipv6), info.ipv6 ?: tr(R.string.trames_info_none))
+                    if (info.warp != null) InfoRow("WARP", info.warp)
+                    info.error?.let {
+                        Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.trames_info_close)) } }
+    )
+}
+
+@Composable
+private fun InfoRow(label: String, value: String?) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.42f)
+        )
+        Text(
+            text = value ?: "—",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(0.58f)
+        )
     }
 }

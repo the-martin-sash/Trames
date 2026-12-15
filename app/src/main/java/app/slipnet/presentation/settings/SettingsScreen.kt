@@ -261,7 +261,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // Donate Card
-            DonateCard()
+            // Trames: no donation card (that is SlipNet's, not ours)
 
             // Connection Settings
             SettingsSection(title = tr(R.string.settings_screen_connection)) {

@@ -243,6 +243,7 @@ data class EditProfileUiState(
     val scanTotal: Int = 0,
     val scanResults: List<app.slipnet.trames.WarpScanResult> = emptyList(),
     val scanError: String? = null,
+    val scanIpv6: Boolean = false,
 ) {
     val isCoreLink: Boolean
         get() = tunnelType == TunnelType.XRAY || tunnelType == TunnelType.HYSTERIA2 || tunnelType == TunnelType.AMNEZIAWG
@@ -554,10 +555,12 @@ class EditProfileViewModel @Inject constructor(
         }
         scanJob?.cancel()
         val ep = app.slipnet.trames.core.WarpEndpoints
-        val targets = if (detailed) {
-            ep.targets(ep.PRIMARY_PORTS + ep.EXTENDED_PORTS, perPrefix = 2)
-        } else {
-            ep.targets(ep.PRIMARY_PORTS, perPrefix = 4)
+        val v6 = _uiState.value.scanIpv6
+        val targets = when {
+            v6 && detailed -> ep.targetsV6(ep.PRIMARY_PORTS + ep.EXTENDED_PORTS, perPrefix = 4)
+            v6 -> ep.targetsV6(ep.PRIMARY_PORTS, perPrefix = 12)
+            detailed -> ep.targets(ep.PRIMARY_PORTS + ep.EXTENDED_PORTS, perPrefix = 2)
+            else -> ep.targets(ep.PRIMARY_PORTS, perPrefix = 4)
         }
         _uiState.value = _uiState.value.copy(
             scanRunning = true, scanDone = 0, scanTotal = targets.size,
@@ -581,6 +584,10 @@ class EditProfileViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(scanRunning = false)
             }
         }
+    }
+
+    fun setScanIpv6(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(scanIpv6 = enabled)
     }
 
     fun stopWarpScan() {

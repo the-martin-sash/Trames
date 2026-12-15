@@ -135,6 +135,19 @@ import app.slipnet.util.findActivity
 import app.slipnet.util.tr
 
 /** Trames: name of an interface language choice, shown in that language's own words for clarity. */
+private fun ipv6TunnelLabel(mode: String): String = when (mode) {
+    "always" -> tr(R.string.trames_ipv6_always)
+    "never" -> tr(R.string.trames_ipv6_never)
+    else -> tr(R.string.trames_ipv6_auto)
+}
+
+private fun serverIpLabel(mode: String): String = when (mode) {
+    "prefer_v6" -> tr(R.string.trames_server_ip_prefer_v6)
+    "v4" -> tr(R.string.trames_server_ip_v4)
+    "v6" -> tr(R.string.trames_server_ip_v6)
+    else -> tr(R.string.trames_server_ip_auto)
+}
+
 private fun languageLabel(language: String): String = when (language) {
     app.slipnet.util.AppLanguage.RUSSIAN -> "Русский"
     app.slipnet.util.AppLanguage.ENGLISH -> "English"
@@ -154,6 +167,11 @@ fun SettingsScreen(
 
     var showDarkModeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    // Trames: IPv6
+    var showIpv6Dialog by remember { mutableStateOf(false) }
+    var showServerIpDialog by remember { mutableStateOf(false) }
+    val ipv6Tunnel by viewModel.ipv6Tunnel.collectAsState()
+    val serverIp by viewModel.serverIp.collectAsState()
     var showSshCipherDialog by remember { mutableStateOf(false) }
     var showSplitModeDialog by remember { mutableStateOf(false) }
     var showDomainRoutingModeDialog by remember { mutableStateOf(false) }
@@ -283,6 +301,25 @@ fun SettingsScreen(
                     description = tr(R.string.settings_screen_automatically_reconnect_if_vpn_drops_une),
                     checked = uiState.autoReconnect,
                     onCheckedChange = { viewModel.setAutoReconnect(it) }
+                )
+
+                SettingsDivider()
+
+                // Trames: IPv6
+                ClickableSettingItem(
+                    icon = Icons.Default.Public,
+                    title = tr(R.string.trames_ipv6_tunnel),
+                    description = ipv6TunnelLabel(ipv6Tunnel),
+                    onClick = { showIpv6Dialog = true }
+                )
+
+                SettingsDivider()
+
+                ClickableSettingItem(
+                    icon = Icons.Default.Dns,
+                    title = tr(R.string.trames_server_ip),
+                    description = serverIpLabel(serverIp),
+                    onClick = { showServerIpDialog = true }
                 )
 
                 SettingsDivider()
@@ -1112,6 +1149,30 @@ fun SettingsScreen(
                     Text(tr(R.string.settings_screen_cancel))
                 }
             }
+        )
+    }
+
+    // Trames: IPv6 dialogs
+    if (showIpv6Dialog) {
+        TramesChoiceDialog(
+            title = tr(R.string.trames_ipv6_tunnel),
+            note = tr(R.string.trames_ipv6_note),
+            options = listOf("auto", "always", "never"),
+            label = { ipv6TunnelLabel(it) },
+            selected = ipv6Tunnel,
+            onSelect = { viewModel.setIpv6Tunnel(it); showIpv6Dialog = false },
+            onDismiss = { showIpv6Dialog = false }
+        )
+    }
+    if (showServerIpDialog) {
+        TramesChoiceDialog(
+            title = tr(R.string.trames_server_ip),
+            note = tr(R.string.trames_server_ip_note),
+            options = listOf("auto", "prefer_v6", "v4", "v6"),
+            label = { serverIpLabel(it) },
+            selected = serverIp,
+            onSelect = { viewModel.setServerIp(it); showServerIpDialog = false },
+            onDismiss = { showServerIpDialog = false }
         )
     }
 
@@ -2850,4 +2911,47 @@ private fun sampleRandomResolversFromBuiltIn(
     result.joinToString("\n")
 } catch (_: Exception) {
     ""
+}
+
+/** Trames: a radio-list dialog with an explanatory note. */
+@Composable
+private fun TramesChoiceDialog(
+    title: String,
+    note: String,
+    options: List<String>,
+    label: (String) -> String,
+    selected: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSelect(option) }
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = selected == option, onClick = { onSelect(option) })
+                        Text(text = label(option), modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(tr(R.string.settings_screen_cancel)) }
+        }
+    )
 }

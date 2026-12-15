@@ -49,6 +49,10 @@ class PreferencesDataStore @Inject constructor(
         // Network Settings Keys
         val DISABLE_QUIC = booleanPreferencesKey("disable_quic")
         val BLOCK_IPV6 = booleanPreferencesKey("block_ipv6")
+        // Trames: IPv6 inside the tunnel ("auto" | "always" | "never")
+        val TRAMES_IPV6_TUNNEL = stringPreferencesKey("trames_ipv6_tunnel")
+        // Trames: IP version used to reach the server ("auto" | "prefer_v6" | "v4" | "v6")
+        val TRAMES_SERVER_IP = stringPreferencesKey("trames_server_ip")
         val VPN_MTU = intPreferencesKey("vpn_mtu")
         // Network Optimization Keys
         val DNS_TIMEOUT = intPreferencesKey("dns_timeout")
@@ -317,6 +321,23 @@ class PreferencesDataStore @Inject constructor(
         dataStore.edit { prefs ->
             prefs[Keys.BLOCK_IPV6] = enabled
         }
+    }
+
+    // Trames: IPv6
+    val tramesIpv6Tunnel: Flow<String> = dataStore.data.map { prefs ->
+        prefs[Keys.TRAMES_IPV6_TUNNEL] ?: "auto"
+    }
+
+    suspend fun setTramesIpv6Tunnel(mode: String) {
+        dataStore.edit { prefs -> prefs[Keys.TRAMES_IPV6_TUNNEL] = mode }
+    }
+
+    val tramesServerIp: Flow<String> = dataStore.data.map { prefs ->
+        prefs[Keys.TRAMES_SERVER_IP] ?: "auto"
+    }
+
+    suspend fun setTramesServerIp(mode: String) {
+        dataStore.edit { prefs -> prefs[Keys.TRAMES_SERVER_IP] = mode }
     }
 
     // VPN MTU

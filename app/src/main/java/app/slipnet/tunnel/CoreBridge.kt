@@ -43,15 +43,15 @@ object CoreBridge {
         private set
 
     /** Xray / Hysteria 2 for a share link. Blocking: call from Dispatchers.IO. */
-    fun start(context: Context, link: CoreLink, socks: LocalSocks, debug: Boolean = false): Result<Unit> {
+    fun start(context: Context, link: CoreLink, socks: LocalSocks, debug: Boolean = false, ipPreference: String = "auto"): Result<Unit> {
         stop()
         val useXray = link.protocol.usesXray
         val coreName = if (useXray) "Xray" else "Hysteria 2"
         Log.i(TAG, "Starting $coreName: ${link.label} -> ${link.endpoint}, SOCKS ${socks.host}:${socks.port}")
         val serverIp = try {
-            resolve(link.host)
+            resolve(link.host, ipPreference)
         } catch (e: Exception) {
-            return Result.failure(RuntimeException("Cannot resolve server '${link.host}'"))
+            return Result.failure(RuntimeException(e.message ?: "Cannot resolve server '${link.host}'"))
         }
         val config = try {
             if (useXray) XrayConfig.build(link, serverIp, socks, if (debug) "info" else "warning")
@@ -76,17 +76,23 @@ object CoreBridge {
     }
 
     /** AmneziaWG / WireGuard. Ready only after a completed handshake. */
-    fun startAwg(context: Context, conf: AwgConf, socks: LocalSocks, debug: Boolean = false): Result<Unit> {
+    fun startAwg(context: Context, conf: AwgConf, socks: LocalSocks, debug: Boolean = false, ipPreference: String = "auto"): Result<Unit> {
         stop()
         Log.i(TAG, "Starting AmneziaWG: ${conf.label} -> ${conf.endpoint}, SOCKS ${socks.host}:${socks.port}")
+        val warpV6 = app.slipnet.trames.core.WarpEndpoints.DEFAULT_ENDPOINT_V6
         val serverIp = try {
-            resolve(conf.endpointHost)
+            if (conf.isWarp && ipPreference == "v6" && CoreLink.isIpLiteral(conf.endpointHost) && !conf.endpointHost.contains(':')) {
+                // An IPv4 WARP endpoint with "IPv6 only": use WARP's IPv6 anycast address
+                warpV6
+            } else {
+                resolve(conf.endpointHost, ipPreference)
+            }
         } catch (e: Exception) {
             if (conf.isWarp) {
-                // WARP's API name is often filtered; its anycast address is stable.
-                "162.159.192.1"
+                // WARP's API name is often filtered; its anycast addresses are stable.
+                if (ipPreference == "v6" || ipPreference == "prefer_v6") warpV6 else "162.159.192.1"
             } else {
-                return Result.failure(RuntimeException("Cannot resolve server '${conf.endpointHost}'"))
+                return Result.failure(RuntimeException(e.message ?: "Cannot resolve server '${conf.endpointHost}'"))
             }
         }
         val config = conf.toRunJson(serverIp, socks, if (debug) "verbose" else "error")
@@ -248,12 +254,32 @@ object CoreBridge {
             .take(240)
     }
 
-    fun resolve(host: String): String {
-        if (CoreLink.isIpLiteral(host)) return host
-        val all = InetAddress.getAllByName(host)
-        val chosen = all.firstOrNull { it is Inet4Address } ?: all.firstOrNull()
-            ?: throw RuntimeException("No addresses")
-        return chosen.hostAddress ?: throw RuntimeException("No addresses")
+    /**
+     * Server address for [preference]: "auto" (IPv4 first), "prefer_v6",
+     * "v4" (IPv4 only) or "v6" (IPv6 only).
+     */
+    fun resolve(host: String, preference: String = "auto"): String {
+        if (CoreLink.isIpLiteral(host)) {
+            val v6 = host.contains(':')
+            if (preference == "v6" && !v6) throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_ip_literal_v4, host))
+            if (preference == "v4" && v6) throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_ip_literal_v6, host))
+            return host
+        }
+        val all = try {
+            InetAddress.getAllByName(host).toList()
+        } catch (e: Exception) {
+            throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_cannot_resolve, host))
+        }
+        val v4 = all.filterIsInstance<Inet4Address>()
+        val v6 = all.filterIsInstance<java.net.Inet6Address>()
+        val chosen = when (preference) {
+            "v4" -> v4.firstOrNull() ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_no_ipv4, host))
+            "v6" -> v6.firstOrNull() ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_no_ipv6, host))
+            "prefer_v6" -> v6.firstOrNull() ?: v4.firstOrNull()
+            else -> v4.firstOrNull() ?: v6.firstOrNull()
+        } ?: throw RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_cannot_resolve, host))
+        // Drop any %scope suffix of a link-local address
+        return (chosen.hostAddress ?: throw RuntimeException("No addresses")).substringBefore('%')
     }
 
     private fun canConnect(port: Int): Boolean = try {

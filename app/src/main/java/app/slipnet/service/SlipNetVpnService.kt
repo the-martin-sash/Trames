@@ -75,6 +75,8 @@ class SlipNetVpnService : VpnService() {
         private const val VPN_MTU = 1280
         private const val VPN_ADDRESS = "10.255.255.1"
         private const val VPN_ROUTE = "0.0.0.0"
+        // Trames: same address hev-socks5-tunnel uses for its IPv6 side
+        private const val VPN_ADDRESS_V6 = "fd00::1"
         private const val DEFAULT_DNS = "8.8.8.8"
         private const val WAKELOCK_TIMEOUT_MS = 10 * 60 * 1000L  // 10 minutes (Chinese OEM ROMs kill indefinite WakeLocks)
         private const val WAKELOCK_RENEW_INTERVAL_MS = 9 * 60 * 1000L  // renew 1 min before expiry
@@ -533,6 +535,9 @@ class SlipNetVpnService : VpnService() {
                 // The startup order differs between tunnel types:
                 // - Slipstream: Start proxy first (Rust uses protect_socket JNI callback)
                 // - DNSTT: Establish VPN first (uses addDisallowedApplication for socket protection)
+                // Trames: IPv6 "auto" follows the profile (WARP and other AWG configs with IPv6)
+                profileCarriesIpv6 = profile.tunnelType == TunnelType.AMNEZIAWG &&
+                    app.slipnet.trames.core.AwgConf.parseOrNull(profile.shareLink)?.carriesIpv6 == true
                 when (currentTunnelType) {
                     TunnelType.SLIPSTREAM -> connectSlipstream(profile, dnsServer, remoteDns, remoteDnsFallback, globalResolverOverride)
                     TunnelType.SLIPSTREAM_SSH -> connectSlipstreamSsh(profile, dnsServer, remoteDns, remoteDnsFallback, globalResolverOverride)
@@ -599,6 +604,7 @@ class SlipNetVpnService : VpnService() {
     private fun connectChain(chainId: Long) {
         stateObserverJob?.cancel()
         stateObserverJob = null
+        profileCarriesIpv6 = false // Trames: chains carry no IPv6 in "auto"
 
         connectJob?.cancel()
         connectJob = serviceScope.launch {
@@ -3379,12 +3385,14 @@ class SlipNetVpnService : VpnService() {
         val user = if (authEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
         val pass = if (authEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
         val debug = preferencesDataStore.debugLogging.first()
+        val ipPref = preferencesDataStore.tramesServerIp.first()
         return withContext(Dispatchers.IO) {
             CoreBridge.start(
                 this@SlipNetVpnService,
                 link,
                 app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass),
-                debug
+                debug,
+                ipPref
             )
         }
     }
@@ -3402,12 +3410,14 @@ class SlipNetVpnService : VpnService() {
         val user = if (authEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
         val pass = if (authEnabled) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
         val debug = preferencesDataStore.debugLogging.first()
+        val ipPref = preferencesDataStore.tramesServerIp.first()
         return withContext(Dispatchers.IO) {
             CoreBridge.startAwg(
                 this@SlipNetVpnService,
                 conf,
                 app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass),
-                debug
+                debug,
+                ipPref
             )
         }
     }
@@ -5463,6 +5473,9 @@ class SlipNetVpnService : VpnService() {
         if (DomainRouter.isIpAddress(resolved)) resolved else DEFAULT_DNS
     }
 
+    /** Trames: set per connection — the current profile can carry IPv6 (e.g. WARP). */
+    @Volatile private var profileCarriesIpv6 = false
+
     private suspend fun establishVpnInterface(dnsServer: String): ParcelFileDescriptor? {
         val mtu = try { preferencesDataStore.vpnMtu.first() } catch (_: Exception) { VPN_MTU }
         val builder = Builder()
@@ -5478,6 +5491,20 @@ class SlipNetVpnService : VpnService() {
             builder.addRoute(dnsServer, 32)
         } else {
             builder.addRoute(VPN_ROUTE, 0)
+            // Trames: IPv6. Without an IPv6 address/route Android blocks all IPv6
+            // while the VPN is up (no leak, apps fall back to IPv4). With them,
+            // IPv6 goes through the tunnel like IPv4.
+            val ipv6Mode = try { preferencesDataStore.tramesIpv6Tunnel.first() } catch (_: Exception) { "auto" }
+            val ipv6 = when (ipv6Mode) {
+                "always" -> true
+                "never" -> false
+                else -> profileCarriesIpv6
+            }
+            if (ipv6) {
+                builder.addAddress(VPN_ADDRESS_V6, 128)
+                builder.addRoute("::", 0)
+                Log.i(TAG, "IPv6 through the tunnel ($ipv6Mode)")
+            }
         }
 
 

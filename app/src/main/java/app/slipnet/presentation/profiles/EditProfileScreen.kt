@@ -3828,6 +3828,18 @@ private fun WarpScannerSection(uiState: EditProfileUiState, viewModel: EditProfi
                     Text(tr(R.string.trames_scan_stop))
                 }
             } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.setScanIpv6(!uiState.scanIpv6) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        checked = uiState.scanIpv6,
+                        onCheckedChange = { viewModel.setScanIpv6(it) }
+                    )
+                    Text(tr(R.string.trames_scan_ipv6), style = MaterialTheme.typography.bodyMedium)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { viewModel.startWarpScan(detailed = false) }) {
                         Text(tr(R.string.trames_scan_quick))

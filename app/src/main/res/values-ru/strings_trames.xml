@@ -48,4 +48,21 @@
     <string name="trames_warp_sni">Сайт в пакете QUIC</string>
     <string name="trames_warp_sni_hint">DPI увидит соединение с этим сайтом; лучше всего российский сайт, который никогда не блокируют</string>
     <string name="trames_warp_bad_sni">Введите доменное имя, например apteka.ru</string>
+    <string name="trames_ipv6_tunnel">IPv6 в туннеле</string>
+    <string name="trames_ipv6_auto">Авто: только если у подключения есть IPv6 (WARP)</string>
+    <string name="trames_ipv6_always">Всегда через туннель</string>
+    <string name="trames_ipv6_never">Блокировать</string>
+    <string name="trames_ipv6_note">Пока VPN включён, IPv6 либо идёт через туннель, либо блокируется; мимо VPN он не идёт никогда. При блокировке приложения переходят на IPv4. «Всегда» выбирайте, только если у сервера есть IPv6. Действует со следующего подключения.</string>
+    <string name="trames_server_ip">Подключение к серверу</string>
+    <string name="trames_server_ip_auto">Авто (сначала IPv4)</string>
+    <string name="trames_server_ip_prefer_v6">Предпочитать IPv6</string>
+    <string name="trames_server_ip_v4">Только IPv4</string>
+    <string name="trames_server_ip_v6">Только IPv6</string>
+    <string name="trames_server_ip_note">По какому адресу телефон обращается к серверам Xray, Hysteria 2 и AmneziaWG. При «Только IPv6» профили WARP используют IPv6-адрес Cloudflare. У мобильной сети должен быть IPv6. Действует со следующего подключения.</string>
+    <string name="trames_ip_literal_v4">В профиле IPv4-адрес %1$s, а выбрано «Только IPv6»</string>
+    <string name="trames_ip_literal_v6">В профиле IPv6-адрес %1$s, а выбрано «Только IPv4»</string>
+    <string name="trames_cannot_resolve">Не удаётся найти адрес сервера %1$s</string>
+    <string name="trames_no_ipv4">У сервера %1$s нет IPv4-адреса</string>
+    <string name="trames_no_ipv6">У сервера %1$s нет IPv6-адреса</string>
+    <string name="trames_scan_ipv6">Искать IPv6-адреса</string>
 </resources>

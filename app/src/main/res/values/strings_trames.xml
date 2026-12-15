@@ -48,4 +48,21 @@
     <string name="trames_warp_sni">Site in the QUIC packet</string>
     <string name="trames_warp_sni_hint">DPI sees a connection to this site; a domestic site that is never blocked works best</string>
     <string name="trames_warp_bad_sni">Enter a domain name, e.g. apteka.ru</string>
+    <string name="trames_ipv6_tunnel">IPv6 in the tunnel</string>
+    <string name="trames_ipv6_auto">Auto: only when the connection has IPv6 (WARP)</string>
+    <string name="trames_ipv6_always">Always through the tunnel</string>
+    <string name="trames_ipv6_never">Block</string>
+    <string name="trames_ipv6_note">While the VPN is on, IPv6 either goes through the tunnel or is blocked; it never bypasses the VPN. Blocked IPv6 makes apps use IPv4. Choose Always only if your server has IPv6. Applies on the next connection.</string>
+    <string name="trames_server_ip">Connect to the server over</string>
+    <string name="trames_server_ip_auto">Auto (IPv4 first)</string>
+    <string name="trames_server_ip_prefer_v6">Prefer IPv6</string>
+    <string name="trames_server_ip_v4">IPv4 only</string>
+    <string name="trames_server_ip_v6">IPv6 only</string>
+    <string name="trames_server_ip_note">Which address the phone uses to reach Xray, Hysteria 2 and AmneziaWG servers. With IPv6 only, WARP profiles use Cloudflare\'s IPv6 address. Your mobile network must have IPv6. Applies on the next connection.</string>
+    <string name="trames_ip_literal_v4">The profile uses the IPv4 address %1$s, but \"IPv6 only\" is selected</string>
+    <string name="trames_ip_literal_v6">The profile uses the IPv6 address %1$s, but \"IPv4 only\" is selected</string>
+    <string name="trames_cannot_resolve">Cannot resolve server %1$s</string>
+    <string name="trames_no_ipv4">Server %1$s has no IPv4 address</string>
+    <string name="trames_no_ipv6">Server %1$s has no IPv6 address</string>
+    <string name="trames_scan_ipv6">Scan IPv6 addresses</string>
 </resources>

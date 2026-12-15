@@ -13,6 +13,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -96,6 +97,20 @@ class SettingsViewModel @Inject constructor(
 
     init {
         loadSettings()
+    }
+
+    // Trames: IPv6 settings
+    val ipv6Tunnel: StateFlow<String> = preferencesDataStore.tramesIpv6Tunnel
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, "auto")
+    val serverIp: StateFlow<String> = preferencesDataStore.tramesServerIp
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, "auto")
+
+    fun setIpv6Tunnel(mode: String) {
+        viewModelScope.launch { preferencesDataStore.setTramesIpv6Tunnel(mode) }
+    }
+
+    fun setServerIp(mode: String) {
+        viewModelScope.launch { preferencesDataStore.setTramesServerIp(mode) }
     }
 
     private fun loadSettings() {

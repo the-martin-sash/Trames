@@ -40,6 +40,10 @@ data class AwgConf(
             }
         }
 
+    /** The tunnel gives this device an IPv6 address and routes all of IPv6. */
+    val carriesIpv6: Boolean
+        get() = addresses.any { it.contains(':') } && allowedIps.any { it.trim() == "::/0" }
+
     /** Endpoint belongs to Cloudflare WARP. */
     val isWarp: Boolean
         get() {
@@ -338,6 +342,22 @@ object WarpEndpoints {
         WarpMask.QUIC -> linkedMapOf("Jc" to "9", "Jmin" to "248", "Jmax" to "489", "I1" to QuicInitial.signature(sni))
         WarpMask.STRONG -> linkedMapOf("Jc" to "120", "Jmin" to "23", "Jmax" to "911", "I1" to QuicInitial.signature(sni))
         WarpMask.LIGHT -> linkedMapOf("Jc" to "4", "Jmin" to "40", "Jmax" to "70", "I1" to DNS_LIKE_I1)
+    }
+
+    /** WARP's anycast IPv6 address (AAAA of engage.cloudflareclient.com). */
+    const val DEFAULT_ENDPOINT_V6 = "2606:4700:d0::a29f:c001"
+
+    /** IPv6 targets: [perPrefix] random addresses in each WARP /48 (like the official client). */
+    fun targetsV6(ports: List<Int>, perPrefix: Int, random: java.util.Random = java.util.Random()): List<String> {
+        val out = ArrayList<String>()
+        for (prefix in listOf("2606:4700:d0", "2606:4700:d1")) {
+            repeat(perPrefix) {
+                val h = List(4) { String.format("%x", random.nextInt(65536)) }.joinToString(":")
+                for (port in ports) out.add("[$prefix:0:$h]:$port")
+            }
+        }
+        out.shuffle(random)
+        return out
     }
 
     fun isWarpAddress(host: String): Boolean {

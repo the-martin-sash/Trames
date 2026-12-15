@@ -129,3 +129,4 @@ cli/slipnet.exe
 # Trames: official cores, downloaded and hash-checked by tools/cores/fetch-cores.sh
 app/src/full/jniLibs/*/libxray.so
 app/src/full/jniLibs/*/libhysteria.so
+app/src/full/jniLibs/*/libawg.so

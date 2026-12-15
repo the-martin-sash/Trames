@@ -1,0 +1,73 @@
+name: AWG helper
+
+on:
+  push:
+    branches: [ main, 'trames/**' ]
+    paths: [ 'awg-helper/**', 'tools/awg/**', '.github/workflows/awg-helper.yml' ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+
+      - name: Resolve modules
+        working-directory: awg-helper
+        run: |
+          [ -f go.sum ] || go mod tidy
+          go mod download
+          echo "----- go.mod -----"; cat go.mod
+          echo "----- go.sum -----"; cat go.sum
+          echo "----- end -----"
+
+      - name: Vet
+        working-directory: awg-helper
+        run: go vet ./...
+
+      - name: Local end-to-end tests (WireGuard, AWG 1.0, 1.5, 2.0, 3.x, scan)
+        working-directory: awg-helper
+        run: go test -v -count=1 -timeout 5m ./...
+
+      - name: Build for Android ABIs
+        run: bash tools/awg/build-helper.sh
+
+      - name: Live check against Cloudflare WARP
+        continue-on-error: true
+        working-directory: awg-helper
+        run: |
+          set -e
+          curl -fsSL -o /tmp/wgcf https://github.com/ViRb3/wgcf/releases/download/v2.3.1/wgcf_2.3.1_linux_amd64
+          echo "4fb7a136aa470ece11d17949c7db07b040ec9c604742dc8680bcf1889f85d0c8  /tmp/wgcf" | sha256sum -c
+          chmod +x /tmp/wgcf
+          cd /tmp && ./wgcf register --accept-tos >/dev/null && ./wgcf generate >/dev/null
+          prof=/tmp/wgcf-profile.conf
+          get() { grep -m1 "^$1 *=" "$prof" | sed 's/^[^=]*= *//'; }
+          export WARP_PRIVATE_KEY="$(get PrivateKey)"
+          export WARP_PUBLIC_KEY="$(get PublicKey)"
+          export WARP_ADDRESS="$(grep '^Address' $prof | sed 's/^[^=]*= *//' | tr ',' '\n' | grep -m1 '\.' | tr -d ' ')"
+          ep="$(get Endpoint)"; host="${ep%:*}"; port="${ep##*:}"
+          ip="$(getent ahostsv4 "$host" | awk 'NR==1{print $1}')"
+          export WARP_ENDPOINT="$ip:$port"
+          echo "endpoint $WARP_ENDPOINT address $WARP_ADDRESS"
+          cd "$GITHUB_WORKSPACE/awg-helper"
+          go test -v -count=1 -run TestWarpLive ./...
+          go build -o /tmp/awghelper .
+          cat > /tmp/scan.json <<JSON
+          {"private_key":"$WARP_PRIVATE_KEY","peer_public_key":"$WARP_PUBLIC_KEY","addresses":["$WARP_ADDRESS"],
+           "awg":{"jc":"4","jmin":"40","jmax":"70"},
+           "targets":["162.159.192.1:2408","162.159.192.1:500","162.159.195.1:4500","188.114.96.1:2408","188.114.98.7:1701","1.1.1.1:2408"],
+           "jobs":4,"timeout_ms":3000}
+          JSON
+          /tmp/awghelper scan -c /tmp/scan.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libawg
+          path: app/src/full/jniLibs/*/libawg.so

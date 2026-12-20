@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -952,152 +953,161 @@ fun MainScreen(
                         showAddMenu = false
                         onNavigateToAddProfile(type)
                     }
-                    when (addPage) {
-                        "dns", "other" -> {
-                            AddMenuOption(
-                                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                                title = tr(if (addPage == "dns") R.string.trames_add_dns else R.string.trames_add_other),
-                                description = "",
-                                onClick = { addPage = "main" }
-                            )
-                            @OptIn(ExperimentalLayoutApi::class)
-                            FlowRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                maxItemsInEachRow = 3
-                            ) {
-                                val tileMod = Modifier.weight(1f)
-                                if (addPage == "dns") {
-                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Dns, title = "DNSTT", onClick = { toProfile("dnstt") })
-                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.VisibilityOff, title = "NoizDNS", onClick = { toProfile(TunnelType.NOIZDNS.value) })
-                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Air, title = "VayDNS", onClick = { toProfile(TunnelType.VAYDNS.value) })
-                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.FlightTakeoff, title = "Soar", onClick = { toProfile(TunnelType.SOAR.value) })
-                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Waves, title = "Slipstream", onClick = { toProfile("slipstream") })
-                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Language, title = "DOH", onClick = { toProfile("doh") })
-                                } else {
-                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Lock, title = "SSH", onClick = { toProfile("ssh") })
-                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Share, title = "SOCKS5", onClick = { toProfile("socks5") })
-                                    AddMenuGridItem(modifier = tileMod, icon = VlessIcon, title = "VLESS", onClick = { toProfile("vless") })
-                                    if (BuildConfig.INCLUDE_NAIVE) {
-                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Shield, title = "NaiveProxy", onClick = { toProfile("naive") })
-                                    }
-                                    if (BuildConfig.INCLUDE_TOR) {
-                                        AddMenuGridItem(modifier = tileMod, icon = TorIcon, title = "Tor", onClick = { toProfile("snowflake") })
+                    // Trames: the menu outgrew the screen (XDRIVE, WARP), and a sheet
+                    // does not scroll by itself - the lower entries were unreachable.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .navigationBarsPadding()
+                    ) {
+                        when (addPage) {
+                            "dns", "other" -> {
+                                AddMenuOption(
+                                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                    title = tr(if (addPage == "dns") R.string.trames_add_dns else R.string.trames_add_other),
+                                    description = "",
+                                    onClick = { addPage = "main" }
+                                )
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    maxItemsInEachRow = 3
+                                ) {
+                                    val tileMod = Modifier.weight(1f)
+                                    if (addPage == "dns") {
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Dns, title = "DNSTT", onClick = { toProfile("dnstt") })
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.VisibilityOff, title = "NoizDNS", onClick = { toProfile(TunnelType.NOIZDNS.value) })
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Air, title = "VayDNS", onClick = { toProfile(TunnelType.VAYDNS.value) })
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.FlightTakeoff, title = "Soar", onClick = { toProfile(TunnelType.SOAR.value) })
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Waves, title = "Slipstream", onClick = { toProfile("slipstream") })
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Language, title = "DOH", onClick = { toProfile("doh") })
+                                    } else {
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Lock, title = "SSH", onClick = { toProfile("ssh") })
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Share, title = "SOCKS5", onClick = { toProfile("socks5") })
+                                        AddMenuGridItem(modifier = tileMod, icon = VlessIcon, title = "VLESS", onClick = { toProfile("vless") })
+                                        if (BuildConfig.INCLUDE_NAIVE) {
+                                            AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Shield, title = "NaiveProxy", onClick = { toProfile("naive") })
+                                        }
+                                        if (BuildConfig.INCLUDE_TOR) {
+                                            AddMenuGridItem(modifier = tileMod, icon = TorIcon, title = "Tor", onClick = { toProfile("snowflake") })
+                                        }
                                     }
                                 }
                             }
-                        }
-                        else -> {
-                            Text(
-                                text = tr(R.string.trames_add_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 4.dp)
-                            )
-                            AddMenuSection(tr(R.string.trames_add_section_quick))
-                            AddMenuOption(
-                                icon = Icons.Default.ContentPaste,
-                                title = tr(R.string.trames_add_clipboard),
-                                description = tr(R.string.trames_add_clipboard_desc),
-                                onClick = {
-                                    showAddMenu = false
-                                    val clip = clipboardManager.getText()?.text?.trim().orEmpty()
-                                    if (clip.isEmpty()) {
-                                        scope.launch { snackbarHostState.showSnackbar(tr(R.string.trames_clipboard_empty)) }
-                                    } else {
-                                        viewModel.parseImportConfig(clip)
+                            else -> {
+                                Text(
+                                    text = tr(R.string.trames_add_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 4.dp)
+                                )
+                                AddMenuSection(tr(R.string.trames_add_section_quick))
+                                AddMenuOption(
+                                    icon = Icons.Default.ContentPaste,
+                                    title = tr(R.string.trames_add_clipboard),
+                                    description = tr(R.string.trames_add_clipboard_desc),
+                                    onClick = {
+                                        showAddMenu = false
+                                        val clip = clipboardManager.getText()?.text?.trim().orEmpty()
+                                        if (clip.isEmpty()) {
+                                            scope.launch { snackbarHostState.showSnackbar(tr(R.string.trames_clipboard_empty)) }
+                                        } else {
+                                            viewModel.parseImportConfig(clip)
+                                        }
                                     }
-                                }
-                            )
-                            AddMenuOption(
-                                icon = Icons.Default.FileOpen,
-                                title = tr(R.string.trames_add_file),
-                                description = tr(R.string.trames_add_file_desc),
-                                onClick = {
-                                    showAddMenu = false
-                                    importFileLauncher.launch(arrayOf("text/plain", "application/json", "application/octet-stream", "*/*"))
-                                }
-                            )
-                            AddMenuOption(
-                                icon = Icons.Default.QrCodeScanner,
-                                title = tr(R.string.trames_add_qr),
-                                description = "",
-                                onClick = {
-                                    showAddMenu = false
-                                    qrScanLauncher.launch(ScanOptions().apply {
-                                        setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                        setPrompt("")
-                                        setBeepEnabled(false)
-                                        setCaptureActivity(QrScannerActivity::class.java)
-                                    })
-                                }
-                            )
-                            AddMenuSection(tr(R.string.trames_add_section_type))
-                            AddMenuOption(
-                                icon = Icons.Default.Link,
-                                title = tr(R.string.trames_add_link),
-                                description = "vless, vmess, trojan, ss, hysteria2",
-                                onClick = { openImport("link") }
-                            )
-                            AddMenuOption(
-                                icon = Icons.Default.RssFeed,
-                                title = tr(R.string.trames_add_sub),
-                                description = tr(R.string.trames_add_sub_desc),
-                                onClick = { openImport("sub") }
-                            )
-                            AddMenuOption(
-                                icon = Icons.Default.VpnKey,
-                                title = "AmneziaWG / WireGuard",
-                                description = tr(R.string.trames_add_awg_desc),
-                                onClick = { openImport("awg") }
-                            )
-                            AddMenuOption(
-                                icon = Icons.Default.CloudSync,
-                                title = tr(R.string.trames_add_xdrive),
-                                description = tr(R.string.trames_add_xdrive_desc),
-                                onClick = {
-                                    showAddMenu = false
-                                    showXDriveDialog = true
-                                }
-                            )
-                            AddMenuOption(
-                                icon = Icons.Default.Cloud,
-                                title = "Cloudflare WARP",
-                                description = tr(R.string.trames_add_warp_desc),
-                                onClick = {
-                                    showAddMenu = false
-                                    showWarpDialog = true
-                                }
-                            )
-                            AddMenuOption(
-                                icon = Icons.Default.Dns,
-                                title = tr(R.string.trames_add_dns),
-                                description = "DNSTT, NoizDNS, VayDNS, Soar, Slipstream, DoH",
-                                onClick = { addPage = "dns" }
-                            )
-                            AddMenuOption(
-                                icon = Icons.Default.MoreHoriz,
-                                title = tr(R.string.trames_add_other),
-                                description = "SSH, SOCKS5, VLESS" +
-                                    (if (BuildConfig.INCLUDE_NAIVE) ", NaiveProxy" else "") +
-                                    (if (BuildConfig.INCLUDE_TOR) ", Tor" else ""),
-                                onClick = { addPage = "other" }
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                            AddMenuOption(
-                                icon = Icons.Default.Link,
-                                title = tr(R.string.main_screen_chain),
-                                description = tr(R.string.main_screen_chain_multiple_profiles),
-                                onClick = {
-                                    showAddMenu = false
-                                    onNavigateToAddChain()
-                                }
-                            )
+                                )
+                                AddMenuOption(
+                                    icon = Icons.Default.FileOpen,
+                                    title = tr(R.string.trames_add_file),
+                                    description = tr(R.string.trames_add_file_desc),
+                                    onClick = {
+                                        showAddMenu = false
+                                        importFileLauncher.launch(arrayOf("text/plain", "application/json", "application/octet-stream", "*/*"))
+                                    }
+                                )
+                                AddMenuOption(
+                                    icon = Icons.Default.QrCodeScanner,
+                                    title = tr(R.string.trames_add_qr),
+                                    description = "",
+                                    onClick = {
+                                        showAddMenu = false
+                                        qrScanLauncher.launch(ScanOptions().apply {
+                                            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                            setPrompt("")
+                                            setBeepEnabled(false)
+                                            setCaptureActivity(QrScannerActivity::class.java)
+                                        })
+                                    }
+                                )
+                                AddMenuSection(tr(R.string.trames_add_section_type))
+                                AddMenuOption(
+                                    icon = Icons.Default.Link,
+                                    title = tr(R.string.trames_add_link),
+                                    description = "vless, vmess, trojan, ss, hysteria2",
+                                    onClick = { openImport("link") }
+                                )
+                                AddMenuOption(
+                                    icon = Icons.Default.RssFeed,
+                                    title = tr(R.string.trames_add_sub),
+                                    description = tr(R.string.trames_add_sub_desc),
+                                    onClick = { openImport("sub") }
+                                )
+                                AddMenuOption(
+                                    icon = Icons.Default.VpnKey,
+                                    title = "AmneziaWG / WireGuard",
+                                    description = tr(R.string.trames_add_awg_desc),
+                                    onClick = { openImport("awg") }
+                                )
+                                AddMenuOption(
+                                    icon = Icons.Default.CloudSync,
+                                    title = tr(R.string.trames_add_xdrive),
+                                    description = tr(R.string.trames_add_xdrive_desc),
+                                    onClick = {
+                                        showAddMenu = false
+                                        showXDriveDialog = true
+                                    }
+                                )
+                                AddMenuOption(
+                                    icon = Icons.Default.Cloud,
+                                    title = "Cloudflare WARP",
+                                    description = tr(R.string.trames_add_warp_desc),
+                                    onClick = {
+                                        showAddMenu = false
+                                        showWarpDialog = true
+                                    }
+                                )
+                                AddMenuOption(
+                                    icon = Icons.Default.Dns,
+                                    title = tr(R.string.trames_add_dns),
+                                    description = "DNSTT, NoizDNS, VayDNS, Soar, Slipstream, DoH",
+                                    onClick = { addPage = "dns" }
+                                )
+                                AddMenuOption(
+                                    icon = Icons.Default.MoreHoriz,
+                                    title = tr(R.string.trames_add_other),
+                                    description = "SSH, SOCKS5, VLESS" +
+                                        (if (BuildConfig.INCLUDE_NAIVE) ", NaiveProxy" else "") +
+                                        (if (BuildConfig.INCLUDE_TOR) ", Tor" else ""),
+                                    onClick = { addPage = "other" }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                AddMenuOption(
+                                    icon = Icons.Default.Link,
+                                    title = tr(R.string.main_screen_chain),
+                                    description = tr(R.string.main_screen_chain_multiple_profiles),
+                                    onClick = {
+                                        showAddMenu = false
+                                        onNavigateToAddChain()
+                                    }
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(24.dp))
                     }
-                    Spacer(Modifier.height(24.dp))
                 }
             }
         }

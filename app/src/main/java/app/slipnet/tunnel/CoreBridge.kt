@@ -340,7 +340,8 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         if (p != null) {
             try {
                 p.destroy()
-                for (i in 0 until 10) {
+                // up to 1 s: usque closes its Cloudflare session on SIGTERM
+                for (i in 0 until 20) {
                     if (!p.isAlive) break
                     Thread.sleep(50)
                 }

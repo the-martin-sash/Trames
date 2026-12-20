@@ -1,0 +1,28 @@
+// Trames patch: lets the process close the active MASQUE session cleanly on
+// exit, so Cloudflare drops it at once instead of keeping a stale session
+// that blocks a quick reconnect with the same device key.
+package api
+
+import "sync"
+
+var (
+	activeMu    sync.Mutex
+	activeClose func()
+)
+
+func setActiveClose(f func()) {
+	activeMu.Lock()
+	activeClose = f
+	activeMu.Unlock()
+}
+
+// CloseActive closes the current tunnel session, if any (idempotent).
+func CloseActive() {
+	activeMu.Lock()
+	f := activeClose
+	activeClose = nil
+	activeMu.Unlock()
+	if f != nil {
+		f()
+	}
+}

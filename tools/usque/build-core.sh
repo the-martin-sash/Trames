@@ -14,6 +14,14 @@ git -c advice.detachedHead=false clone -q https://github.com/Diniboy1123/usque.g
 cd "$WORK/usque"
 git checkout -q "$USQUE_COMMIT"
 test "$(git rev-parse HEAD)" = "$USQUE_COMMIT"
+# Trames patch: close the session cleanly on exit (see tools/usque/patch)
+cp "$ROOT/tools/usque/patch/trames_shutdown.go.api" api/trames_shutdown.go
+cp "$ROOT/tools/usque/patch/trames_signal.go.cmd" cmd/trames_signal.go
+marker='		log.Println("Connected to MASQUE server")'
+test "$(grep -cxF "$marker" api/tunnel.go)" = 1
+perl -0pi -e 's/(\t\tlog\.Println\("Connected to MASQUE server"\)\n)/$1\t\tsetActiveClose(func() { _ = ipConn.Close(); closeConn() })\n/' api/tunnel.go
+test "$(grep -c 'setActiveClose(func()' api/tunnel.go)" = 1
+gofmt -l api cmd | (! grep .)
 export GOTOOLCHAIN=auto GOFLAGS=-mod=readonly
 go mod download
 go mod verify

@@ -71,6 +71,14 @@ jobs:
           run h3 443
           run h3 4500
           run h2 443
+
+          echo "--- UDP through usque's SOCKS5 (standard UDP ASSOCIATE)"
+          mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt args /tmp/masque.json h3 443 11080 u p)
+          "$BIN" "${args[@]}" > /tmp/usque.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 40); do grep -q "Connected to MASQUE server" /tmp/usque.log && break; sleep 0.5; done
+          python3 tools/usque/udp_check.py 11080 u p || { echo "FAIL udp"; tail -5 /tmp/usque.log; fails=$((fails+1)); }
+          kill $pid; wait $pid 2>/dev/null || true
           [ $fails -eq 0 ] || { echo "$fails transport(s) failed"; exit 1; }
 
       - name: Scanner targets against Cloudflare (which MASQUE addresses answer)
@@ -93,3 +101,25 @@ jobs:
             done
             echo "$t: $ok of $n addresses work:$good"
           done
+
+      - name: Quick reconnect to the same address (stale session check)
+        run: |
+          BIN=app/src/full/jniLibs/x86_64/libusque.so
+          mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt args /tmp/masque.json h3 443 11080 u p)
+          attempt() { # signal
+            "$BIN" "${args[@]}" > /tmp/r.log 2>&1 &
+            local pid=$! up=0 t0=$(date +%s%N)
+            for i in $(seq 1 30); do grep -q "Connected to MASQUE server" /tmp/r.log && { up=1; break; }; sleep 0.5; done
+            local res=FAIL
+            [ $up = 1 ] && curl -fsS --max-time 10 --socks5-hostname u:p@127.0.0.1:11080 https://www.cloudflare.com/cdn-cgi/trace | grep -q 'warp=on' && res=OK
+            echo "  $res (connected=$up, $(( ($(date +%s%N)-t0)/1000000 )) ms), then stop with SIG$1"
+            kill -$1 $pid; wait $pid 2>/dev/null || true
+            grep -q "Closing MASQUE session" /tmp/r.log && echo "    session closed cleanly"
+            [ $res = OK ]
+          }
+          echo "Graceful stop (SIGTERM, what Trames sends), reconnect at once:"
+          g=0; for n in 1 2 3 4; do attempt TERM || g=$((g+1)); done
+          echo "Hard stop (SIGKILL, like a crash), reconnect at once:"
+          h=0; for n in 1 2 3 4; do attempt KILL || h=$((h+1)); done
+          echo "failures: graceful $g/4, hard $h/4"
+          [ $g -eq 0 ] || exit 1

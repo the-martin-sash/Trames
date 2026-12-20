@@ -195,6 +195,11 @@ object HevSocks5Tunnel {
         // Supported by: SSH SOCKS5, DohBridge, SlipstreamSocksBridge, DNSTT (remote Dante).
         if (enableUdpTunneling) {
             sb.appendLine("  udp: 'tcp'")
+        } else {
+            // Trames: external cores (Xray, Hysteria 2, AmneziaWG, MASQUE) speak
+            // standard SOCKS5 UDP ASSOCIATE; hev's default would send FWD_UDP,
+            // which they reject ("Unsupport Command"), dropping all app UDP.
+            sb.appendLine("  udp: 'udp'")
         }
 
         if (!socksUsername.isNullOrBlank() && !socksPassword.isNullOrBlank()) {

@@ -3469,10 +3469,26 @@ class SlipNetVpnService : VpnService() {
             if (started.isFailure) return@withContext started
 
             // Honest "connected": one request through the tunnel (two targets)
-            val first = app.slipnet.trames.core.SocksCheck.check(proxyHost, proxyPort, user, pass)
-            val ok = first.ok || app.slipnet.trames.core.SocksCheck.check(
-                proxyHost, proxyPort, user, pass, targetHost = "www.gstatic.com"
-            ).ok
+            fun trafficPasses(): app.slipnet.trames.core.SocksCheck.Result {
+                val first = app.slipnet.trames.core.SocksCheck.check(proxyHost, proxyPort, user, pass)
+                if (first.ok) return first
+                val second = app.slipnet.trames.core.SocksCheck.check(
+                    proxyHost, proxyPort, user, pass, targetHost = "www.gstatic.com"
+                )
+                return if (second.ok) second else first
+            }
+            var first = trafficPasses()
+            if (!first.ok && profile.tunnelType == TunnelType.MASQUE) {
+                // Cloudflare may still hold the previous session of this device
+                // (e.g. after the app was killed): reconnect once and check again.
+                Log.w(TAG, "MASQUE: tunnel up but no traffic (${first.error}); reconnecting once")
+                CoreBridge.stop()
+                Thread.sleep(2_000)
+                val again = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref)
+                if (again.isFailure) return@withContext again
+                first = trafficPasses()
+            }
+            val ok = first.ok
             if (ok) {
                 Log.i(TAG, "Tunnel check passed (${first.latencyMs} ms)")
                 Result.success(Unit)
@@ -3916,7 +3932,9 @@ class SlipNetVpnService : VpnService() {
         // before apps like Telegram try to connect. Without this, the first
         // connections through a cold tunnel are slow and apps with aggressive
         // timeouts may fail and enter exponential backoff.
-        if (!isProxyOnly) {
+        // Trames: not for external cores — their traffic is already checked
+        // before "connected", and their SOCKS5 wants the per-session login.
+        if (!isProxyOnly && currentTunnelType !in ChainCoreTypes) {
             serviceScope.launch(Dispatchers.IO) {
                 try {
                     val proxyPort = preferencesDataStore.proxyListenPort.first()

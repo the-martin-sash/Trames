@@ -109,13 +109,10 @@ object WarpRegistrar {
     suspend fun register(
         context: Context,
         license: String?,
-        obfuscation: app.slipnet.trames.core.Obfuscation = app.slipnet.trames.core.Obfuscation()
+        obfuscation: app.slipnet.trames.core.Obfuscation = app.slipnet.trames.core.Obfuscation(),
+        client: OkHttpClient
     ): Result = withContext(Dispatchers.IO) {
         val (priv, pub) = AwgTools.generateKeyPair(context)
-        val client = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .build()
         val json = "application/json; charset=UTF-8".toMediaType()
         val tos = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", java.util.Locale.US)
             .format(java.util.Date())
@@ -142,7 +139,7 @@ object WarpRegistrar {
             .build()
         val text = client.newCall(request).execute().use { resp ->
             val t = resp.body?.string() ?: ""
-            if (!resp.isSuccessful) throw RuntimeException("Cloudflare answered HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw CloudflareAnswerException("Cloudflare answered HTTP ${resp.code}")
             t
         }
         val root = MiniJson.parseObject(text) ?: throw RuntimeException("Unexpected answer from Cloudflare")
@@ -202,11 +199,7 @@ object WarpRegistrar {
      * Trames: a free WARP device switched to MASQUE (P-256 key, as the
      * official client and usque do). Returns usque's config text.
      */
-    suspend fun registerMasque(license: String?): Result = withContext(Dispatchers.IO) {
-        val client = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build()
+    suspend fun registerMasque(license: String?, client: OkHttpClient): Result = withContext(Dispatchers.IO) {
         val json = "application/json; charset=UTF-8".toMediaType()
         val tos = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", java.util.Locale.US)
             .format(java.util.Date())
@@ -222,7 +215,7 @@ object WarpRegistrar {
         )
         fun send(req: Request, step: String): String = client.newCall(req).execute().use { resp ->
             val t = resp.body?.string() ?: ""
-            if (!resp.isSuccessful) throw RuntimeException("$step: Cloudflare answered HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw CloudflareAnswerException("$step: Cloudflare answered HTTP ${resp.code}")
             t
         }
         val reg = send(

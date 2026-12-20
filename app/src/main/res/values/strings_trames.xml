@@ -152,4 +152,14 @@
     <string name="trames_warp_protocol_awg_desc">With junk and signature packets. Only the start of the connection is disguised</string>
     <string name="trames_warp_protocol_masque">MASQUE (HTTP/3 · HTTP/2)</string>
     <string name="trames_warp_protocol_masque_desc">WARP\'s newer protocol: the whole connection is real HTTP/3 or HTTP/2 to Cloudflare. Experimental</string>
+    <string name="trames_scan_masque_explain">Real MASQUE tunnels with this profile's keys over %1$s (quick: port %2$d; full: all ports). A few addresses at a time, so it takes a minute or two</string>
+    <string name="trames_route_direct">directly</string>
+    <string name="trames_route_doh">directly, DNS over HTTPS</string>
+    <string name="trames_route_tunnel">through the connected profile «%1$s»</string>
+    <string name="trames_route_profile">through profile «%1$s» (started for the registration)</string>
+    <string name="trames_block_dns">the name does not resolve (DNS blocked or spoofed)</string>
+    <string name="trames_block_tls">the connection is cut during TLS (blocking by site name)</string>
+    <string name="trames_block_timeout">no answer (address blocked or traffic dropped)</string>
+    <string name="trames_warp_created_via">Cloudflare was reached %1$s.</string>
+    <string name="trames_warp_unreachable">Could not reach Cloudflare\'s WARP API by any route:\n%1$s</string>
 </resources>

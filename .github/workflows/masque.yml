@@ -72,3 +72,24 @@ jobs:
           run h3 4500
           run h2 443
           [ $fails -eq 0 ] || { echo "$fails transport(s) failed"; exit 1; }
+
+      - name: Scanner targets against Cloudflare (which MASQUE addresses answer)
+        run: |
+          BIN=app/src/full/jniLibs/x86_64/libusque.so
+          for t in h3 h2; do
+            ok=0; n=0; good=""
+            for target in $(java -cp /tmp/live.jar LiveTestKt targets); do
+              n=$((n+1))
+              mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt scanargs /tmp/masque.json $t "$target" 11090)
+              "$BIN" "${args[@]}" > /tmp/scan.log 2>&1 &
+              pid=$!
+              up=0
+              for i in $(seq 1 14); do grep -q "Connected to MASQUE server" /tmp/scan.log && { up=1; break; }; sleep 0.5; done
+              if [ $up = 1 ] && curl -fsS --max-time 7 --socks5-hostname u:p@127.0.0.1:11090 https://www.cloudflare.com/cdn-cgi/trace | grep -q 'warp=on'; then
+                ok=$((ok+1)); good="$good ${target%:*}"
+              fi
+              kill $pid 2>/dev/null; wait $pid 2>/dev/null || true
+              sleep 1
+            done
+            echo "$t: $ok of $n addresses work:$good"
+          done

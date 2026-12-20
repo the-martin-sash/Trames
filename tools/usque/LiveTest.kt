@@ -5,8 +5,12 @@
 //   register <out.json>                   -> profile text
 //   args <profile.json> <h2|h3> <port> <socksPort> <user> <pass>
 //                                         -> one argument per line
+//   targets <h2|h3>                       -> the scanner's quick target list
+//   scanargs <profile.json> <h2|h3> <target> <socksPort> -> usque arguments
+//                                            for one scanner check
 import app.slipnet.trames.core.LocalSocks
 import app.slipnet.trames.core.MasqueConf
+import app.slipnet.trames.core.MasqueEndpoints
 import app.slipnet.trames.core.MiniJson
 import java.io.File
 import java.net.URI
@@ -59,6 +63,16 @@ fun main(args: Array<String>) {
             File(args[1]).writeText(text)
             val c = MasqueConf.parse(text)
             println("registered: h3 ${c.endpoint}, v6 ${c.endpointV6}, tunnel ${c.ipv4} / ${c.ipv6}")
+        }
+        "targets" -> MasqueEndpoints.targets(listOf(443), perPrefix = 15).forEach { println(it) }
+        "scanargs" -> {
+            val c = MasqueConf.parse(MasqueConf.parse(File(args[1]).readText()).withSettings(args[2] == "h2", "", 443, false))
+            val (host, port) = MasqueEndpoints.split(args[3])!!
+            val text = c.withEndpoint(host, port)
+            val f = File(args[1] + ".scan")
+            f.writeText(text)
+            MasqueConf.parse(text).socksArgs(f.path, LocalSocks("127.0.0.1", args[4].toInt(), "u", "p"), listOf("1.1.1.1"))
+                .forEach { println(it) }
         }
         "args" -> {
             val c = MasqueConf.parse(File(args[1]).readText())

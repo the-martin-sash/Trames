@@ -152,4 +152,14 @@
     <string name="trames_warp_protocol_awg_desc">С мусорными и сигнатурными пакетами. Маскируется только начало соединения</string>
     <string name="trames_warp_protocol_masque">MASQUE (HTTP/3 · HTTP/2)</string>
     <string name="trames_warp_protocol_masque_desc">Новый протокол WARP: всё соединение — настоящий HTTP/3 или HTTP/2 к Cloudflare. Экспериментально</string>
+    <string name="trames_scan_masque_explain">Настоящие туннели MASQUE с ключами этого профиля по %1$s (быстрый: порт %2$d; полный: все порты). По несколько адресов сразу, поэтому занимает минуту-две</string>
+    <string name="trames_route_direct">напрямую</string>
+    <string name="trames_route_doh">напрямую, DNS через HTTPS</string>
+    <string name="trames_route_tunnel">через подключённый профиль «%1$s»</string>
+    <string name="trames_route_profile">через профиль «%1$s» (запущен на время регистрации)</string>
+    <string name="trames_block_dns">имя не находится (DNS заблокирован или подменён)</string>
+    <string name="trames_block_tls">соединение обрывают на TLS (блокировка по имени сайта)</string>
+    <string name="trames_block_timeout">нет ответа (адрес заблокирован или трафик отбрасывают)</string>
+    <string name="trames_warp_created_via">Cloudflare доступен %1$s.</string>
+    <string name="trames_warp_unreachable">Не удалось достучаться до API WARP ни одним способом:\n%1$s</string>
 </resources>

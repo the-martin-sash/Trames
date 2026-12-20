@@ -3796,7 +3796,13 @@ private fun SoarSettings(
 
 /** Trames: WARP endpoint scanner (real handshakes with this profile's keys). */
 @Composable
-private fun WarpScannerSection(uiState: EditProfileUiState, viewModel: EditProfileViewModel) {
+private fun WarpScannerSection(
+    uiState: EditProfileUiState,
+    viewModel: EditProfileViewModel,
+    masque: app.slipnet.trames.core.MasqueConf? = null
+) {
+    // MASQUE over HTTP/2 has no IPv6 range to scan
+    val ipv6Possible = masque == null || !masque.http2
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -3812,7 +3818,11 @@ private fun WarpScannerSection(uiState: EditProfileUiState, viewModel: EditProfi
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = tr(R.string.trames_scan_explain),
+                text = if (masque != null) {
+                    tr(R.string.trames_scan_masque_explain, if (masque.http2) "HTTP/2" else "HTTP/3", masque.port)
+                } else {
+                    tr(R.string.trames_scan_explain)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3832,11 +3842,12 @@ private fun WarpScannerSection(uiState: EditProfileUiState, viewModel: EditProfi
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { viewModel.setScanIpv6(!uiState.scanIpv6) },
+                        .clickable(enabled = ipv6Possible) { viewModel.setScanIpv6(!uiState.scanIpv6) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     androidx.compose.material3.Checkbox(
-                        checked = uiState.scanIpv6,
+                        checked = uiState.scanIpv6 && ipv6Possible,
+                        enabled = ipv6Possible,
                         onCheckedChange = { viewModel.setScanIpv6(it) }
                     )
                     Text(tr(R.string.trames_scan_ipv6), style = MaterialTheme.typography.bodyMedium)
@@ -4000,6 +4011,9 @@ private fun CoreLinkEditor(
         }
         if (parsedMasque != null) {
             MasqueSettingsSection(conf = parsedMasque, viewModel = viewModel)
+        }
+        if (parsedMasque != null) {
+            WarpScannerSection(uiState = uiState, viewModel = viewModel, masque = parsedMasque)
         }
         if (parsedAwg != null && parsedAwg.isWarp) {
             WarpScannerSection(uiState = uiState, viewModel = viewModel)

@@ -883,8 +883,12 @@ class MainViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(warpBusy = true)
             try {
                 val existing = profileRepository.getAllProfiles().first()
+                val routes = warpRoutes(existing)
                 if (masque) {
-                    val result = app.slipnet.trames.WarpRegistrar.registerMasque(license)
+                    val outcome = app.slipnet.trames.WarpRoutes.run(appContext, routes) { client ->
+                        app.slipnet.trames.WarpRegistrar.registerMasque(license, client)
+                    }
+                    val result = outcome.value
                     val conf = app.slipnet.trames.core.MasqueConf.parse(result.config)
                     val count = existing.count { it.tunnelType == TunnelType.MASQUE }
                     saveProfileUseCase(
@@ -897,15 +901,14 @@ class MainViewModel @Inject constructor(
                     )
                     _uiState.value = _uiState.value.copy(
                         warpBusy = false,
-                        error = if (result.licenseError != null) {
-                            tr(R.string.trames_warp_created_license_failed, result.licenseError)
-                        } else {
-                            tr(R.string.trames_warp_created)
-                        }
+                        error = createdMessage(result.licenseError, outcome.route)
                     )
                     return@launch
                 }
-                val result = app.slipnet.trames.WarpRegistrar.register(appContext, license, obfuscation)
+                val outcome = app.slipnet.trames.WarpRoutes.run(appContext, routes) { client ->
+                    app.slipnet.trames.WarpRegistrar.register(appContext, license, obfuscation, client)
+                }
+                val result = outcome.value
                 val conf = app.slipnet.trames.core.AwgConf.parse(result.config)
                 val count = existing.count { it.name.startsWith("WARP") && it.tunnelType == TunnelType.AMNEZIAWG }
                 saveProfileUseCase(
@@ -918,11 +921,12 @@ class MainViewModel @Inject constructor(
                 )
                 _uiState.value = _uiState.value.copy(
                     warpBusy = false,
-                    error = if (result.licenseError != null) {
-                        tr(R.string.trames_warp_created_license_failed, result.licenseError)
-                    } else {
-                        tr(R.string.trames_warp_created)
-                    }
+                    error = createdMessage(result.licenseError, outcome.route)
+                )
+            } catch (e: app.slipnet.trames.WarpRoutes.AllFailed) {
+                _uiState.value = _uiState.value.copy(
+                    warpBusy = false,
+                    error = tr(R.string.trames_warp_unreachable, e.failures.joinToString("\n"))
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -931,6 +935,51 @@ class MainViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    private fun createdMessage(licenseError: String?, route: app.slipnet.trames.WarpRoute): String {
+        val base = if (licenseError != null) tr(R.string.trames_warp_created_license_failed, licenseError)
+            else tr(R.string.trames_warp_created)
+        return if (route == app.slipnet.trames.WarpRoute.Direct) base
+            else base + " " + tr(R.string.trames_warp_created_via, route.title())
+    }
+
+    /**
+     * Trames: ways to reach Cloudflare's API, in order: directly, with DNS over
+     * HTTPS, through the connected tunnel, then through up to three working
+     * profiles started only for the registration.
+     */
+    private suspend fun warpRoutes(profiles: List<ServerProfile>): List<app.slipnet.trames.WarpRoute> {
+        val routes = arrayListOf<app.slipnet.trames.WarpRoute>(
+            app.slipnet.trames.WarpRoute.Direct,
+            app.slipnet.trames.WarpRoute.DirectDoh
+        )
+        val st = connectionManager.connectionState.value
+        var connectedId: Long? = null
+        if (st is ConnectionState.Connected) {
+            connectedId = st.profile.id
+            val core = st.profile.tunnelType in app.slipnet.trames.CoreProbe.PROBE_TYPES
+            val auth = preferencesDataStore.proxyAuthEnabled.first()
+            val user = if (core) app.slipnet.trames.CoreSession.username
+                else if (auth) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
+            val pass = if (core) app.slipnet.trames.CoreSession.password
+                else if (auth) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
+            val host = preferencesDataStore.proxyListenAddress.first().let { if (it == "0.0.0.0") "127.0.0.1" else it }
+            routes += app.slipnet.trames.WarpRoute.Socks(
+                app.slipnet.trames.core.LocalSocks(host, preferencesDataStore.proxyListenPort.first(), user, pass),
+                st.profile.name
+            )
+        }
+        // Own servers first: a WARP profile would itself depend on Cloudflare
+        val order = listOf(TunnelType.HYSTERIA2, TunnelType.XRAY, TunnelType.AMNEZIAWG, TunnelType.MASQUE)
+        profiles.asSequence()
+            .filter { it.id != connectedId && it.tunnelType in order }
+            .filter { it.tunnelType != TunnelType.AMNEZIAWG ||
+                app.slipnet.trames.core.AwgConf.parseOrNull(it.shareLink)?.isWarp == false }
+            .sortedBy { order.indexOf(it.tunnelType) }
+            .take(3)
+            .forEach { routes += app.slipnet.trames.WarpRoute.TempProfile(it) }
+        return routes
     }
 
     /** Download every subscription again and sync its profiles. */

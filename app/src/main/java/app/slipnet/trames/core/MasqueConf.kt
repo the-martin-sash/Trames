@@ -69,6 +69,25 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
     }
 
     /**
+     * Text with another Cloudflare address and port for the current transport
+     * (from the scanner); IPv6 addresses switch the profile to IPv6.
+     */
+    fun withEndpoint(host: String, port: Int): String {
+        val m = LinkedHashMap(fields)
+        val v6 = host.contains(':')
+        val key = when {
+            http2 && v6 -> "endpoint_h2_v6"
+            http2 -> "endpoint_h2_v4"
+            v6 -> "endpoint_v6"
+            else -> "endpoint_v4"
+        }
+        m[key] = host
+        m[K_PORT] = port
+        m[K_IPV6] = v6
+        return MiniJson.write(m, "  ")
+    }
+
+    /**
      * usque arguments for a SOCKS5 server on [socks]. [dns] are resolvers used
      * inside the tunnel for names the apps ask for.
      */
@@ -220,5 +239,42 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
             }
             return byteArrayOf(tag.toByte()) + l + content
         }
+    }
+}
+
+/**
+ * Trames: Cloudflare's MASQUE edge addresses for the scanner. The ranges come
+ * from field reports (ntc.party) and the addresses Cloudflare hands out at
+ * registration; the scanner checks each one with a real tunnel.
+ */
+object MasqueEndpoints {
+    val V4_PREFIXES = listOf("162.159.198", "162.159.199")
+    /** Cloudflare gives out 2606:4700:103::<n> at registration. */
+    const val V6_PREFIX = "2606:4700:103::"
+    val PRIMARY_PORTS = listOf(443, 4500)
+    val ALL_PORTS = MasqueConf.PORTS
+
+    /** host:port targets, [perPrefix] random hosts per /24 (always .1 and .2 first). */
+    fun targets(ports: List<Int>, perPrefix: Int, random: java.util.Random = java.util.Random()): List<String> {
+        val out = ArrayList<String>()
+        for (prefix in V4_PREFIXES) {
+            val hosts = (listOf(1, 2) + (3..254).shuffled(random)).take(perPrefix)
+            for (h in hosts) for (p in ports) out.add("$prefix.$h:$p")
+        }
+        // the well-known ones first, the rest mixed
+        val (known, rest) = out.partition { it.substringBeforeLast(':').endsWith(".1") || it.substringBeforeLast(':').endsWith(".2") }
+        return known + rest.shuffled(random)
+    }
+
+    fun targetsV6(ports: List<Int>, count: Int, random: java.util.Random = java.util.Random()): List<String> {
+        val hosts = (listOf(1, 2) + (3..255).shuffled(random)).take(count)
+        return hosts.flatMap { h -> ports.map { p -> "[$V6_PREFIX${Integer.toHexString(h)}]:$p" } }
+    }
+
+    /** "host:port" / "[v6]:port" -> host, port. */
+    fun split(target: String): Pair<String, Int>? {
+        val port = target.substringAfterLast(':').toIntOrNull() ?: return null
+        val host = target.substringBeforeLast(':').removePrefix("[").removeSuffix("]")
+        return if (host.isEmpty()) null else host to port
     }
 }

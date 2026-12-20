@@ -217,7 +217,8 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         configText: String,
         socks: LocalSocks,
         dns: List<String>,
-        debug: Boolean = false
+        debug: Boolean = false,
+        startTimeoutMs: Long = CoreBridge.START_TIMEOUT_MS
     ): Result<Unit> {
         stop()
         conf.problem()?.let {
@@ -233,7 +234,8 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
             args = { path -> conf.socksArgs(path, socks, dns) },
             socks = socks,
             readyMarker = MasqueConf.READY_MARKER,
-            debug = debug
+            debug = debug,
+            startTimeoutMs = startTimeoutMs
         )
     }
 
@@ -246,7 +248,8 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         args: (String) -> List<String>,
         socks: LocalSocks,
         readyMarker: String?,
-        debug: Boolean
+        debug: Boolean,
+        startTimeoutMs: Long = CoreBridge.START_TIMEOUT_MS
     ): Result<Unit> {
         val binary = File(context.applicationInfo.nativeLibraryDir, binaryName)
         if (!binary.exists()) {
@@ -298,7 +301,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                 }
             }, "core-output").also { it.isDaemon = true; it.start() }
 
-            val deadline = System.currentTimeMillis() + CoreBridge.START_TIMEOUT_MS
+            val deadline = System.currentTimeMillis() + startTimeoutMs
             while (System.currentTimeMillis() < deadline) {
                 if (!proc.isAlive) {
                     Thread.sleep(100) // let the reader drain the last lines

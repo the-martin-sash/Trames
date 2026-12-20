@@ -604,6 +604,10 @@ class EditProfileViewModel @Inject constructor(
 
     /** [detailed]: all known ports on fewer addresses, otherwise the 4 main ports. */
     fun startWarpScan(detailed: Boolean) {
+        if (_uiState.value.isMasque) {
+            startMasqueScan(detailed)
+            return
+        }
         val conf = app.slipnet.trames.core.AwgConf.parseOrNull(_uiState.value.shareLink)
         if (conf == null) {
             _uiState.value = _uiState.value.copy(scanError = tr(R.string.trames_invalid_config, ""))
@@ -642,6 +646,47 @@ class EditProfileViewModel @Inject constructor(
         }
     }
 
+    /** Trames: MASQUE address scan (a real tunnel per address, few at a time). */
+    private fun startMasqueScan(detailed: Boolean) {
+        val text = _uiState.value.shareLink
+        val conf = app.slipnet.trames.core.MasqueConf.parseOrNull(text)
+        if (conf == null) {
+            _uiState.value = _uiState.value.copy(scanError = tr(R.string.trames_invalid_config, ""))
+            return
+        }
+        scanJob?.cancel()
+        val ep = app.slipnet.trames.core.MasqueEndpoints
+        val v6 = _uiState.value.scanIpv6 && !conf.http2
+        val ports = if (detailed) ep.ALL_PORTS else listOf(conf.port)
+        val targets = when {
+            v6 && detailed -> ep.targetsV6(ports, count = 6)
+            v6 -> ep.targetsV6(ports, count = 16)
+            detailed -> ep.targets(ports, perPrefix = 4)
+            else -> ep.targets(ports, perPrefix = 15)
+        }
+        _uiState.value = _uiState.value.copy(
+            scanRunning = true, scanDone = 0, scanTotal = targets.size,
+            scanResults = emptyList(), scanError = null
+        )
+        scanJob = viewModelScope.launch {
+            try {
+                app.slipnet.trames.MasqueScanner.scan(context, text, targets).collect { r ->
+                    val s = _uiState.value
+                    _uiState.value = s.copy(
+                        scanDone = s.scanDone + 1,
+                        scanResults = if (r.ok) (s.scanResults + r).sortedBy { it.rttMs }.take(50) else s.scanResults
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(scanError = e.message ?: e.javaClass.simpleName)
+            } finally {
+                _uiState.value = _uiState.value.copy(scanRunning = false)
+            }
+        }
+    }
+
     fun setScanIpv6(enabled: Boolean) {
         _uiState.value = _uiState.value.copy(scanIpv6 = enabled)
     }
@@ -660,6 +705,12 @@ class EditProfileViewModel @Inject constructor(
     /** Put a scanned endpoint into the config text (saved with the profile). */
     fun useScannedEndpoint(endpoint: String) {
         val text = _uiState.value.shareLink
+        if (_uiState.value.isMasque) {
+            val m = app.slipnet.trames.core.MasqueConf.parseOrNull(text) ?: return
+            val (host, port) = app.slipnet.trames.core.MasqueEndpoints.split(endpoint) ?: return
+            _uiState.value = _uiState.value.copy(shareLink = m.withEndpoint(host, port), shareLinkError = null)
+            return
+        }
         val conf = app.slipnet.trames.core.AwgConf.parseOrNull(text) ?: return
         val host = endpoint.substringBeforeLast(':').removePrefix("[").removeSuffix("]")
         val port = endpoint.substringAfterLast(':').toIntOrNull() ?: return

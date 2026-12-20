@@ -74,6 +74,28 @@ jobs:
 
           [ $fails -eq 0 ] || { echo "$fails transport(s) failed"; exit 1; }
 
+      - name: Classic key exchange (TRAMES_CLASSIC_KEX=1, one-packet ClientHello)
+        if: always()
+        run: |
+          BIN=app/src/full/jniLibs/x86_64/libusque.so
+          ok=0
+          for t in h3 h2; do
+            mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt args /tmp/masque.json $t 443 11087 u p)
+            TRAMES_CLASSIC_KEX=1 "$BIN" "${args[@]}" > /tmp/kex.log 2>&1 &
+            pid=$!
+            for i in $(seq 1 40); do grep -q "Connected to MASQUE server" /tmp/kex.log && break; sleep 0.5; done
+            grep -E "key exchange" /tmp/kex.log | sed 's/^/  /'
+            if curl -fsS --max-time 10 --socks5-hostname u:p@127.0.0.1:11087 https://www.cloudflare.com/cdn-cgi/trace | grep -q 'warp=on' \
+               && grep -q "NOT post-quantum" /tmp/kex.log; then
+              echo "OK   classic $t"; ok=$((ok+1))
+            else
+              echo "FAIL classic $t"; tail -8 /tmp/kex.log
+            fi
+            kill $pid; wait $pid 2>/dev/null || true
+            sleep 2
+          done
+          [ $ok -eq 2 ]
+
       - name: UDP through usque's SOCKS5 (standard UDP ASSOCIATE, as hev sends it)
         if: always()
         run: |

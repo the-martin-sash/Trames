@@ -162,4 +162,6 @@
     <string name="trames_block_timeout">нет ответа (адрес заблокирован или трафик отбрасывают)</string>
     <string name="trames_warp_created_via">Cloudflare доступен %1$s.</string>
     <string name="trames_warp_unreachable">Не удалось достучаться до API WARP ни одним способом:\n%1$s</string>
+    <string name="trames_masque_classic">Классический обмен ключами (P-256)</string>
+    <string name="trames_masque_classic_desc">Вместо постквантового ML-KEM: первое сообщение TLS маленькое и умещается в один пакет QUIC. Попробуйте, если HTTP/3 подключается через раз</string>
 </resources>

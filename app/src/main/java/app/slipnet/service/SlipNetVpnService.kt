@@ -3465,7 +3465,14 @@ class SlipNetVpnService : VpnService() {
         val ipPref = preferencesDataStore.tramesServerIp.first()
         val socks = app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass)
         return withContext(Dispatchers.IO) {
-            val started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref)
+            var started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref)
+            if (started.isFailure && profile.tunnelType == TunnelType.MASQUE) {
+                // The handshake with Cloudflare can stall on some networks: one more try
+                Log.w(TAG, "MASQUE: no tunnel (${started.exceptionOrNull()?.message}); trying once more")
+                CoreBridge.stop()
+                Thread.sleep(1_000)
+                started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref)
+            }
             if (started.isFailure) return@withContext started
 
             // Honest "connected": one request through the tunnel (two targets)

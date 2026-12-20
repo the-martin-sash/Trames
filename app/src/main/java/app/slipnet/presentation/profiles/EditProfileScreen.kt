@@ -4026,11 +4026,11 @@ private fun CoreLinkEditor(
 private fun MasqueSettingsSection(conf: app.slipnet.trames.core.MasqueConf, viewModel: EditProfileViewModel) {
     var sni by remember(conf.sni) { mutableStateOf(conf.sni) }
     var portText by remember(conf.port) { mutableStateOf(conf.port.toString()) }
-    fun apply(http2: Boolean = conf.http2, ipv6: Boolean = conf.useIpv6) {
+    fun apply(http2: Boolean = conf.http2, ipv6: Boolean = conf.useIpv6, classic: Boolean = conf.classicKex) {
         val port = portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: conf.port
         val s = sni.trim()
         val sniOk = s.isEmpty() || app.slipnet.trames.core.CpsGen.isValidDomain(s)
-        viewModel.applyMasqueSettings(http2, if (sniOk) s else conf.sni, port, ipv6)
+        viewModel.applyMasqueSettings(http2, if (sniOk) s else conf.sni, port, ipv6, classic)
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -4085,6 +4085,20 @@ private fun MasqueSettingsSection(conf: app.slipnet.trames.core.MasqueConf, view
                     tr(if (v6Available) R.string.trames_masque_ipv6 else R.string.trames_masque_ipv6_unavailable),
                     style = MaterialTheme.typography.bodyMedium
                 )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { apply(classic = !conf.classicKex) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(checked = conf.classicKex, onCheckedChange = { apply(classic = it) })
+                Column {
+                    Text(tr(R.string.trames_masque_classic), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        tr(R.string.trames_masque_classic_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             OutlinedButton(onClick = { apply() }, modifier = Modifier.fillMaxWidth()) {
                 Text(tr(R.string.trames_masque_apply))

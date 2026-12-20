@@ -35,6 +35,11 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
     val port: Int get() = (fields[K_PORT] as? Number)?.toInt()?.takeIf { it in 1..65535 } ?: DEFAULT_PORT
     /** Connect to Cloudflare over IPv6. */
     val useIpv6: Boolean get() = fields[K_IPV6] == true
+    /** Classic key exchange (P-256) instead of post-quantum: a one-packet ClientHello. */
+    val classicKex: Boolean get() = fields[K_CLASSIC] == true
+
+    /** Environment for usque with these settings. */
+    val coreEnv: Map<String, String> get() = if (classicKex) mapOf("TRAMES_CLASSIC_KEX" to "1") else emptyMap()
 
     /** The address usque will connect to with these settings. */
     val endpointHost: String
@@ -48,7 +53,7 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
     val endpoint: String
         get() = (if (endpointHost.contains(':')) "[$endpointHost]" else endpointHost) + ":" + port
 
-    val label: String get() = "WARP · MASQUE (" + (if (http2) "HTTP/2" else "HTTP/3") + ")"
+    val label: String get() = "WARP · MASQUE (" + (if (http2) "HTTP/2" else "HTTP/3") + ")" + (if (classicKex) " · P-256" else "")
 
     /** Empty when the profile can run, else what is missing. */
     fun problem(): String? = when {
@@ -59,8 +64,9 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
     }
 
     /** Text with changed connection settings (keys and addresses kept). */
-    fun withSettings(http2: Boolean, sni: String, port: Int, useIpv6: Boolean): String {
+    fun withSettings(http2: Boolean, sni: String, port: Int, useIpv6: Boolean, classicKex: Boolean = this.classicKex): String {
         val m = LinkedHashMap(fields)
+        m[K_CLASSIC] = classicKex
         m[K_TRANSPORT] = if (http2) "h2" else "h3"
         m[K_SNI] = sni.trim()
         m[K_PORT] = port
@@ -123,6 +129,7 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
         private const val K_SNI = "trames_sni"
         private const val K_PORT = "trames_port"
         private const val K_IPV6 = "trames_ipv6"
+        private const val K_CLASSIC = "trames_classic_kex"
 
         fun looksLike(text: String): Boolean {
             val t = text.trim()

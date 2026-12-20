@@ -504,10 +504,10 @@ class EditProfileViewModel @Inject constructor(
     }
 
     /** Trames: change a MASQUE profile's connection settings (kept in its config text). */
-    fun applyMasqueSettings(http2: Boolean, sni: String, port: Int, useIpv6: Boolean) {
+    fun applyMasqueSettings(http2: Boolean, sni: String, port: Int, useIpv6: Boolean, classicKex: Boolean) {
         val conf = app.slipnet.trames.core.MasqueConf.parseOrNull(_uiState.value.shareLink) ?: return
         _uiState.value = _uiState.value.copy(
-            shareLink = conf.withSettings(http2, sni, port, useIpv6),
+            shareLink = conf.withSettings(http2, sni, port, useIpv6, classicKex),
             shareLinkError = null
         )
     }

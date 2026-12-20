@@ -61,8 +61,10 @@ object CoreBridge {
         ipPreference: String = "auto", upstream: LocalSocks? = null
     ) = main.startAwg(context, conf, socks, debug, ipPreference, upstream)
 
-    fun startMasque(context: Context, conf: MasqueConf, configText: String, socks: LocalSocks, dns: List<String>, debug: Boolean = false) =
-        main.startMasque(context, conf, configText, socks, dns, debug)
+    fun startMasque(
+        context: Context, conf: MasqueConf, configText: String, socks: LocalSocks, dns: List<String>,
+        debug: Boolean = false, startTimeoutMs: Long = START_TIMEOUT_MS
+    ) = main.startMasque(context, conf, configText, socks, dns, debug, startTimeoutMs)
 
     fun stop() = main.stop()
     fun isRunning(): Boolean = main.isRunning()
@@ -235,7 +237,8 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
             socks = socks,
             readyMarker = MasqueConf.READY_MARKER,
             debug = debug,
-            startTimeoutMs = startTimeoutMs
+            startTimeoutMs = startTimeoutMs,
+            env = conf.coreEnv
         )
     }
 
@@ -249,7 +252,8 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         socks: LocalSocks,
         readyMarker: String?,
         debug: Boolean,
-        startTimeoutMs: Long = CoreBridge.START_TIMEOUT_MS
+        startTimeoutMs: Long = CoreBridge.START_TIMEOUT_MS,
+        env: Map<String, String> = emptyMap()
     ): Result<Unit> {
         val binary = File(context.applicationInfo.nativeLibraryDir, binaryName)
         if (!binary.exists()) {
@@ -270,6 +274,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                 .directory(dir)
                 .redirectErrorStream(true)
             pb.environment()["XRAY_LOCATION_ASSET"] = dir.absolutePath
+            pb.environment().putAll(env)
             pb.environment()["HYSTERIA_LOG_LEVEL"] = if (debug) "debug" else "info"
             pb.environment()["NO_COLOR"] = "1"
             isReady = false

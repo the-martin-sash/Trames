@@ -20,6 +20,7 @@ import app.slipnet.util.tr
 object CoreStarter {
     /** Resolvers used inside a MASQUE tunnel (WARP's own DNS). */
     val MASQUE_DNS = listOf("1.1.1.1", "1.0.0.1")
+    const val MASQUE_START_MS = 25_000L
 
     fun start(
         context: Context,
@@ -46,8 +47,10 @@ object CoreStarter {
                 conf == null -> Result.failure(Exception("Bad MASQUE config"))
                 // usque has no way to send its connection through another proxy
                 upstream != null -> Result.failure(Exception(tr(R.string.trames_err_masque_chain)))
-                else -> process?.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug)
-                    ?: CoreBridge.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug)
+                // usque retries a stalled handshake itself after ~5 s of silence:
+                // leave room for that second attempt
+                else -> process?.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, MASQUE_START_MS)
+                    ?: CoreBridge.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, MASQUE_START_MS)
             }
         }
         else -> {

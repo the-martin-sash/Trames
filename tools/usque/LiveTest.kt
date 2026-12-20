@@ -64,7 +64,7 @@ fun main(args: Array<String>) {
             val c = MasqueConf.parse(text)
             println("registered: h3 ${c.endpoint}, v6 ${c.endpointV6}, tunnel ${c.ipv4} / ${c.ipv6}")
         }
-        "targets" -> MasqueEndpoints.targets(listOf(443), perPrefix = 15).forEach { println(it) }
+        "targets" -> MasqueEndpoints.targets(listOf(443), perPrefix = 15, http2 = true).forEach { println(it) }
         "scanargs" -> {
             val c = MasqueConf.parse(MasqueConf.parse(File(args[1]).readText()).withSettings(args[2] == "h2", "", 443, false))
             val (host, port) = MasqueEndpoints.split(args[3])!!

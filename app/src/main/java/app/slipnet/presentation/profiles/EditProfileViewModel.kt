@@ -661,6 +661,11 @@ class EditProfileViewModel @Inject constructor(
         val targets = when {
             v6 && detailed -> ep.targetsV6(ports, count = 6)
             v6 -> ep.targetsV6(ports, count = 16)
+            // HTTP/3 answers on four addresses only: try them on every port
+            !conf.http2 -> ep.targets(
+                if (detailed) ep.ALL_PORTS else listOf(conf.port, 443, 4500).distinct(),
+                perPrefix = 2, http2 = false
+            )
             detailed -> ep.targets(ports, perPrefix = 4)
             else -> ep.targets(ports, perPrefix = 15)
         }

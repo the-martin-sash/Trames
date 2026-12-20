@@ -243,27 +243,26 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
 }
 
 /**
- * Trames: Cloudflare's MASQUE edge addresses for the scanner. The ranges come
- * from field reports (ntc.party) and the addresses Cloudflare hands out at
- * registration; the scanner checks each one with a real tunnel.
+ * Trames: Cloudflare's MASQUE edge addresses for the scanner. Checked with
+ * real tunnels (CI, Dec 2026): over HTTP/3 only .1 and .2 of each /24 answer,
+ * over HTTP/2 nearly every address does.
  */
 object MasqueEndpoints {
     val V4_PREFIXES = listOf("162.159.198", "162.159.199")
     /** Cloudflare gives out 2606:4700:103::<n> at registration. */
     const val V6_PREFIX = "2606:4700:103::"
-    val PRIMARY_PORTS = listOf(443, 4500)
     val ALL_PORTS = MasqueConf.PORTS
 
-    /** host:port targets, [perPrefix] random hosts per /24 (always .1 and .2 first). */
-    fun targets(ports: List<Int>, perPrefix: Int, random: java.util.Random = java.util.Random()): List<String> {
-        val out = ArrayList<String>()
-        for (prefix in V4_PREFIXES) {
-            val hosts = (listOf(1, 2) + (3..254).shuffled(random)).take(perPrefix)
-            for (h in hosts) for (p in ports) out.add("$prefix.$h:$p")
+    /**
+     * host:port targets. HTTP/3: the four answering addresses; HTTP/2:
+     * [perPrefix] hosts per /24, the well-known .1 and .2 first.
+     */
+    fun targets(ports: List<Int>, perPrefix: Int, http2: Boolean = true, random: java.util.Random = java.util.Random()): List<String> {
+        val known = V4_PREFIXES.flatMap { p -> listOf("$p.1", "$p.2") }
+        val hosts = if (!http2) known else {
+            known + V4_PREFIXES.flatMap { p -> (3..254).shuffled(random).take((perPrefix - 2).coerceAtLeast(0)).map { "$p.$it" } }.shuffled(random)
         }
-        // the well-known ones first, the rest mixed
-        val (known, rest) = out.partition { it.substringBeforeLast(':').endsWith(".1") || it.substringBeforeLast(':').endsWith(".2") }
-        return known + rest.shuffled(random)
+        return hosts.flatMap { h -> ports.map { "$h:$it" } }
     }
 
     fun targetsV6(ports: List<Int>, count: Int, random: java.util.Random = java.util.Random()): List<String> {

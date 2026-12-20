@@ -44,13 +44,24 @@ object QuicInitial {
     fun signature(sni: String = DEFAULT_SNI, random: SecureRandom = SecureRandom()): String =
         "<b 0x" + toHex(build(sni, random)) + ">"
 
-    fun build(sni: String = DEFAULT_SNI, random: SecureRandom = SecureRandom()): ByteArray {
-        require(isValidSni(sni)) { "Bad SNI" }
-        val clientHello = clientHello(sni.trim().lowercase(), random)
+    fun build(sni: String = DEFAULT_SNI, random: SecureRandom = SecureRandom()): ByteArray =
+        buildConnection(sni, 1, random)[0]
 
+    /**
+     * [count] Initial packets of one connection (same connection id and
+     * ClientHello, packet numbers 1..count), like a browser retransmitting
+     * its Initial; each copy reshuffles the CRYPTO pieces.
+     */
+    fun buildConnection(sni: String = DEFAULT_SNI, count: Int, random: SecureRandom = SecureRandom()): List<ByteArray> {
+        require(isValidSni(sni)) { "Bad SNI" }
+        require(count in 1..5)
+        val clientHello = clientHello(sni.trim().lowercase(), random)
         val dcid = ByteArray(8).also { random.nextBytes(it) }
+        return (1..count).map { packet(clientHello, dcid, it, random) }
+    }
+
+    private fun packet(clientHello: ByteArray, dcid: ByteArray, packetNumber: Int, random: SecureRandom): ByteArray {
         val pnLen = 1
-        val packetNumber = 1
         val headerLen = 1 + 4 + 1 + dcid.size + 1 + 1 + 2 // first, version, dcid, scid, token, length
         val payloadLen = PACKET_SIZE - headerLen - pnLen - 16 // plaintext size
 
@@ -183,9 +194,9 @@ object QuicInitial {
 
     private fun u16(v: Int) = byteArrayOf((v shr 8).toByte(), (v and 0xff).toByte())
 
-    private fun hex(s: String): ByteArray = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+    internal fun hex(s: String): ByteArray = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
-    private fun toHex(b: ByteArray): String {
+    internal fun toHex(b: ByteArray): String {
         val sb = StringBuilder(b.size * 2)
         for (x in b) sb.append("0123456789abcdef"[(x.toInt() shr 4) and 15]).append("0123456789abcdef"[x.toInt() and 15])
         return sb.toString()

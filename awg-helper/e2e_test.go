@@ -445,4 +445,6 @@ func TestWarpLive(t *testing.T) {
 	if !strings.Contains(string(b), "warp=on") && !strings.Contains(string(b), "warp=plus") {
 		t.Fatal("not going through WARP")
 	}
+	tun.Close()
+	warpLiveMasks(t, priv)
 }

@@ -201,7 +201,10 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
                 K_TRANSPORT to "h3",
                 K_SNI to "",
                 K_PORT to DEFAULT_PORT,
-                K_IPV6 to false
+                K_IPV6 to false,
+                // One-packet ClientHello: the post-quantum one (two QUIC packets)
+                // stalled on Russian mobile networks, P-256 got through every time
+                K_CLASSIC to true
             )
             val text = MiniJson.write(out, "  ")
             parse(text) // validate

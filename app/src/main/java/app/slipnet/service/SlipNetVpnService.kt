@@ -3467,11 +3467,20 @@ class SlipNetVpnService : VpnService() {
         return withContext(Dispatchers.IO) {
             var started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref)
             if (started.isFailure && profile.tunnelType == TunnelType.MASQUE) {
-                // The handshake with Cloudflare can stall on some networks: one more try
-                Log.w(TAG, "MASQUE: no tunnel (${started.exceptionOrNull()?.message}); trying once more")
+                // The handshake with Cloudflare can stall on some networks. A
+                // post-quantum ClientHello (two QUIC packets) is the usual cause:
+                // the second try uses the classic one-packet key exchange.
+                val m = app.slipnet.trames.core.MasqueConf.parseOrNull(profile.shareLink)
+                val retry = if (m != null && !m.classicKex) {
+                    Log.w(TAG, "MASQUE: no tunnel with post-quantum key exchange; falling back to P-256 for this session")
+                    profile.copy(shareLink = m.withSettings(m.http2, m.sni, m.port, m.useIpv6, classicKex = true))
+                } else {
+                    Log.w(TAG, "MASQUE: no tunnel (${started.exceptionOrNull()?.message}); trying once more")
+                    profile
+                }
                 CoreBridge.stop()
                 Thread.sleep(1_000)
-                started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref)
+                started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, retry, socks, debug, ipPref)
             }
             if (started.isFailure) return@withContext started
 

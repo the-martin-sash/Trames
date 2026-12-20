@@ -298,6 +298,8 @@ fun ProfileListItem(
                                 app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)?.endpoint ?: profile.domain
                             TunnelType.AMNEZIAWG ->
                                 app.slipnet.trames.core.AwgConf.parseOrNull(profile.shareLink)?.endpoint ?: profile.domain
+                            TunnelType.MASQUE ->
+                                app.slipnet.trames.core.MasqueConf.parseOrNull(profile.shareLink)?.endpoint ?: profile.domain
                             else -> profile.domain
                         }
                     },
@@ -312,11 +314,11 @@ fun ProfileListItem(
                     text = when (profile.tunnelType) {
                         TunnelType.SNOWFLAKE -> EditProfileViewModel.detectBridgeType(profile.torBridgeLines).displayName
                         // Trames: protocol badge, e.g. "VLESS · Reality · XHTTP"
-                        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> {
-                            val label = if (profile.tunnelType == TunnelType.AMNEZIAWG) {
-                                app.slipnet.trames.core.AwgConf.parseOrNull(profile.shareLink)?.label
-                            } else {
-                                app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)?.label
+                        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE -> {
+                            val label = when (profile.tunnelType) {
+                                TunnelType.AMNEZIAWG -> app.slipnet.trames.core.AwgConf.parseOrNull(profile.shareLink)?.label
+                                TunnelType.MASQUE -> app.slipnet.trames.core.MasqueConf.parseOrNull(profile.shareLink)?.label
+                                else -> app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)?.label
                             } ?: profile.tunnelType.displayName
                             (if (profile.subscriptionUrl.isNotBlank()) "$label · ${tr(R.string.trames_badge_subscription)}" else label) +
                                 (if (autoIncluded == false) " · ${tr(R.string.trames_badge_no_auto)}" else "")

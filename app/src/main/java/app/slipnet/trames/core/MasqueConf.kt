@@ -77,6 +77,9 @@ class MasqueConf private constructor(private val fields: Map<String, Any?>) {
         if (!socks.username.isNullOrEmpty() && !socks.password.isNullOrEmpty()) {
             a += listOf("-u", socks.username, "-w", socks.password)
         }
+        // Connect right away and keep the tunnel up (by default usque waits
+        // for the first packet and drops it while connecting)
+        a += "--always-reconnect"
         a += listOf("-P", port.toString())
         if (sni.isNotEmpty()) a += listOf("-s", sni)
         if (http2) a += "--http2"

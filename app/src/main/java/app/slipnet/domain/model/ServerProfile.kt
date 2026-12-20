@@ -177,7 +177,7 @@ data class ServerProfile(
     val soarTcpMode: String = "auto",
     // Trames: standard share link (vless://, vmess://, trojan://, ss://, hysteria2://)
     // used by the XRAY and HYSTERIA2 tunnel types; for AMNEZIAWG the whole
-    // wg-quick configuration text. The link is the profile's
+    // wg-quick configuration text, for MASQUE usque's config JSON. The link is the profile's
     // whole server configuration; the other fields above stay at defaults.
     val shareLink: String = "",
     // Trames: subscription URL this profile was imported from ("" = added by hand).
@@ -227,7 +227,9 @@ enum class TunnelType(val value: String, val displayName: String) {
     // Trames: official Hysteria 2 client
     HYSTERIA2("hysteria2", "Hysteria 2"),
     // Trames: WireGuard / AmneziaWG 1.0–3.x through amneziawg-go (config text in shareLink)
-    AMNEZIAWG("amneziawg", "AmneziaWG");
+    AMNEZIAWG("amneziawg", "AmneziaWG"),
+    // Trames: Cloudflare WARP over MASQUE (HTTP/3 or HTTP/2) through usque (config JSON in shareLink)
+    MASQUE("masque", "WARP MASQUE");
 
     companion object {
         fun fromValue(value: String): TunnelType {

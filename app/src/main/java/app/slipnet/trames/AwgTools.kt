@@ -198,6 +198,70 @@ object WarpRegistrar {
         Result(sb.toString(), licenseError)
     }
 
+    /**
+     * Trames: a free WARP device switched to MASQUE (P-256 key, as the
+     * official client and usque do). Returns usque's config text.
+     */
+    suspend fun registerMasque(license: String?): Result = withContext(Dispatchers.IO) {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+        val json = "application/json; charset=UTF-8".toMediaType()
+        val tos = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", java.util.Locale.US)
+            .format(java.util.Date())
+        // The first registration needs a WireGuard key; MASQUE replaces it right after
+        val wgKey = java.util.Base64.getEncoder().encodeToString(ByteArray(32).also { java.security.SecureRandom().nextBytes(it) })
+        val regBody = MiniJson.write(
+            linkedMapOf(
+                "fcm_token" to "", "install_id" to "", "key" to wgKey, "locale" to "en_US",
+                "model" to (Build.MODEL ?: "Android"), "tos" to tos, "serial_number" to "",
+                "os_version" to (Build.VERSION.RELEASE ?: "16"),
+                "key_type" to "curve25519", "tunnel_type" to "wireguard"
+            )
+        )
+        fun send(req: Request, step: String): String = client.newCall(req).execute().use { resp ->
+            val t = resp.body?.string() ?: ""
+            if (!resp.isSuccessful) throw RuntimeException("$step: Cloudflare answered HTTP ${resp.code}")
+            t
+        }
+        val reg = send(
+            Request.Builder().url("$API/reg")
+                .header("User-Agent", USER_AGENT).header("CF-Client-Version", CLIENT_VERSION)
+                .header("Connection", "Keep-Alive")
+                .post(regBody.toRequestBody(json)).build(),
+            "Registration"
+        )
+        val root = MiniJson.parseObject(reg) ?: throw RuntimeException("Unexpected answer from Cloudflare")
+        val id = root["id"] as? String ?: throw RuntimeException("No device id in the answer")
+        val token = root["token"] as? String ?: throw RuntimeException("No device token in the answer")
+
+        val key = app.slipnet.trames.core.MasqueConf.newDeviceKey()
+        val enrolled = send(
+            Request.Builder().url("$API/reg/$id")
+                .header("User-Agent", USER_AGENT).header("CF-Client-Version", CLIENT_VERSION)
+                .header("Authorization", "Bearer $token")
+                .patch(app.slipnet.trames.core.MasqueConf.enrollBody(key.publicKeyBase64, null).toRequestBody(json)).build(),
+            "MASQUE key"
+        )
+        val config = app.slipnet.trames.core.MasqueConf.fromEnrollAnswer(enrolled, key, token)
+
+        var licenseError: String? = null
+        if (!license.isNullOrBlank()) {
+            try {
+                client.newCall(
+                    Request.Builder().url("$API/reg/$id/account")
+                        .header("User-Agent", USER_AGENT).header("CF-Client-Version", CLIENT_VERSION)
+                        .header("Authorization", "Bearer $token")
+                        .put(MiniJson.write(mapOf("license" to license.trim())).toRequestBody(json)).build()
+                ).execute().use { resp -> if (!resp.isSuccessful) licenseError = "HTTP ${resp.code}" }
+            } catch (e: Exception) {
+                licenseError = e.message ?: "error"
+            }
+        }
+        Result(config, licenseError)
+    }
+
     private fun endpointHostPort(e: Map<String, Any?>?): String {
         val host = (e?.get("host") as? String)?.trim().orEmpty()
         if (host.isNotEmpty()) {

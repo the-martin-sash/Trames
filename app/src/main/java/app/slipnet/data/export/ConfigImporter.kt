@@ -147,6 +147,7 @@ class ConfigImporter @Inject constructor() {
         private const val MODE_XRAY = "xray"
         private const val MODE_HYSTERIA2 = "hysteria2"
         private const val MODE_AMNEZIAWG = "amneziawg"
+        private const val MODE_MASQUE = "masque"
     }
 
     /** Trames: profile for a WireGuard / AmneziaWG config text. */
@@ -221,6 +222,24 @@ class ConfigImporter @Inject constructor() {
             } catch (e: Exception) {
                 ImportResult.Error("Invalid WireGuard / AmneziaWG config: ${e.message}")
             }
+        }
+
+        // Trames: a usque (WARP MASQUE) config.json
+        if (app.slipnet.trames.core.MasqueConf.looksLike(expanded)) {
+            val conf = app.slipnet.trames.core.MasqueConf.parseOrNull(expanded)
+                ?: return ImportResult.Error("Invalid WARP MASQUE config")
+            return ImportResult.Success(
+                listOf(
+                    ServerProfile(
+                        name = "WARP MASQUE",
+                        domain = conf.endpointHost,
+                        tunnelType = TunnelType.MASQUE,
+                        shareLink = expanded.trim(),
+                        subscriptionUrl = subscriptionUrl
+                    )
+                ),
+                emptyList()
+            )
         }
 
         val lines = expanded.lines().filter { it.isNotBlank() }
@@ -363,6 +382,22 @@ class ConfigImporter @Inject constructor() {
             return when (val r = parseProfileInner(substituted, lineNum)) {
                 is ProfileParseResult.Success -> ProfileParseResult.Success(
                     r.profile.copy(tunnelType = TunnelType.AMNEZIAWG, domain = conf.endpointHost, shareLink = text)
+                )
+                else -> r
+            }
+        }
+        if (rawFields.size > 1 && rawFields[1] == MODE_MASQUE) {
+            val text = try {
+                String(Base64.decode(rawFields.getOrNull(84) ?: "", Base64.NO_WRAP), Charsets.UTF_8)
+            } catch (e: Exception) {
+                ""
+            }
+            val conf = app.slipnet.trames.core.MasqueConf.parseOrNull(text)
+                ?: return ProfileParseResult.Warning("Line $lineNum: Missing or invalid MASQUE config, skipping")
+            val substituted = rawFields.toMutableList().also { it[1] = MODE_SOCKS5 }.joinToString(FIELD_DELIMITER)
+            return when (val r = parseProfileInner(substituted, lineNum)) {
+                is ProfileParseResult.Success -> ProfileParseResult.Success(
+                    r.profile.copy(tunnelType = TunnelType.MASQUE, domain = conf.endpointHost, shareLink = text)
                 )
                 else -> r
             }

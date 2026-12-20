@@ -246,10 +246,14 @@ data class EditProfileUiState(
     val scanIpv6: Boolean = false,
 ) {
     val isCoreLink: Boolean
-        get() = tunnelType == TunnelType.XRAY || tunnelType == TunnelType.HYSTERIA2 || tunnelType == TunnelType.AMNEZIAWG
+        get() = tunnelType == TunnelType.XRAY || tunnelType == TunnelType.HYSTERIA2 || tunnelType == TunnelType.AMNEZIAWG ||
+            tunnelType == TunnelType.MASQUE
 
     val isAwg: Boolean
         get() = tunnelType == TunnelType.AMNEZIAWG
+
+    val isMasque: Boolean
+        get() = tunnelType == TunnelType.MASQUE
 
     val useSsh: Boolean
         get() = tunnelType == TunnelType.SSH || tunnelType == TunnelType.DNSTT_SSH || tunnelType == TunnelType.SLIPSTREAM_SSH || tunnelType == TunnelType.NAIVE_SSH || tunnelType == TunnelType.NOIZDNS_SSH || tunnelType == TunnelType.VAYDNS_SSH || tunnelType == TunnelType.SOAR_SSH
@@ -499,6 +503,58 @@ class EditProfileViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(shareLink = link, shareLinkError = null)
     }
 
+    /** Trames: change a MASQUE profile's connection settings (kept in its config text). */
+    fun applyMasqueSettings(http2: Boolean, sni: String, port: Int, useIpv6: Boolean) {
+        val conf = app.slipnet.trames.core.MasqueConf.parseOrNull(_uiState.value.shareLink) ?: return
+        _uiState.value = _uiState.value.copy(
+            shareLink = conf.withSettings(http2, sni, port, useIpv6),
+            shareLinkError = null
+        )
+    }
+
+    private fun saveMasqueProfile() {
+        val state = _uiState.value
+        var hasError = false
+        if (state.name.isBlank()) {
+            _uiState.value = _uiState.value.copy(nameError = tr(R.string.edit_profile_view_model_name_is_required))
+            hasError = true
+        }
+        val conf = try {
+            app.slipnet.trames.core.MasqueConf.parse(state.shareLink)
+        } catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(shareLinkError = tr(R.string.trames_invalid_config, e.message ?: ""))
+            null
+        }
+        if (hasError || conf == null) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true)
+            try {
+                val base = loadedProfile ?: ServerProfile(name = state.name.trim())
+                val savedId = saveProfileUseCase(
+                    base.copy(
+                        id = state.profileId ?: base.id,
+                        name = state.name.trim(),
+                        domain = conf.endpointHost,
+                        tunnelType = TunnelType.MASQUE,
+                        shareLink = state.shareLink.trim()
+                    )
+                )
+                setActiveProfileUseCase(savedId)
+                val connState = connectionManager.connectionState.value
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    saveSuccess = true,
+                    showRestartVpnMessage = connState is ConnectionState.Connected || connState is ConnectionState.Connecting
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    error = e.message ?: tr(R.string.edit_profile_view_model_failed_to_save_profile)
+                )
+            }
+        }
+    }
+
     private fun saveAwgProfile() {
         val state = _uiState.value
         var hasError = false
@@ -621,6 +677,10 @@ class EditProfileViewModel @Inject constructor(
     private fun saveCoreProfile() {
         if (_uiState.value.isAwg) {
             saveAwgProfile()
+            return
+        }
+        if (_uiState.value.isMasque) {
+            saveMasqueProfile()
             return
         }
         val state = _uiState.value

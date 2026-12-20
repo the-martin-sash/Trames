@@ -35,18 +35,18 @@ object ChainValidation {
         TunnelType.SSH, TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.DOH,
         TunnelType.SOCKS5,
         // Trames: external cores; each layer runs its own process
-        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE
     )
 
     /** Trames: layers that pass UDP through their SOCKS5 (needed under AmneziaWG). */
-    val RELAYS_UDP = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG)
+    val RELAYS_UDP = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE)
 
     /** Tunnel types that can serve as an intermediate (non-final) layer. */
     val CAN_BE_INTERMEDIATE = setOf(
         TunnelType.DNSTT, TunnelType.NOIZDNS, TunnelType.VAYDNS, TunnelType.SOAR, TunnelType.SLIPSTREAM,
         TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.SOCKS5,
         TunnelType.SSH, TunnelType.DOH,
-        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE
     )
 
     /** Tunnel types that can serve as the final (innermost) layer. */
@@ -54,7 +54,7 @@ object ChainValidation {
         TunnelType.SSH, TunnelType.DNSTT, TunnelType.NOIZDNS, TunnelType.VAYDNS, TunnelType.SOAR,
         TunnelType.SLIPSTREAM, TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.DOH,
         TunnelType.SOCKS5,
-        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE
     )
 
     /** What a tunnel type provides to the next layer in the chain. */
@@ -74,7 +74,7 @@ object ChainValidation {
         // through it to reach bridges/CDN endpoints that local DNS can't resolve.
         TunnelType.DOH -> LayerOutput.SOCKS5
         // Trames: cores expose a local SOCKS5 (TCP + UDP)
-        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG -> LayerOutput.SOCKS5
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE -> LayerOutput.SOCKS5
         else -> null
     }
 

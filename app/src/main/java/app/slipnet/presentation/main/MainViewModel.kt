@@ -483,6 +483,9 @@ class MainViewModel @Inject constructor(
         val p = st.profile
         val (protocol, endpoint) = when (p.tunnelType) {
             TunnelType.AMNEZIAWG -> app.slipnet.trames.core.AwgConf.parseOrNull(p.shareLink)?.let { it.label to it.endpoint }
+            TunnelType.MASQUE -> app.slipnet.trames.core.MasqueConf.parseOrNull(p.shareLink)?.let {
+                (it.label + if (it.sni.isNotEmpty()) " · SNI ${it.sni}" else "") to it.endpoint
+            }
             TunnelType.XRAY, TunnelType.HYSTERIA2 -> app.slipnet.trames.core.ShareLinks.parseOrNull(p.shareLink)?.let { it.label to it.endpoint }
             else -> null
         } ?: (p.tunnelType.displayName to p.domain)
@@ -872,15 +875,39 @@ class MainViewModel @Inject constructor(
     /** Trames: register a free WARP device and add it as an AmneziaWG profile. */
     fun createWarpProfile(
         license: String?,
-        obfuscation: app.slipnet.trames.core.Obfuscation = app.slipnet.trames.core.Obfuscation()
+        obfuscation: app.slipnet.trames.core.Obfuscation = app.slipnet.trames.core.Obfuscation(),
+        masque: Boolean = false
     ) {
         if (_uiState.value.warpBusy) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(warpBusy = true)
             try {
+                val existing = profileRepository.getAllProfiles().first()
+                if (masque) {
+                    val result = app.slipnet.trames.WarpRegistrar.registerMasque(license)
+                    val conf = app.slipnet.trames.core.MasqueConf.parse(result.config)
+                    val count = existing.count { it.tunnelType == TunnelType.MASQUE }
+                    saveProfileUseCase(
+                        ServerProfile(
+                            name = if (count == 0) "WARP MASQUE" else "WARP MASQUE ${count + 1}",
+                            domain = conf.endpointHost,
+                            tunnelType = TunnelType.MASQUE,
+                            shareLink = result.config
+                        )
+                    )
+                    _uiState.value = _uiState.value.copy(
+                        warpBusy = false,
+                        error = if (result.licenseError != null) {
+                            tr(R.string.trames_warp_created_license_failed, result.licenseError)
+                        } else {
+                            tr(R.string.trames_warp_created)
+                        }
+                    )
+                    return@launch
+                }
                 val result = app.slipnet.trames.WarpRegistrar.register(appContext, license, obfuscation)
                 val conf = app.slipnet.trames.core.AwgConf.parse(result.config)
-                val count = profileRepository.getAllProfiles().first().count { it.name.startsWith("WARP") }
+                val count = existing.count { it.name.startsWith("WARP") && it.tunnelType == TunnelType.AMNEZIAWG }
                 saveProfileUseCase(
                     ServerProfile(
                         name = if (count == 0) "WARP" else "WARP ${count + 1}",
@@ -1041,8 +1068,8 @@ class MainViewModel @Inject constructor(
          *  (Soar's server is only reachable through recursive resolvers). */
         private val PING_UNSUPPORTED_TYPES = setOf(
             TunnelType.SNOWFLAKE, TunnelType.SOAR, TunnelType.SOAR_SSH,
-            // Trames: Hysteria 2 and AmneziaWG are UDP, a TCP ping says nothing about them
-            TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG
+            // Trames: Hysteria 2, AmneziaWG and MASQUE are UDP, a TCP ping says nothing about them
+            TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE
         )
         private const val E2E_TEST_URL = "http://www.gstatic.com/generate_204"
         /** Per-resolver E2E test timeout. With HTTP verification removed and

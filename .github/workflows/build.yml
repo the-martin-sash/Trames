@@ -123,6 +123,11 @@ jobs:
       - name: Build AmneziaWG helper (libawg.so)
         run: bash tools/awg/build-helper.sh
 
+      - name: Build MASQUE core (libusque.so, needs a newer Go toolchain)
+        env:
+          GOTOOLCHAIN: auto
+        run: bash tools/usque/build-core.sh
+
       - name: Cache Gradle packages
         uses: actions/cache@v4
         with:

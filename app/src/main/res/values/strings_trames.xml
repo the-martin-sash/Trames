@@ -128,4 +128,28 @@
     <string name="trames_cps_generate">Generate obfuscation</string>
     <string name="trames_cps_generate_explain">Replaces Jc/Jmin/Jmax and I1–I5 in the config. Keys, addresses, S1–S4/H1–H4 and the server stay. These packets are sent only by the phone, so they work with any server, WARP included. Save the profile afterwards.</string>
     <string name="trames_cps_apply">Replace</string>
+    <string name="trames_err_masque_endpoint">No Cloudflare address for this transport (IPv6 over HTTP/2 needs one entered in the config)</string>
+    <string name="trames_err_masque_timeout">Cloudflare\'s MASQUE server did not answer: the connection is probably blocked. Try HTTP/2, another SNI or port</string>
+    <string name="trames_err_masque_refused">Cloudflare refused the MASQUE tunnel (%1$s)</string>
+    <string name="trames_err_masque_chain">WARP MASQUE can only be the first layer of a chain</string>
+    <string name="trames_masque_config">WARP MASQUE config (usque)</string>
+    <string name="trames_masque_config_hint">Keys and addresses of the WARP device. Settings below change only the connection</string>
+    <string name="trames_masque_settings">Connection</string>
+    <string name="trames_masque_transport">Transport</string>
+    <string name="trames_masque_h3">HTTP/3 (QUIC, UDP)</string>
+    <string name="trames_masque_h3_desc">What the official WARP app uses; looks like ordinary HTTP/3 to Cloudflare</string>
+    <string name="trames_masque_h2">HTTP/2 (TLS, TCP)</string>
+    <string name="trames_masque_h2_desc">Fallback where UDP or QUIC is cut; reported to work in Russia when HTTP/3 doesn\'t</string>
+    <string name="trames_masque_sni">SNI</string>
+    <string name="trames_masque_sni_hint">Site name in the TLS handshake. Empty = Cloudflare\'s own name; changing it sometimes gets past DPI</string>
+    <string name="trames_masque_port">Port</string>
+    <string name="trames_masque_port_hint">Cloudflare listens on %1$s</string>
+    <string name="trames_masque_ipv6">Connect to Cloudflare over IPv6</string>
+    <string name="trames_masque_ipv6_unavailable">IPv6: no Cloudflare IPv6 address for this transport</string>
+    <string name="trames_masque_apply">Apply SNI and port</string>
+    <string name="trames_warp_protocol">Protocol</string>
+    <string name="trames_warp_protocol_awg">AmneziaWG (WireGuard)</string>
+    <string name="trames_warp_protocol_awg_desc">With junk and signature packets. Only the start of the connection is disguised</string>
+    <string name="trames_warp_protocol_masque">MASQUE (HTTP/3 · HTTP/2)</string>
+    <string name="trames_warp_protocol_masque_desc">WARP\'s newer protocol: the whole connection is real HTTP/3 or HTTP/2 to Cloudflare. Experimental</string>
 </resources>

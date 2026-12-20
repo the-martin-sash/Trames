@@ -5,6 +5,7 @@ import app.slipnet.trames.core.AwgConf
 import app.slipnet.trames.core.CoreLink
 import app.slipnet.trames.core.HysteriaConfig
 import app.slipnet.trames.core.LocalSocks
+import app.slipnet.trames.core.MasqueConf
 import app.slipnet.trames.core.XrayConfig
 import app.slipnet.util.AppLog as Log
 import java.io.BufferedReader
@@ -31,6 +32,7 @@ object CoreBridge {
     const val XRAY_BINARY = "libxray.so"
     const val HYSTERIA_BINARY = "libhysteria.so"
     const val AWG_BINARY = "libawg.so"
+    const val USQUE_BINARY = "libusque.so"
     internal const val START_TIMEOUT_MS = 15_000L
     internal val ansi = Regex("\u001B\\[[0-9;]*m")
 
@@ -58,6 +60,9 @@ object CoreBridge {
         context: Context, conf: AwgConf, socks: LocalSocks, debug: Boolean = false,
         ipPreference: String = "auto", upstream: LocalSocks? = null
     ) = main.startAwg(context, conf, socks, debug, ipPreference, upstream)
+
+    fun startMasque(context: Context, conf: MasqueConf, configText: String, socks: LocalSocks, dns: List<String>, debug: Boolean = false) =
+        main.startMasque(context, conf, configText, socks, dns, debug)
 
     fun stop() = main.stop()
     fun isRunning(): Boolean = main.isRunning()
@@ -202,6 +207,36 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         )
     }
 
+    /**
+     * Cloudflare WARP over MASQUE (usque). Ready once the tunnel to Cloudflare
+     * is up, not merely when the local SOCKS port listens.
+     */
+    fun startMasque(
+        context: Context,
+        conf: MasqueConf,
+        configText: String,
+        socks: LocalSocks,
+        dns: List<String>,
+        debug: Boolean = false
+    ): Result<Unit> {
+        stop()
+        conf.problem()?.let {
+            return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_masque_endpoint)))
+        }
+        Log.i(TAG, "Starting MASQUE: ${conf.label} -> ${conf.endpoint}${if (conf.sni.isNotEmpty()) " SNI " + conf.sni else ""}, SOCKS ${socks.host}:${socks.port}")
+        return launch(
+            context = context,
+            coreName = conf.label,
+            binaryName = CoreBridge.USQUE_BINARY,
+            configName = "masque.json",
+            config = configText,
+            args = { path -> conf.socksArgs(path, socks, dns) },
+            socks = socks,
+            readyMarker = MasqueConf.READY_MARKER,
+            debug = debug
+        )
+    }
+
     private fun launch(
         context: Context,
         coreName: String,
@@ -250,7 +285,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                             val line = raw.replace(CoreBridge.ansi, "")
                             if (line.isBlank()) continue
                             remember(line)
-                            if (readyMarker != null && line.startsWith(readyMarker)) markerSeen.set(true)
+                            if (readyMarker != null && line.contains(readyMarker)) markerSeen.set(true)
                             if ((debug && !CoreBridge.isNoise(line)) || line.contains("rror") || line.contains("FATAL") ||
                                 line.contains("arning") || line.startsWith("HANDSHAKE") || line.startsWith("READY")
                             ) {
@@ -343,6 +378,12 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
             app.slipnet.util.tr(app.slipnet.R.string.trames_err_no_handshake)
         reason.contains("upstream proxy refused UDP", ignoreCase = true) ->
             app.slipnet.util.tr(app.slipnet.R.string.trames_err_upstream_udp)
+        reason.contains("no recent network activity", ignoreCase = true) ||
+            reason.contains("handshake did not complete", ignoreCase = true) ||
+            reason.contains("i/o timeout", ignoreCase = true) && reason.contains("tunnel", ignoreCase = true) ->
+            app.slipnet.util.tr(app.slipnet.R.string.trames_err_masque_timeout)
+        reason.contains("Tunnel connection failed", ignoreCase = true) ->
+            app.slipnet.util.tr(app.slipnet.R.string.trames_err_masque_refused, reason.substringAfter("failed:").trim())
         reason.contains("connection refused", ignoreCase = true) ->
             app.slipnet.util.tr(app.slipnet.R.string.trames_err_refused, reason)
         else -> reason
@@ -351,6 +392,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
     private fun cleanup(line: String): String {
         return line
             .replace(Regex("^\\d{4}[-/]\\d{2}[-/]\\d{2}[T ][0-9:.+\\-]+\\s*"), "")
+            .replace(Regex("^UTC\\s+"), "")
             .replace(Regex("^(\\[\\w+]|INFO|WARN|ERROR|FATAL)\\s*"), "")
             .trim()
             .take(240)

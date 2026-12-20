@@ -1,0 +1,60 @@
+package app.slipnet.trames
+
+import android.content.Context
+import app.slipnet.R
+import app.slipnet.domain.model.ServerProfile
+import app.slipnet.domain.model.TunnelType
+import app.slipnet.trames.core.AwgConf
+import app.slipnet.trames.core.LocalSocks
+import app.slipnet.trames.core.MasqueConf
+import app.slipnet.trames.core.ShareLinks
+import app.slipnet.tunnel.CoreBridge
+import app.slipnet.tunnel.CoreProcess
+import app.slipnet.util.tr
+
+/**
+ * Trames: starts the right external core for a profile — the VPN's own core
+ * ([process] = null) or an extra one (probes, chain layers). Blocking: call
+ * from Dispatchers.IO.
+ */
+object CoreStarter {
+    /** Resolvers used inside a MASQUE tunnel (WARP's own DNS). */
+    val MASQUE_DNS = listOf("1.1.1.1", "1.0.0.1")
+
+    fun start(
+        context: Context,
+        profile: ServerProfile,
+        socks: LocalSocks,
+        debug: Boolean,
+        ipPreference: String,
+        upstream: LocalSocks? = null,
+        process: CoreProcess? = null
+    ): Result<Unit> = when (profile.tunnelType) {
+        TunnelType.AMNEZIAWG -> {
+            val conf = try {
+                AwgConf.parse(profile.shareLink)
+            } catch (e: Exception) {
+                null
+            }
+            if (conf == null) Result.failure(Exception("Bad AmneziaWG config"))
+            else process?.startAwg(context, conf, socks, debug, ipPreference, upstream)
+                ?: CoreBridge.startAwg(context, conf, socks, debug, ipPreference, upstream)
+        }
+        TunnelType.MASQUE -> {
+            val conf = MasqueConf.parseOrNull(profile.shareLink)
+            when {
+                conf == null -> Result.failure(Exception("Bad MASQUE config"))
+                // usque has no way to send its connection through another proxy
+                upstream != null -> Result.failure(Exception(tr(R.string.trames_err_masque_chain)))
+                else -> process?.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug)
+                    ?: CoreBridge.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug)
+            }
+        }
+        else -> {
+            val link = ShareLinks.parseOrNull(profile.shareLink)
+            if (link == null) Result.failure(Exception("Bad share link"))
+            else process?.start(context, link, socks, debug, ipPreference, upstream)
+                ?: CoreBridge.start(context, link, socks, debug, ipPreference, upstream)
+        }
+    }
+}

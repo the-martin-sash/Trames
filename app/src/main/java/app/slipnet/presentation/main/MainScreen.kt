@@ -215,6 +215,7 @@ fun MainScreen(
     var showWarpDialog by remember { mutableStateOf(false) }
     var warpLicense by remember { mutableStateOf("") }
     var warpObfuscation by remember { mutableStateOf(app.slipnet.trames.core.Obfuscation()) }
+    var warpMasque by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
     var showExportAllEncryptedDialog by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
@@ -1827,10 +1828,28 @@ fun MainScreen(
                         text = tr(R.string.trames_warp_explain),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    app.slipnet.presentation.common.ObfuscationPicker(
-                        value = warpObfuscation,
-                        onChange = { warpObfuscation = it }
-                    )
+                    Text(tr(R.string.trames_warp_protocol), style = MaterialTheme.typography.titleSmall)
+                    for ((m, title, desc) in listOf(
+                        Triple(false, R.string.trames_warp_protocol_awg, R.string.trames_warp_protocol_awg_desc),
+                        Triple(true, R.string.trames_warp_protocol_masque, R.string.trames_warp_protocol_masque_desc)
+                    )) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { warpMasque = m },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = warpMasque == m, onClick = { warpMasque = m })
+                            Column {
+                                Text(tr(title), style = MaterialTheme.typography.bodyMedium)
+                                Text(tr(desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    if (!warpMasque) {
+                        app.slipnet.presentation.common.ObfuscationPicker(
+                            value = warpObfuscation,
+                            onChange = { warpObfuscation = it }
+                        )
+                    }
                     OutlinedTextField(
                         value = warpLicense,
                         onValueChange = { warpLicense = it.trim() },
@@ -1842,10 +1861,10 @@ fun MainScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = app.slipnet.presentation.common.obfuscationValid(warpObfuscation),
+                    enabled = warpMasque || app.slipnet.presentation.common.obfuscationValid(warpObfuscation),
                     onClick = {
                         showWarpDialog = false
-                        viewModel.createWarpProfile(warpLicense.ifBlank { null }, warpObfuscation)
+                        viewModel.createWarpProfile(warpLicense.ifBlank { null }, warpObfuscation, warpMasque)
                         warpLicense = ""
                     }
                 ) { Text(tr(R.string.trames_warp_get_button)) }

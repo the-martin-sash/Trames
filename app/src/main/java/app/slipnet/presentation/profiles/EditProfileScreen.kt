@@ -73,6 +73,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -3895,11 +3896,15 @@ private fun CoreLinkEditor(
     // Trames: Xray / Hysteria 2 profiles are their share link,
     // AmneziaWG profiles their wg-quick config text
     val parsedLink = remember(uiState.shareLink, uiState.isAwg) {
-        if (uiState.isAwg) null else app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
+        if (uiState.isAwg || uiState.isMasque) null else app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
     }
     val parsedAwg = remember(uiState.shareLink, uiState.isAwg) {
         if (uiState.isAwg) app.slipnet.trames.core.AwgConf.parseOrNull(uiState.shareLink) else null
     }
+    val parsedMasque = remember(uiState.shareLink, uiState.isMasque) {
+        if (uiState.isMasque) app.slipnet.trames.core.MasqueConf.parseOrNull(uiState.shareLink) else null
+    }
+    val textConfig = uiState.isAwg || uiState.isMasque
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -3922,26 +3927,36 @@ private fun CoreLinkEditor(
             value = uiState.shareLink,
             onValueChange = { viewModel.updateShareLink(it) },
             label = {
-                Text(if (uiState.isAwg) tr(R.string.trames_awg_config) else tr(R.string.trames_share_link))
+                Text(
+                    when {
+                        uiState.isMasque -> tr(R.string.trames_masque_config)
+                        uiState.isAwg -> tr(R.string.trames_awg_config)
+                        else -> tr(R.string.trames_share_link)
+                    }
+                )
             },
             isError = uiState.shareLinkError != null,
             supportingText = {
                 Text(
                     uiState.shareLinkError
-                        ?: if (uiState.isAwg) tr(R.string.trames_awg_config_hint) else tr(R.string.trames_share_link_hint)
+                        ?: when {
+                            uiState.isMasque -> tr(R.string.trames_masque_config_hint)
+                            uiState.isAwg -> tr(R.string.trames_awg_config_hint)
+                            else -> tr(R.string.trames_share_link_hint)
+                        }
                 )
             },
-            textStyle = if (uiState.isAwg) {
+            textStyle = if (textConfig) {
                 MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
             } else {
                 MaterialTheme.typography.bodyLarge
             },
-            minLines = if (uiState.isAwg) 8 else 3,
-            maxLines = if (uiState.isAwg) 24 else 8,
+            minLines = if (textConfig) 8 else 3,
+            maxLines = if (textConfig) 24 else 8,
             modifier = Modifier.fillMaxWidth()
         )
-        val cardTitle = parsedLink?.label ?: parsedAwg?.label
-        val cardEndpoint = parsedLink?.endpoint ?: parsedAwg?.endpoint
+        val cardTitle = parsedLink?.label ?: parsedAwg?.label ?: parsedMasque?.label
+        val cardEndpoint = parsedLink?.endpoint ?: parsedAwg?.endpoint ?: parsedMasque?.endpoint
         if (cardTitle != null && cardEndpoint != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -3969,6 +3984,7 @@ private fun CoreLinkEditor(
                             R.string.trames_runs_on_core,
                             when {
                                 parsedAwg != null -> "amneziawg-go"
+                                parsedMasque != null -> "usque"
                                 parsedLink?.protocol?.usesXray == true -> "Xray-core"
                                 else -> "Hysteria 2"
                             }
@@ -3982,8 +3998,83 @@ private fun CoreLinkEditor(
         if (parsedAwg != null) {
             ObfuscationSection(viewModel = viewModel)
         }
+        if (parsedMasque != null) {
+            MasqueSettingsSection(conf = parsedMasque, viewModel = viewModel)
+        }
         if (parsedAwg != null && parsedAwg.isWarp) {
             WarpScannerSection(uiState = uiState, viewModel = viewModel)
+        }
+    }
+}
+
+/** Trames: MASQUE connection settings (stored in the profile's config text). */
+@Composable
+private fun MasqueSettingsSection(conf: app.slipnet.trames.core.MasqueConf, viewModel: EditProfileViewModel) {
+    var sni by remember(conf.sni) { mutableStateOf(conf.sni) }
+    var portText by remember(conf.port) { mutableStateOf(conf.port.toString()) }
+    fun apply(http2: Boolean = conf.http2, ipv6: Boolean = conf.useIpv6) {
+        val port = portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: conf.port
+        val s = sni.trim()
+        val sniOk = s.isEmpty() || app.slipnet.trames.core.CpsGen.isValidDomain(s)
+        viewModel.applyMasqueSettings(http2, if (sniOk) s else conf.sni, port, ipv6)
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr(R.string.trames_masque_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(tr(R.string.trames_masque_transport), style = MaterialTheme.typography.titleSmall)
+            for ((h2, title, desc) in listOf(
+                Triple(false, R.string.trames_masque_h3, R.string.trames_masque_h3_desc),
+                Triple(true, R.string.trames_masque_h2, R.string.trames_masque_h2_desc)
+            )) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { apply(http2 = h2) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = conf.http2 == h2, onClick = { apply(http2 = h2) })
+                    Column {
+                        Text(tr(title), style = MaterialTheme.typography.bodyMedium)
+                        Text(tr(desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            val sniOk = sni.isBlank() || app.slipnet.trames.core.CpsGen.isValidDomain(sni)
+            OutlinedTextField(
+                value = sni,
+                onValueChange = { sni = it.trim() },
+                label = { Text(tr(R.string.trames_masque_sni)) },
+                placeholder = { Text(app.slipnet.trames.core.MasqueConf.DEFAULT_SNI) },
+                isError = !sniOk,
+                supportingText = { Text(tr(if (sniOk) R.string.trames_masque_sni_hint else R.string.trames_warp_bad_sni)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = portText,
+                onValueChange = { v -> portText = v.filter { it.isDigit() }.take(5) },
+                label = { Text(tr(R.string.trames_masque_port)) },
+                supportingText = { Text(tr(R.string.trames_masque_port_hint, app.slipnet.trames.core.MasqueConf.PORTS.joinToString(", "))) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+            val v6Available = if (conf.http2) conf.endpointH2V6.isNotEmpty() else conf.endpointV6.isNotEmpty()
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(enabled = v6Available) { apply(ipv6 = !conf.useIpv6) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(checked = conf.useIpv6 && v6Available, enabled = v6Available, onCheckedChange = { apply(ipv6 = it) })
+                Text(
+                    tr(if (v6Available) R.string.trames_masque_ipv6 else R.string.trames_masque_ipv6_unavailable),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            OutlinedButton(onClick = { apply() }, modifier = Modifier.fillMaxWidth()) {
+                Text(tr(R.string.trames_masque_apply))
+            }
         }
     }
 }

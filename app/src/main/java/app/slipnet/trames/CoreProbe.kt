@@ -3,9 +3,7 @@ package app.slipnet.trames
 import android.content.Context
 import app.slipnet.domain.model.ServerProfile
 import app.slipnet.domain.model.TunnelType
-import app.slipnet.trames.core.AwgConf
 import app.slipnet.trames.core.LocalSocks
-import app.slipnet.trames.core.ShareLinks
 import app.slipnet.tunnel.CoreProcess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,7 +21,7 @@ import java.security.SecureRandom
  */
 object CoreProbe {
     /** Profile types the probe can start on its own. */
-    val PROBE_TYPES = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG)
+    val PROBE_TYPES = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE)
 
     private const val CHECK_TIMEOUT_MS = 8_000
 
@@ -38,15 +36,7 @@ object CoreProbe {
             val socks = LocalSocks("127.0.0.1", port, user, pass)
             val core = CoreProcess("probe-$port")
             try {
-                val started = if (profile.tunnelType == TunnelType.AMNEZIAWG) {
-                    val conf = AwgConf.parseOrNull(profile.shareLink)
-                        ?: return@withContext Result(false, error = "bad config")
-                    core.startAwg(context, conf, socks, false, ipPreference)
-                } else {
-                    val link = ShareLinks.parseOrNull(profile.shareLink)
-                        ?: return@withContext Result(false, error = "bad link")
-                    core.start(context, link, socks, false, ipPreference)
-                }
+                val started = CoreStarter.start(context, profile, socks, false, ipPreference, process = core)
                 if (started.isFailure) {
                     return@withContext Result(false, error = started.exceptionOrNull()?.message ?: "did not start")
                 }

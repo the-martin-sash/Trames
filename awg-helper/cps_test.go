@@ -202,33 +202,65 @@ func TestCpsOnWire(t *testing.T) {
 }
 
 // Against the real Cloudflare WARP: every mask gets a handshake and traffic.
+// Masks run forward and then in reverse with pauses, so a mask Cloudflare
+// rejects is told apart from rate limiting of quick reconnects.
 func warpLiveMasks(t *testing.T, priv string) {
 	masks := cpsMasks(t)
-	for _, name := range sortedNames(masks) {
-		awg := masks[name]
-		t.Run(name, func(t *testing.T) {
-			cfg := &Config{
-				PrivateKey: priv, Addresses: []string{os.Getenv("WARP_ADDRESS")}, DNS: []string{"1.1.1.1"}, MTU: 1280, AWG: awg,
-				Peer: PeerConfig{PublicKey: os.Getenv("WARP_PUBLIC_KEY"), Endpoint: os.Getenv("WARP_ENDPOINT"), AllowedIPs: []string{"0.0.0.0/0"}},
-			}
-			tun, err := startTunnel(cfg, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer tun.Close()
-			if !waitHandshake(context.Background(), tun.dev, 10*time.Second) {
-				t.Fatal("no handshake with WARP")
-			}
-			client := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DialContext: tun.tnet.DialContext}}
-			resp, err := client.Get("https://www.cloudflare.com/cdn-cgi/trace")
-			if err != nil {
-				t.Fatal(err)
-			}
-			b, _ := io.ReadAll(resp.Body)
-			resp.Body.Close()
-			if !strings.Contains(string(b), "warp=on") && !strings.Contains(string(b), "warp=plus") {
-				t.Fatalf("not going through WARP:\n%s", b)
-			}
-		})
+	names := sortedNames(masks)
+	try := func(name string) (time.Duration, error) {
+		cfg := &Config{
+			PrivateKey: priv, Addresses: []string{os.Getenv("WARP_ADDRESS")}, DNS: []string{"1.1.1.1"}, MTU: 1280, AWG: masks[name],
+			Peer: PeerConfig{PublicKey: os.Getenv("WARP_PUBLIC_KEY"), Endpoint: os.Getenv("WARP_ENDPOINT"), AllowedIPs: []string{"0.0.0.0/0"}},
+		}
+		start := time.Now()
+		tun, err := startTunnel(cfg, nil)
+		if err != nil {
+			return 0, err
+		}
+		defer tun.Close()
+		if !waitHandshake(context.Background(), tun.dev, 15*time.Second) {
+			return 0, fmt.Errorf("no handshake")
+		}
+		hs := time.Since(start)
+		client := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DialContext: tun.tnet.DialContext}}
+		resp, err := client.Get("https://www.cloudflare.com/cdn-cgi/trace")
+		if err != nil {
+			return hs, err
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if !strings.Contains(string(b), "warp=on") && !strings.Contains(string(b), "warp=plus") {
+			return hs, fmt.Errorf("not through WARP")
+		}
+		return hs, nil
 	}
+	ok := map[string]int{}
+	order := append(append([]string{}, names...), reversed(names)...)
+	for i, name := range order {
+		time.Sleep(3 * time.Second)
+		hs, err := try(name)
+		pass := "forward"
+		if i >= len(names) {
+			pass = "reverse"
+		}
+		if err != nil {
+			t.Logf("%-8s %-11s FAIL %v", pass, name, err)
+		} else {
+			ok[name]++
+			t.Logf("%-8s %-11s ok   handshake %v", pass, name, hs.Round(time.Millisecond))
+		}
+	}
+	for _, name := range names {
+		if ok[name] == 0 {
+			t.Errorf("%s: no successful connection to WARP in either order", name)
+		}
+	}
+}
+
+func reversed(s []string) []string {
+	out := make([]string, len(s))
+	for i, v := range s {
+		out[len(s)-1-i] = v
+	}
+	return out
 }

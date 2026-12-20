@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -229,6 +230,7 @@ fun MainScreen(
     var importKind by remember { mutableStateOf("") }
     var importError by remember { mutableStateOf<String?>(null) }
     var addPage by remember { mutableStateOf("main") }
+    var showXDriveDialog by remember { mutableStateOf(false) }
     var showExportAllEncryptedDialog by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
@@ -1052,6 +1054,15 @@ fun MainScreen(
                                 onClick = { openImport("awg") }
                             )
                             AddMenuOption(
+                                icon = Icons.Default.CloudSync,
+                                title = tr(R.string.trames_add_xdrive),
+                                description = tr(R.string.trames_add_xdrive_desc),
+                                onClick = {
+                                    showAddMenu = false
+                                    showXDriveDialog = true
+                                }
+                            )
+                            AddMenuOption(
                                 icon = Icons.Default.Cloud,
                                 title = "Cloudflare WARP",
                                 description = tr(R.string.trames_add_warp_desc),
@@ -1863,6 +1874,17 @@ fun MainScreen(
                         importText = ""
                     }
                 ) { Text(tr(R.string.main_screen_cancel)) }
+            }
+        )
+    }
+
+    // Trames: new VLESS · XDRIVE profile
+    if (showXDriveDialog) {
+        app.slipnet.presentation.common.XDriveDialog(
+            onDismiss = { showXDriveDialog = false },
+            onCreate = { link ->
+                showXDriveDialog = false
+                viewModel.parseImportConfig(link)
             }
         )
     }

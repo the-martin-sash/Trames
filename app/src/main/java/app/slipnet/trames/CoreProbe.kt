@@ -40,7 +40,7 @@ object CoreProbe {
                 if (started.isFailure) {
                     return@withContext Result(false, error = started.exceptionOrNull()?.message ?: "did not start")
                 }
-                checkSocks("127.0.0.1", port, user, pass)
+                checkSocks("127.0.0.1", port, user, pass, CoreStarter.checkTimeoutMs(profile))
             } finally {
                 core.stop()
             }

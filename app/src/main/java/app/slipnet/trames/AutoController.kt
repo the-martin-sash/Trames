@@ -187,7 +187,7 @@ class AutoController @Inject constructor(
                 else -> {}
             }
 
-            val check = checkActive()
+            val check = checkActive(current)
             _state.value = _state.value.copy(currentLatencyMs = if (check.ok) check.latencyMs else null)
             if (check.ok) fails = 0 else fails++
             if (fails >= 2) {
@@ -230,8 +230,11 @@ class AutoController @Inject constructor(
             it.id.toString() !in excluded && !it.isExpired &&
                 (it.boundDeviceId.isEmpty() || it.boundDeviceId == deviceId)
         }
-        return usable.filter { it.tunnelType in CoreProbe.PROBE_TYPES } to
-            usable.filter { it.tunnelType in DNS_TUNNEL_TYPES }
+        // XDRIVE (through a storage service) is slow and every check costs
+        // storage requests: a last resort after the DNS tunnels, like them
+        val xdrive = usable.filter { CoreStarter.isXDrive(it) }
+        return usable.filter { it.tunnelType in CoreProbe.PROBE_TYPES && it !in xdrive } to
+            (usable.filter { it.tunnelType in DNS_TUNNEL_TYPES } + xdrive)
     }
 
     private suspend fun probeAll(list: List<ServerProfile>): Map<Long, CoreProbe.Result> {
@@ -284,15 +287,16 @@ class AutoController @Inject constructor(
         }
     }
 
-    private suspend fun checkActive(): CoreProbe.Result {
+    private suspend fun checkActive(current: ServerProfile): CoreProbe.Result {
         val host = prefs.proxyListenAddress.first()
         val port = prefs.proxyListenPort.first()
-        val coreActive = _state.value.phase == Phase.ACTIVE
+        // cores (XDRIVE included, though it runs as a fallback) use the per-session login
+        val coreActive = current.tunnelType in CoreProbe.PROBE_TYPES
         val auth = prefs.proxyAuthEnabled.first()
         // Cores use the per-session login; DNS tunnels the user's settings
         val user = if (coreActive) CoreSession.username else if (auth) prefs.proxyAuthUsername.first() else null
         val pass = if (coreActive) CoreSession.password else if (auth) prefs.proxyAuthPassword.first() else null
-        return withContext(Dispatchers.IO) { CoreProbe.checkSocks(host, port, user, pass) }
+        return withContext(Dispatchers.IO) { CoreProbe.checkSocks(host, port, user, pass, CoreStarter.checkTimeoutMs(current)) }
     }
 
     private fun markDead(p: ServerProfile) {

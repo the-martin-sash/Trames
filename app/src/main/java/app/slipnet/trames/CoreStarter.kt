@@ -20,6 +20,16 @@ import app.slipnet.util.tr
 object CoreStarter {
     /** Resolvers used inside a MASQUE tunnel (WARP's own DNS). */
     val MASQUE_DNS = listOf("1.1.1.1", "1.0.0.1")
+
+    /** Xray profile on the XDRIVE transport (traffic through a storage service). */
+    fun isXDrive(profile: ServerProfile): Boolean =
+        profile.tunnelType == TunnelType.XRAY &&
+            ShareLinks.parseOrNull(profile.shareLink)?.let { app.slipnet.trames.core.XDrive.isXDrive(it) } == true
+
+    /** XDRIVE answers in hundreds of milliseconds to seconds: give its checks time. */
+    const val XDRIVE_CHECK_MS = 30_000
+
+    fun checkTimeoutMs(profile: ServerProfile): Int = if (isXDrive(profile)) XDRIVE_CHECK_MS else 8_000
     const val MASQUE_START_MS = 25_000L
 
     fun start(

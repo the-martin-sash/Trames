@@ -224,6 +224,18 @@ class ConfigImporter @Inject constructor() {
             }
         }
 
+        // Trames: Xray JSON with XDRIVE outbounds (panels serve XDRIVE only this way)
+        val t0 = expanded.trimStart()
+        if ((t0.startsWith("{") || t0.startsWith("[")) && expanded.contains("\"xdriveSettings\"")) {
+            val links = app.slipnet.trames.core.XDrive.linksFromXrayJson(expanded)
+            if (links.isEmpty()) return ImportResult.Error("No VLESS XDRIVE outbound found in the JSON")
+            val profiles = links.mapNotNull { l ->
+                app.slipnet.trames.core.ShareLinks.parseOrNull(l)?.let { coreProfile(it, subscriptionUrl) }
+            }
+            return if (profiles.isEmpty()) ImportResult.Error("No usable XDRIVE profile in the JSON")
+            else ImportResult.Success(profiles, emptyList())
+        }
+
         // Trames: a usque (WARP MASQUE) config.json
         if (app.slipnet.trames.core.MasqueConf.looksLike(expanded)) {
             val conf = app.slipnet.trames.core.MasqueConf.parseOrNull(expanded)

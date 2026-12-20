@@ -1369,7 +1369,7 @@ class SlipNetVpnService : VpnService() {
             val started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref, upstream, core)
             if (started.isFailure || !isLast) return@withContext started
             // Final layer: traffic must pass through the whole chain
-            val check = app.slipnet.trames.core.SocksCheck.check(layerHost, layerPort, socks.username, socks.password, timeoutMs = 15_000)
+            val check = app.slipnet.trames.core.SocksCheck.check(layerHost, layerPort, socks.username, socks.password, timeoutMs = maxOf(15_000, app.slipnet.trames.CoreStarter.checkTimeoutMs(profile)))
             if (check.ok) {
                 Log.i(TAG, "Chain traffic check passed (${check.latencyMs} ms)")
                 Result.success(Unit)
@@ -3485,11 +3485,12 @@ class SlipNetVpnService : VpnService() {
             if (started.isFailure) return@withContext started
 
             // Honest "connected": one request through the tunnel (two targets)
+            val checkMs = app.slipnet.trames.CoreStarter.checkTimeoutMs(profile)
             fun trafficPasses(): app.slipnet.trames.core.SocksCheck.Result {
-                val first = app.slipnet.trames.core.SocksCheck.check(proxyHost, proxyPort, user, pass)
+                val first = app.slipnet.trames.core.SocksCheck.check(proxyHost, proxyPort, user, pass, checkMs)
                 if (first.ok) return first
                 val second = app.slipnet.trames.core.SocksCheck.check(
-                    proxyHost, proxyPort, user, pass, targetHost = "www.gstatic.com"
+                    proxyHost, proxyPort, user, pass, checkMs, targetHost = "www.gstatic.com"
                 )
                 return if (second.ok) second else first
             }

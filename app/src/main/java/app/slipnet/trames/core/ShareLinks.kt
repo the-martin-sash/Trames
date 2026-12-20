@@ -68,6 +68,9 @@ data class CoreLink(
                 if (portSpec.contains(',') || portSpec.contains('-')) parts.add("Port hopping")
                 return parts.joinToString(" · ")
             }
+            if (network == XDrive.NETWORK) {
+                return "${protocol.label} · XDRIVE · " + XDrive.serviceLabel(this)
+            }
             when (security) {
                 "reality" -> parts.add("Reality")
                 "tls" -> parts.add("TLS")
@@ -90,7 +93,9 @@ data class CoreLink(
     val hostIsIp: Boolean get() = isIpLiteral(host)
 
     /** host:port for display, IPv6 bracketed. */
-    val endpoint: String get() = (if (host.contains(':')) "[$host]" else host) + ":" + portSpec
+    val endpoint: String
+        get() = if (network == XDrive.NETWORK && protocol == CoreProtocol.VLESS) XDrive.describe(this)
+            else (if (host.contains(':')) "[$host]" else host) + ":" + portSpec
 
     companion object {
         fun isIpLiteral(host: String): Boolean {

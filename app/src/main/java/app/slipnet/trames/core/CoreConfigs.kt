@@ -32,6 +32,7 @@ object XrayConfig {
         upstream: LocalSocks? = null
     ): String {
         require(link.protocol.usesXray) { "Not an Xray link" }
+        if (link.network == XDrive.NETWORK) XDrive.problem(link)?.let { throw IllegalArgumentException("XDRIVE: $it") }
         val inbound = linkedMapOf<String, Any?>(
             "tag" to "socks-in",
             "listen" to socks.host,
@@ -90,7 +91,8 @@ object XrayConfig {
                                 "level" to 0
                             ).apply {
                                 val flow = link.param("flow")
-                                if (flow.isNotEmpty()) put("flow", flow)
+                                // XDRIVE takes no flow
+                                if (flow.isNotEmpty() && link.network != XDrive.NETWORK) put("flow", flow)
                             }
                         )
                     )
@@ -142,7 +144,10 @@ object XrayConfig {
             "protocol" to protocol,
             "settings" to settings,
             "streamSettings" to streamSettings(link)
-        )
+        ).apply {
+            // Xray refuses an XDRIVE client without Mux.Cool carrying everything
+            if (link.network == XDrive.NETWORK) put("mux", XDrive.MUX)
+        }
     }
 
     private fun streamSettings(link: CoreLink): Map<String, Any?> {
@@ -154,7 +159,8 @@ object XrayConfig {
         }
         val stream = linkedMapOf<String, Any?>("network" to network)
         val serverName = link.param("sni").ifEmpty { link.param("peer") }.ifEmpty {
-            if (link.hostIsIp) "" else link.host
+            // XDRIVE's address is a placeholder: the storage URLs give the TLS name
+            if (link.hostIsIp || network == XDrive.NETWORK) "" else link.host
         }
         // Host header for HTTP-based transports: explicit "host", else the TLS
         // name, else the original domain (never the resolved IP).
@@ -220,6 +226,7 @@ object XrayConfig {
                 if (authority.isNotEmpty()) g["authority"] = authority
                 stream["grpcSettings"] = g
             }
+            XDrive.NETWORK -> stream["xdriveSettings"] = XDrive.settings(link)
             "kcp" -> {
                 val k = linkedMapOf<String, Any?>()
                 val header = link.param("headerType")

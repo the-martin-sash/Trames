@@ -55,6 +55,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.FlightTakeoff
@@ -217,6 +225,10 @@ fun MainScreen(
     var warpObfuscation by remember { mutableStateOf(app.slipnet.trames.core.Obfuscation()) }
     var warpMasque by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
+    // Trames: what the import dialog was opened for: "link", "sub", "awg" or "" (anything)
+    var importKind by remember { mutableStateOf("") }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var addPage by remember { mutableStateOf("main") }
     var showExportAllEncryptedDialog by remember { mutableStateOf(false) }
     var showAddMenu by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
@@ -271,7 +283,9 @@ fun MainScreen(
                     val json = inputStream.bufferedReader().readText()
                     viewModel.parseImportConfig(json)
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                scope.launch { snackbarHostState.showSnackbar(tr(R.string.trames_file_unreadable, e.message ?: "")) }
+            }
         }
     }
 
@@ -280,7 +294,8 @@ fun MainScreen(
     ) { result ->
         val contents = result.contents
         if (contents != null) {
-            if (contents.startsWith("slipnet://") || contents.startsWith("slipnet-enc://") || contents.startsWith("vless://")) {
+            // Trames: links, subscriptions, configs, vpn:// keys — the importer decides
+            if (contents.isNotBlank()) {
                 viewModel.parseImportConfig(contents)
             } else {
                 scope.launch {
@@ -647,7 +662,7 @@ fun MainScreen(
                 horizontalAlignment = Alignment.End
             ) {
                 FloatingActionButton(
-                    onClick = { showAddMenu = !showAddMenu },
+                    onClick = { addPage = "main"; showAddMenu = !showAddMenu },
                     containerColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(end = 8.dp)
                 ) {
@@ -924,144 +939,153 @@ fun MainScreen(
                     sheetState = sheetState,
                     dragHandle = null
                 ) {
-                    Text(
-                        text = tr(R.string.main_screen_new_profile),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp)
-                    )
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        maxItemsInEachRow = 3
-                    ) {
-                        val tileMod = Modifier.weight(1f)
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = Icons.Default.Dns,
-                            title = "DNSTT",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile("dnstt")
+                    val openImport: (String) -> Unit = { kind ->
+                        showAddMenu = false
+                        importKind = kind
+                        importError = null
+                        importText = ""
+                        showImportDialog = true
+                    }
+                    val toProfile: (String) -> Unit = { type ->
+                        showAddMenu = false
+                        onNavigateToAddProfile(type)
+                    }
+                    when (addPage) {
+                        "dns", "other" -> {
+                            AddMenuOption(
+                                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                title = tr(if (addPage == "dns") R.string.trames_add_dns else R.string.trames_add_other),
+                                description = "",
+                                onClick = { addPage = "main" }
+                            )
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                maxItemsInEachRow = 3
+                            ) {
+                                val tileMod = Modifier.weight(1f)
+                                if (addPage == "dns") {
+                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Dns, title = "DNSTT", onClick = { toProfile("dnstt") })
+                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.VisibilityOff, title = "NoizDNS", onClick = { toProfile(TunnelType.NOIZDNS.value) })
+                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Air, title = "VayDNS", onClick = { toProfile(TunnelType.VAYDNS.value) })
+                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.FlightTakeoff, title = "Soar", onClick = { toProfile(TunnelType.SOAR.value) })
+                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Waves, title = "Slipstream", onClick = { toProfile("slipstream") })
+                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Language, title = "DOH", onClick = { toProfile("doh") })
+                                } else {
+                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Lock, title = "SSH", onClick = { toProfile("ssh") })
+                                    AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Share, title = "SOCKS5", onClick = { toProfile("socks5") })
+                                    AddMenuGridItem(modifier = tileMod, icon = VlessIcon, title = "VLESS", onClick = { toProfile("vless") })
+                                    if (BuildConfig.INCLUDE_NAIVE) {
+                                        AddMenuGridItem(modifier = tileMod, icon = Icons.Default.Shield, title = "NaiveProxy", onClick = { toProfile("naive") })
+                                    }
+                                    if (BuildConfig.INCLUDE_TOR) {
+                                        AddMenuGridItem(modifier = tileMod, icon = TorIcon, title = "Tor", onClick = { toProfile("snowflake") })
+                                    }
+                                }
                             }
-                        )
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = Icons.Default.VisibilityOff,
-                            title = "NoizDNS",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile(TunnelType.NOIZDNS.value)
-                            }
-                        )
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = Icons.Default.Air,
-                            title = "VayDNS",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile(TunnelType.VAYDNS.value)
-                            }
-                        )
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = Icons.Default.FlightTakeoff,
-                            title = "Soar",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile(TunnelType.SOAR.value)
-                            }
-                        )
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = Icons.Default.Waves,
-                            title = "Slipstream",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile("slipstream")
-                            }
-                        )
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = Icons.Default.Lock,
-                            title = "SSH",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile("ssh")
-                            }
-                        )
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = Icons.Default.Language,
-                            title = "DOH",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile("doh")
-                            }
-                        )
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = Icons.Default.Share,
-                            title = "SOCKS5",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile("socks5")
-                            }
-                        )
-                        AddMenuGridItem(
-                            modifier = tileMod,
-                            icon = VlessIcon,
-                            title = "VLESS",
-                            onClick = {
-                                showAddMenu = false
-                                onNavigateToAddProfile("vless")
-                            }
-                        )
-                        if (BuildConfig.INCLUDE_NAIVE) {
-                            AddMenuGridItem(
-                                modifier = tileMod,
-                                icon = Icons.Default.Shield,
-                                title = "NaiveProxy",
+                        }
+                        else -> {
+                            Text(
+                                text = tr(R.string.trames_add_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 4.dp)
+                            )
+                            AddMenuSection(tr(R.string.trames_add_section_quick))
+                            AddMenuOption(
+                                icon = Icons.Default.ContentPaste,
+                                title = tr(R.string.trames_add_clipboard),
+                                description = tr(R.string.trames_add_clipboard_desc),
                                 onClick = {
                                     showAddMenu = false
-                                    onNavigateToAddProfile("naive")
+                                    val clip = clipboardManager.getText()?.text?.trim().orEmpty()
+                                    if (clip.isEmpty()) {
+                                        scope.launch { snackbarHostState.showSnackbar(tr(R.string.trames_clipboard_empty)) }
+                                    } else {
+                                        viewModel.parseImportConfig(clip)
+                                    }
                                 }
                             )
-                        }
-                        if (BuildConfig.INCLUDE_TOR) {
-                            AddMenuGridItem(
-                                modifier = tileMod,
-                                icon = TorIcon,
-                                title = "Tor",
+                            AddMenuOption(
+                                icon = Icons.Default.FileOpen,
+                                title = tr(R.string.trames_add_file),
+                                description = tr(R.string.trames_add_file_desc),
                                 onClick = {
                                     showAddMenu = false
-                                    onNavigateToAddProfile("snowflake")
+                                    importFileLauncher.launch(arrayOf("text/plain", "application/json", "application/octet-stream", "*/*"))
+                                }
+                            )
+                            AddMenuOption(
+                                icon = Icons.Default.QrCodeScanner,
+                                title = tr(R.string.trames_add_qr),
+                                description = "",
+                                onClick = {
+                                    showAddMenu = false
+                                    qrScanLauncher.launch(ScanOptions().apply {
+                                        setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                        setPrompt("")
+                                        setBeepEnabled(false)
+                                        setCaptureActivity(QrScannerActivity::class.java)
+                                    })
+                                }
+                            )
+                            AddMenuSection(tr(R.string.trames_add_section_type))
+                            AddMenuOption(
+                                icon = Icons.Default.Link,
+                                title = tr(R.string.trames_add_link),
+                                description = "vless, vmess, trojan, ss, hysteria2",
+                                onClick = { openImport("link") }
+                            )
+                            AddMenuOption(
+                                icon = Icons.Default.RssFeed,
+                                title = tr(R.string.trames_add_sub),
+                                description = tr(R.string.trames_add_sub_desc),
+                                onClick = { openImport("sub") }
+                            )
+                            AddMenuOption(
+                                icon = Icons.Default.VpnKey,
+                                title = "AmneziaWG / WireGuard",
+                                description = tr(R.string.trames_add_awg_desc),
+                                onClick = { openImport("awg") }
+                            )
+                            AddMenuOption(
+                                icon = Icons.Default.Cloud,
+                                title = "Cloudflare WARP",
+                                description = tr(R.string.trames_add_warp_desc),
+                                onClick = {
+                                    showAddMenu = false
+                                    showWarpDialog = true
+                                }
+                            )
+                            AddMenuOption(
+                                icon = Icons.Default.Dns,
+                                title = tr(R.string.trames_add_dns),
+                                description = "DNSTT, NoizDNS, VayDNS, Soar, Slipstream, DoH",
+                                onClick = { addPage = "dns" }
+                            )
+                            AddMenuOption(
+                                icon = Icons.Default.MoreHoriz,
+                                title = tr(R.string.trames_add_other),
+                                description = "SSH, SOCKS5, VLESS" +
+                                    (if (BuildConfig.INCLUDE_NAIVE) ", NaiveProxy" else "") +
+                                    (if (BuildConfig.INCLUDE_TOR) ", Tor" else ""),
+                                onClick = { addPage = "other" }
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                            AddMenuOption(
+                                icon = Icons.Default.Link,
+                                title = tr(R.string.main_screen_chain),
+                                description = tr(R.string.main_screen_chain_multiple_profiles),
+                                onClick = {
+                                    showAddMenu = false
+                                    onNavigateToAddChain()
                                 }
                             )
                         }
                     }
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    AddMenuOption(
-                        icon = Icons.Default.Link,
-                        title = tr(R.string.main_screen_chain),
-                        description = tr(R.string.main_screen_chain_multiple_profiles),
-                        onClick = {
-                            showAddMenu = false
-                            onNavigateToAddChain()
-                        }
-                    )
-                    AddMenuOption(
-                        icon = Icons.Default.FileDownload,
-                        title = tr(R.string.main_screen_import),
-                        description = "",
-                        onClick = {
-                            showAddMenu = false
-                            showImportDialog = true
-                        }
-                    )
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -1733,23 +1757,49 @@ fun MainScreen(
                 showImportDialog = false
                 importText = ""
             },
-            title = { Text(tr(R.string.main_screen_import_profiles_2)) },
+            title = {
+                Text(
+                    when (importKind) {
+                        "link" -> tr(R.string.trames_add_link)
+                        "sub" -> tr(R.string.trames_add_sub)
+                        "awg" -> "AmneziaWG / WireGuard"
+                        else -> tr(R.string.main_screen_import_profiles_2)
+                    }
+                )
+            },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = tr(R.string.main_screen_paste_the_config_below),
+                        text = when (importKind) {
+                            "link" -> tr(R.string.trames_import_hint_link)
+                            "sub" -> tr(R.string.trames_import_hint_sub)
+                            "awg" -> tr(R.string.trames_import_hint_awg)
+                            else -> tr(R.string.trames_import_hint_any)
+                        },
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    importError?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
                     OutlinedTextField(
                         value = importText,
-                        onValueChange = { importText = it },
+                        onValueChange = { importText = it; importError = null },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(120.dp),
-                        placeholder = { Text("vless://…  hy2://…  https://…/sub/…") },
+                        placeholder = {
+                            Text(
+                                when (importKind) {
+                                    "link" -> "vless://…  trojan://…  hysteria2://…"
+                                    "sub" -> "https://panel.example.com/sub/…"
+                                    "awg" -> "[Interface]\nPrivateKey = …   /   vpn://…"
+                                    else -> "vless://…  hy2://…  https://…/sub/…"
+                                }
+                            )
+                        },
                         singleLine = false,
                         maxLines = 5
                     )
@@ -1789,8 +1839,16 @@ fun MainScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (importText.isNotBlank()) {
-                            viewModel.parseImportConfig(importText)
+                        val t = importText.trim()
+                        // Trames: a quick check that the text fits the chosen kind
+                        importError = when (importKind) {
+                            "link" -> if (t.lines().none { app.slipnet.trames.core.ShareLinks.isShareLink(it.trim()) }) tr(R.string.trames_import_not_link) else null
+                            "sub" -> if (!app.slipnet.trames.SubscriptionFetcher.isSubscriptionUrl(t)) tr(R.string.trames_import_not_sub) else null
+                            "awg" -> if (!app.slipnet.trames.core.AwgConf.looksLikeConf(t) && !t.startsWith("vpn://")) tr(R.string.trames_import_not_awg) else null
+                            else -> null
+                        }
+                        if (t.isNotEmpty() && importError == null) {
+                            viewModel.parseImportConfig(t)
                             showImportDialog = false
                             importText = ""
                         }
@@ -2393,6 +2451,16 @@ private fun ConnectFab(
 }
 
 // ── FAB menu option ─────────────────────────────────────────────────────
+
+@Composable
+private fun AddMenuSection(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 2.dp)
+    )
+}
 
 @Composable
 private fun AddMenuOption(

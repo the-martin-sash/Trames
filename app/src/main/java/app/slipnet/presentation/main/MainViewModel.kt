@@ -796,7 +796,8 @@ class MainViewModel @Inject constructor(
                 )
             }
             is ImportResult.Error -> {
-                _uiState.value = _uiState.value.copy(error = result.message)
+                // Trames: say what the importer understands
+                _uiState.value = _uiState.value.copy(error = result.message + "\n\n" + tr(R.string.trames_import_supported))
             }
             ImportResult.NeedsPassword -> {
                 _uiState.value = _uiState.value.copy(pendingEncryptedImport = json)

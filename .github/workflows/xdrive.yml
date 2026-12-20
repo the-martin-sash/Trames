@@ -53,7 +53,7 @@ jobs:
             /tmp/x/xray run -test -c /tmp/$m.json | tail -1
           done
 
-      - name: Traffic over XDRIVE (local storage, then S3 on MinIO)
+      - name: Traffic over XDRIVE (local storage, then S3 on SeaweedFS)
         run: |
           set -u
           DEC=$(cat /tmp/dec); ENC=$(cat /tmp/enc)
@@ -89,14 +89,14 @@ jobs:
           java -cp /tmp/xd.jar XDriveTestKt client local "$ENC" 21080 /tmp/xdl > /tmp/client.json
           run local || fails=$((fails+1))
 
-          docker run -d --name minio --network host -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio server /data --address 127.0.0.1:9000 > /dev/null
-          for i in $(seq 1 30); do curl -fs http://127.0.0.1:9000/minio/health/ready && break; sleep 1; done
-          docker run --rm --network host --entrypoint sh minio/mc -c \
-            "mc alias set m http://127.0.0.1:9000 minioadmin minioadmin >/dev/null && mc mb m/xdrive"
+          # S3-compatible storage: SeaweedFS (MinIO no longer publishes images)
+          docker run -d --name s3 --network host chrislusf/seaweedfs server -s3 -s3.port=9000 -ip=127.0.0.1 -ip.bind=127.0.0.1 > /dev/null
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:9000/ && break; sleep 1; done
+          AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin AWS_DEFAULT_REGION=us-east-1 \
+            aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://xdrive
           server '{"service":"s3","remoteFolder":"tunnel","secrets":["minioadmin","minioadmin"],"s3":{"endpoint":"http://127.0.0.1:9000","region":"us-east-1","bucket":"xdrive"}}'
           java -cp /tmp/xd.jar XDriveTestKt client s3 "$ENC" 21080 http://127.0.0.1:9000 > /tmp/client.json
-          run "s3 (MinIO, economy polling)" || fails=$((fails+1))
+          run "s3 (SeaweedFS, economy polling)" || fails=$((fails+1))
           [ $fails -eq 0 ]
 
       - name: Panel JSON import gives the same working profile

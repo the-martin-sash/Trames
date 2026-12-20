@@ -430,7 +430,7 @@ class MainViewModel @Inject constructor(
 
     // ── Trames: automatic choice ───────────────────────────────────────
 
-    private fun startAuto() {
+    fun startAuto() {
         val pool = _uiState.value.profiles.filter {
             it.id !in _uiState.value.autoExcluded &&
                 (it.tunnelType in app.slipnet.trames.CoreProbe.PROBE_TYPES ||

@@ -34,6 +34,15 @@ object CoreBridge {
     internal const val START_TIMEOUT_MS = 15_000L
     internal val ansi = Regex("\u001B\\[[0-9;]*m")
 
+    /** Routine AmneziaWG chatter that would flood the 500-line in-app log. */
+    private val noise = listOf(
+        "Routine:", "UAPI: Updating", "UAPI: Created", "UAPI: Adding allowedip",
+        "UAPI: Removing all peers", "Sending keepalive packet", "Receiving keepalive packet",
+        "Interface up requested", "UDP bind has been updated"
+    )
+
+    fun isNoise(line: String): Boolean = noise.any { line.contains(it) }
+
     /** The core the VPN is using. */
     private val main = CoreProcess("core", primary = true)
 
@@ -242,7 +251,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                             if (line.isBlank()) continue
                             remember(line)
                             if (readyMarker != null && line.startsWith(readyMarker)) markerSeen.set(true)
-                            if (debug || line.contains("rror") || line.contains("FATAL") ||
+                            if ((debug && !CoreBridge.isNoise(line)) || line.contains("rror") || line.contains("FATAL") ||
                                 line.contains("arning") || line.startsWith("HANDSHAKE") || line.startsWith("READY")
                             ) {
                                 Log.d(TAG, line)

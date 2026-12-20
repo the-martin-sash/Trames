@@ -197,6 +197,7 @@ fun MainScreen(
     // VPN permission flow
     var pendingConnect by remember { mutableStateOf(false) }
     var pendingProfile by remember { mutableStateOf<ServerProfile?>(null) }
+    var pendingAuto by remember { mutableStateOf(false) }
     var pendingChain by remember { mutableStateOf<ProfileChain?>(null) }
 
     // Battery optimization prompt (shown once on first connect)
@@ -245,7 +246,9 @@ fun MainScreen(
         if (result.resultCode == Activity.RESULT_OK && pendingConnect) {
             val chain = pendingChain
             val profile = pendingProfile
-            if (chain != null) {
+            if (pendingAuto) {
+                viewModel.startAuto()
+            } else if (chain != null) {
                 viewModel.connectChain(chain)
             } else if (profile != null) {
                 viewModel.connect(profile)
@@ -254,6 +257,7 @@ fun MainScreen(
             }
         }
         pendingConnect = false
+        pendingAuto = false
         pendingProfile = null
         pendingChain = null
     }
@@ -402,6 +406,30 @@ fun MainScreen(
 
     // Helper to request VPN permission and connect
     fun requestConnectOrToggle() {
+        // Trames: in auto mode (Profiles tab) the button starts / stops automatic choice
+        if (uiState.autoMode && !(selectedTab == 1 && hasChains)) {
+            val state = uiState.connectionState
+            when {
+                uiState.auto.running ||
+                    state is ConnectionState.Connected ||
+                    state is ConnectionState.Connecting ||
+                    state is ConnectionState.Error -> viewModel.disconnect()
+                state is ConnectionState.Disconnecting -> {}
+                activity != null -> {
+                    val vpnIntent = if (uiState.proxyOnlyMode) null else VpnService.prepare(activity)
+                    if (vpnIntent != null) {
+                        pendingConnect = true
+                        pendingAuto = true
+                        pendingProfile = null
+                        pendingChain = null
+                        vpnPermissionLauncher.launch(vpnIntent)
+                    } else {
+                        viewModel.startAuto()
+                    }
+                }
+            }
+            return
+        }
         when (uiState.connectionState) {
             is ConnectionState.Connected,
             is ConnectionState.Connecting,

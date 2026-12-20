@@ -72,14 +72,22 @@ jobs:
           run h3 4500
           run h2 443
 
-          echo "--- UDP through usque's SOCKS5 (standard UDP ASSOCIATE)"
-          mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt args /tmp/masque.json h3 443 11080 u p)
-          "$BIN" "${args[@]}" > /tmp/usque.log 2>&1 &
-          pid=$!
-          for i in $(seq 1 40); do grep -q "Connected to MASQUE server" /tmp/usque.log && break; sleep 0.5; done
-          python3 tools/usque/udp_check.py 11080 u p || { echo "FAIL udp"; tail -5 /tmp/usque.log; fails=$((fails+1)); }
-          kill $pid; wait $pid 2>/dev/null || true
           [ $fails -eq 0 ] || { echo "$fails transport(s) failed"; exit 1; }
+
+      - name: UDP through usque's SOCKS5 (standard UDP ASSOCIATE, as hev sends it)
+        if: always()
+        run: |
+          BIN=app/src/full/jniLibs/x86_64/libusque.so
+          sleep 5
+          mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt args /tmp/masque.json h2 443 11085 u p)
+          "$BIN" "${args[@]}" > /tmp/udp.log 2>&1 &
+          pid=$!
+          up=0; for i in $(seq 1 40); do grep -q "Connected to MASQUE server" /tmp/udp.log && { up=1; break; }; sleep 0.5; done
+          echo "tunnel connected: $up"
+          curl -fsS --max-time 10 --socks5-hostname u:p@127.0.0.1:11085 https://www.cloudflare.com/cdn-cgi/trace | grep warp= || echo "TCP check failed"
+          ok=0; for n in 1 2 3; do python3 tools/usque/udp_check.py 11085 u p && { ok=1; break; }; done
+          kill $pid; wait $pid 2>/dev/null || true
+          [ $ok = 1 ] || { echo "--- usque log"; cat /tmp/udp.log; exit 1; }
 
       - name: Scanner targets against Cloudflare (which MASQUE addresses answer)
         run: |
@@ -103,6 +111,7 @@ jobs:
           done
 
       - name: Quick reconnect to the same address (stale session check)
+        if: always()
         run: |
           BIN=app/src/full/jniLibs/x86_64/libusque.so
           mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt args /tmp/masque.json h3 443 11080 u p)

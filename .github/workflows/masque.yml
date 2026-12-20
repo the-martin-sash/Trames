@@ -1,0 +1,74 @@
+name: MASQUE core
+
+on:
+  push:
+    branches: [ main, 'trames/**' ]
+    paths:
+      - 'tools/usque/**'
+      - 'app/src/main/java/app/slipnet/trames/core/MasqueConf.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/MiniJson.kt'
+      - '.github/workflows/masque.yml'
+  workflow_dispatch:
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+
+      - name: Build usque (all ABIs)
+        run: bash tools/usque/build-core.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Kotlin compiler
+        run: |
+          curl -fsSL -o /tmp/kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q /tmp/kotlinc.zip -d /tmp
+          /tmp/kotlinc/bin/kotlinc -version
+
+      - name: Compile the app's MASQUE code with the test driver
+        run: |
+          C=app/src/main/java/app/slipnet/trames/core
+          /tmp/kotlinc/bin/kotlinc -d /tmp/live.jar -include-runtime \
+            $C/MasqueConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt tools/usque/LiveTest.kt
+
+      - name: Live WARP over MASQUE (HTTP/3 and HTTP/2)
+        run: |
+          set -u
+          BIN=app/src/full/jniLibs/x86_64/libusque.so
+          $BIN version
+          java -cp /tmp/live.jar LiveTestKt register /tmp/masque.json
+          fails=0
+          run() { # transport port
+            local args
+            mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt args /tmp/masque.json "$1" "$2" 11080 u p)
+            "$BIN" "${args[@]}" > /tmp/usque.log 2>&1 &
+            local pid=$!
+            local ok=0
+            for i in $(seq 1 40); do
+              grep -q "Connected to MASQUE server" /tmp/usque.log && { ok=1; break; }
+              sleep 0.5
+            done
+            if [ $ok = 1 ] && body=$(curl -fsS --max-time 20 --socks5-hostname u:p@127.0.0.1:11080 https://www.cloudflare.com/cdn-cgi/trace) \
+               && echo "$body" | grep -Eq 'warp=(on|plus)'; then
+              echo "OK   $1 port $2: $(echo "$body" | grep -E '^(colo|warp)=' | tr '\n' ' ')"
+            else
+              echo "FAIL $1 port $2"; sed 's/^/    /' /tmp/usque.log | tail -15; fails=$((fails+1))
+            fi
+            kill $pid 2>/dev/null; wait $pid 2>/dev/null || true
+            sleep 3
+          }
+          run h3 443
+          run h3 4500
+          run h2 443
+          [ $fails -eq 0 ] || { echo "$fails transport(s) failed"; exit 1; }

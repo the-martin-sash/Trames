@@ -1,0 +1,73 @@
+// Trames CI: live check of WARP over MASQUE with the app's own code
+// (MasqueConf.kt): register a device the way WarpRegistrar does, enroll a
+// MASQUE key, write the profile and print usque arguments for a transport.
+//
+//   register <out.json>                   -> profile text
+//   args <profile.json> <h2|h3> <port> <socksPort> <user> <pass>
+//                                         -> one argument per line
+import app.slipnet.trames.core.LocalSocks
+import app.slipnet.trames.core.MasqueConf
+import app.slipnet.trames.core.MiniJson
+import java.io.File
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.security.SecureRandom
+import java.time.Duration
+import java.util.Base64
+
+private const val API = "https://api.cloudflareclient.com/v0a5641"
+private const val USER_AGENT = "1.1.1.1/6.38.9-5641 (Android 16.0.0)"
+private const val CLIENT_VERSION = "a-6.38.9-5641"
+
+private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build()
+
+private fun call(method: String, url: String, body: String, token: String? = null): String {
+    val b = HttpRequest.newBuilder(URI(url))
+        .timeout(Duration.ofSeconds(30))
+        .header("User-Agent", USER_AGENT)
+        .header("CF-Client-Version", CLIENT_VERSION)
+        .header("Content-Type", "application/json; charset=UTF-8")
+        .method(method, HttpRequest.BodyPublishers.ofString(body))
+    if (token != null) b.header("Authorization", "Bearer $token")
+    val r = http.send(b.build(), HttpResponse.BodyHandlers.ofString())
+    if (r.statusCode() != 200) error("$method $url -> HTTP ${r.statusCode()}: ${r.body().take(300)}")
+    return r.body()
+}
+
+fun main(args: Array<String>) {
+    when (args[0]) {
+        "register" -> {
+            val wg = Base64.getEncoder().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
+            val reg = call(
+                "POST", "$API/reg",
+                MiniJson.write(
+                    linkedMapOf(
+                        "fcm_token" to "", "install_id" to "", "key" to wg, "locale" to "en_US",
+                        "model" to "Pixel", "tos" to java.time.OffsetDateTime.now().toString(),
+                        "serial_number" to "", "os_version" to "16", "key_type" to "curve25519", "tunnel_type" to "wireguard"
+                    )
+                )
+            )
+            val root = MiniJson.parseObject(reg)!!
+            val id = root["id"] as String
+            val token = root["token"] as String
+            val key = MasqueConf.newDeviceKey()
+            val answer = call("PATCH", "$API/reg/$id", MasqueConf.enrollBody(key.publicKeyBase64, null), token)
+            val text = MasqueConf.fromEnrollAnswer(answer, key, token)
+            File(args[1]).writeText(text)
+            val c = MasqueConf.parse(text)
+            println("registered: h3 ${c.endpoint}, v6 ${c.endpointV6}, tunnel ${c.ipv4} / ${c.ipv6}")
+        }
+        "args" -> {
+            val c = MasqueConf.parse(File(args[1]).readText())
+            val text = c.withSettings(http2 = args[2] == "h2", sni = "", port = args[3].toInt(), useIpv6 = false)
+            File(args[1]).writeText(text)
+            val c2 = MasqueConf.parse(text)
+            System.err.println("${c2.label} -> ${c2.endpoint}")
+            c2.socksArgs(args[1], LocalSocks("127.0.0.1", args[4].toInt(), args[5], args[6]), listOf("1.1.1.1", "1.0.0.1"))
+                .forEach { println(it) }
+        }
+    }
+}

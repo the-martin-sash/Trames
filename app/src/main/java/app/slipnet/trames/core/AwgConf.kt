@@ -126,6 +126,41 @@ data class AwgConf(
         return lines.joinToString("\n")
     }
 
+    /**
+     * The config text with its client-side obfuscation replaced: existing
+     * Jc/Jmin/Jmax/I1–I5 lines go, the [values] (blank = absent) are written
+     * at the end of [Interface]. Keys, addresses, S/H and the peer stay.
+     */
+    fun withObfuscation(text: String, values: Map<String, String>): String {
+        val owned = values.keys.map { it.lowercase() }.toSet()
+        val lines = text.lines().toMutableList()
+        var section = ""
+        var insertAt = -1
+        val out = ArrayList<String>()
+        for (line in lines) {
+            val t = line.trim()
+            if (t.startsWith("[") && t.endsWith("]")) {
+                if (section == "[interface]" && insertAt < 0) insertAt = trimBlankTail(out)
+                section = t.lowercase()
+            }
+            if (section == "[interface]" && t.contains('=') &&
+                t.substringBefore('=').trim().lowercase() in owned
+            ) continue
+            out.add(line)
+        }
+        if (insertAt < 0) insertAt = trimBlankTail(out)
+        val add = values.filterValues { it.isNotBlank() }.map { (k, v) -> "$k = $v" }
+        out.addAll(insertAt, add)
+        return out.joinToString("\n")
+    }
+
+    /** Index after the last non-blank line of [out] (blank separators stay after it). */
+    private fun trimBlankTail(out: List<String>): Int {
+        var i = out.size
+        while (i > 0 && out[i - 1].isBlank()) i--
+        return i
+    }
+
     companion object {
         /** wg-quick key (lowercase) -> UAPI key. */
         private val AWG_KEYS = mapOf(
@@ -327,8 +362,6 @@ data class AwgConf(
     }
 }
 
-enum class WarpMask { QUIC, STRONG, LIGHT }
-
 /** Cloudflare WARP addresses and ports (after vernette/warpscout, MIT). */
 object WarpEndpoints {
     val V4_PREFIXES = listOf(
@@ -346,21 +379,6 @@ object WarpEndpoints {
     const val DEFAULT_PEER_PUBLIC_KEY = "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
     const val DEFAULT_ENDPOINT_HOST = "engage.cloudflareclient.com"
     const val DEFAULT_ENDPOINT_PORT = 2408
-    /** Light obfuscation: a few small junk packets and a DNS-like I1 (after warpscout). */
-    private const val DNS_LIKE_I1 =
-        "<r 2><b 0x858000010001000000000669636c6f756403636f6d0000010001c00c000100010000105a00044d583737>"
-
-    /**
-     * Client-side obfuscation presets WARP tolerates (it ignores junk and
-     * signature packets; S/H/header protection would need its server).
-     * QUIC and STRONG send a real QUIC Initial for [sni] before each handshake.
-     */
-    fun obfuscation(mask: WarpMask, sni: String = QuicInitial.DEFAULT_SNI): LinkedHashMap<String, String> = when (mask) {
-        WarpMask.QUIC -> linkedMapOf("Jc" to "9", "Jmin" to "248", "Jmax" to "489", "I1" to QuicInitial.signature(sni))
-        WarpMask.STRONG -> linkedMapOf("Jc" to "120", "Jmin" to "23", "Jmax" to "911", "I1" to QuicInitial.signature(sni))
-        WarpMask.LIGHT -> linkedMapOf("Jc" to "4", "Jmin" to "40", "Jmax" to "70", "I1" to DNS_LIKE_I1)
-    }
-
     /** WARP's anycast IPv6 address (AAAA of engage.cloudflareclient.com). */
     const val DEFAULT_ENDPOINT_V6 = "2606:4700:d0::a29f:c001"
 

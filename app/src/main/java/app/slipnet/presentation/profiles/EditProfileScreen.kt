@@ -3979,8 +3979,48 @@ private fun CoreLinkEditor(
                 }
             }
         }
+        if (parsedAwg != null) {
+            ObfuscationSection(viewModel = viewModel)
+        }
         if (parsedAwg != null && parsedAwg.isWarp) {
             WarpScannerSection(uiState = uiState, viewModel = viewModel)
         }
+    }
+}
+
+/** Trames: regenerate the AmneziaWG profile's junk and signature packets. */
+@Composable
+private fun ObfuscationSection(viewModel: EditProfileViewModel) {
+    var open by remember { mutableStateOf(false) }
+    var choice by remember { mutableStateOf(app.slipnet.trames.core.Obfuscation()) }
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(tr(R.string.trames_cps_generate))
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(tr(R.string.trames_cps_generate)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(tr(R.string.trames_cps_generate_explain), style = MaterialTheme.typography.bodyMedium)
+                    app.slipnet.presentation.common.ObfuscationPicker(value = choice, onChange = { choice = it })
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = app.slipnet.presentation.common.obfuscationValid(choice),
+                    onClick = {
+                        viewModel.applyObfuscation(choice)
+                        open = false
+                    }
+                ) { Text(tr(R.string.trames_cps_apply)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { open = false }) { Text(tr(R.string.main_screen_cancel)) }
+            }
+        )
     }
 }

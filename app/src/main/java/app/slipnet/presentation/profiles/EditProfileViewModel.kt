@@ -610,6 +610,14 @@ class EditProfileViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(shareLink = conf.withEndpoint(text, host, port), shareLinkError = null)
     }
 
+    /** Trames: replace the AmneziaWG profile's junk and signature packets. */
+    fun applyObfuscation(o: app.slipnet.trames.core.Obfuscation) {
+        val text = _uiState.value.shareLink
+        val conf = app.slipnet.trames.core.AwgConf.parseOrNull(text) ?: return
+        val values = app.slipnet.trames.core.CpsGen.generate(o)
+        _uiState.value = _uiState.value.copy(shareLink = conf.withObfuscation(text, values), shareLinkError = null)
+    }
+
     private fun saveCoreProfile() {
         if (_uiState.value.isAwg) {
             saveAwgProfile()

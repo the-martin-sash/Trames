@@ -21,6 +21,8 @@ marker='		log.Println("Connected to MASQUE server")'
 test "$(grep -cxF "$marker" api/tunnel.go)" = 1
 perl -0pi -e 's/(\t\tlog\.Println\("Connected to MASQUE server"\)\n)/$1\t\tsetActiveClose(func() { _ = ipConn.Close(); closeConn() })\n/' api/tunnel.go
 test "$(grep -c 'setActiveClose(func()' api/tunnel.go)" = 1
+perl -0pi -e 's/(\n(\t+)TunNet:     tunNet,\n)/$1$2ListenUDP:  tramesListenUDP(tunNet, localAddresses),\n/' cmd/socks.go
+test "$(grep -c 'tramesListenUDP(tunNet, localAddresses)' cmd/socks.go)" = 1
 gofmt -l api cmd | (! grep .)
 export GOTOOLCHAIN=auto GOFLAGS=-mod=readonly
 go mod download

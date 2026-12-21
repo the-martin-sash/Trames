@@ -33,21 +33,9 @@ object XrayConfig {
     ): String {
         require(link.protocol.usesXray) { "Not an Xray link" }
         if (link.network == XDrive.NETWORK) XDrive.problem(link)?.let { throw IllegalArgumentException("XDRIVE: $it") }
-        val inbound = linkedMapOf<String, Any?>(
-            "tag" to "socks-in",
-            "listen" to socks.host,
-            "port" to socks.port,
-            "protocol" to "socks",
-            "settings" to linkedMapOf<String, Any?>(
-                "auth" to if (socks.hasAuth) "password" else "noauth",
-                "udp" to true
-            ).apply {
-                if (socks.hasAuth) put("accounts", listOf(mapOf("user" to socks.username, "pass" to socks.password)))
-            }
-        )
         val config = linkedMapOf<String, Any?>(
             "log" to mapOf("loglevel" to logLevel),
-            "inbounds" to listOf(inbound),
+            "inbounds" to listOf(socksInbound(socks)),
             "outbounds" to listOfNotNull(
                 outbound(link, serverAddress).let { ob ->
                     if (upstream == null) ob
@@ -97,6 +85,66 @@ object XrayConfig {
         )
         return MiniJson.write(config, "  ")
     }
+
+    /**
+     * WARP over MASQUE in Xray's own client. Used behind a previous chain layer
+     * ([upstream]): usque can't dial through a proxy. The account, transport,
+     * SNI, port and key exchange come from the same profile usque uses; the
+     * server is checked by the public key in it.
+     */
+    fun masque(conf: MasqueConf, socks: LocalSocks, dns: List<String>, logLevel: String = "warning", upstream: LocalSocks? = null): String {
+        val tls = linkedMapOf<String, Any?>(
+            "serverName" to conf.sni.ifEmpty { MasqueConf.DEFAULT_SNI },
+            "alpn" to listOf(if (conf.http2) "h2" else "h3")
+        )
+        if (conf.classicKex) tls["curvePreferences"] = listOf("CurveP256")
+        val stream = linkedMapOf<String, Any?>(
+            "network" to "masque",
+            "security" to "tls",
+            "tlsSettings" to tls,
+            "masqueSettings" to linkedMapOf(
+                "warp" to linkedMapOf(
+                    "privateKey" to conf.privateKey,
+                    "publicKey" to conf.endpointPubKey,
+                    "address" to listOf(conf.ipv4, conf.ipv6).filter { it.isNotEmpty() }
+                ),
+                // One tunnel, never rotated: Xray's default opens a second one
+                // every 30-50 minutes, two sessions of one WARP device
+                "xmux" to mapOf("maxConnections" to 1)
+            )
+        )
+        if (upstream != null) stream["sockopt"] = mapOf("dialerProxy" to "upstream")
+        val config = linkedMapOf<String, Any?>(
+            "log" to mapOf("loglevel" to logLevel),
+            "inbounds" to listOf(socksInbound(socks)),
+            "outbounds" to listOfNotNull(
+                linkedMapOf(
+                    "tag" to "proxy",
+                    "protocol" to "masque",
+                    "settings" to linkedMapOf<String, Any?>("address" to conf.endpointHost, "port" to conf.port).apply {
+                        val servers = dns.filter { CoreLink.isIpLiteral(it) }
+                        if (servers.isNotEmpty()) put("remoteDNS", servers)
+                    },
+                    "streamSettings" to stream
+                ),
+                upstream?.let { upstreamOutbound(it) }
+            )
+        )
+        return MiniJson.write(config, "  ")
+    }
+
+    private fun socksInbound(socks: LocalSocks): Map<String, Any?> = linkedMapOf(
+        "tag" to "socks-in",
+        "listen" to socks.host,
+        "port" to socks.port,
+        "protocol" to "socks",
+        "settings" to linkedMapOf<String, Any?>(
+            "auth" to if (socks.hasAuth) "password" else "noauth",
+            "udp" to true
+        ).apply {
+            if (socks.hasAuth) put("accounts", listOf(mapOf("user" to socks.username, "pass" to socks.password)))
+        }
+    )
 
     /** The previous chain layer's SOCKS5. */
     private fun upstreamOutbound(up: LocalSocks): Map<String, Any?> = linkedMapOf(

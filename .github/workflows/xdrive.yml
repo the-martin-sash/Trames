@@ -37,7 +37,7 @@ jobs:
           unzip -q /tmp/kotlinc.zip -d /tmp
           C=app/src/main/java/app/slipnet/trames/core
           /tmp/kotlinc/bin/kotlinc -d /tmp/xd.jar -include-runtime \
-            $C/XDrive.kt $C/ShareLinks.kt $C/MiniJson.kt $C/CoreConfigs.kt tools/xdrive/XDriveTest.kt
+            $C/XDrive.kt $C/ShareLinks.kt $C/MiniJson.kt $C/MasqueConf.kt $C/CoreConfigs.kt tools/xdrive/XDriveTest.kt
 
       - name: Keys
         run: |

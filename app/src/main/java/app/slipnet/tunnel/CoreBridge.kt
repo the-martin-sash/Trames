@@ -65,8 +65,8 @@ object CoreBridge {
 
     fun startMasque(
         context: Context, conf: MasqueConf, configText: String, socks: LocalSocks, dns: List<String>,
-        debug: Boolean = false, startTimeoutMs: Long = START_TIMEOUT_MS
-    ) = main.startMasque(context, conf, configText, socks, dns, debug, startTimeoutMs)
+        debug: Boolean = false, startTimeoutMs: Long = START_TIMEOUT_MS, upstream: LocalSocks? = null
+    ) = main.startMasque(context, conf, configText, socks, dns, debug, startTimeoutMs, upstream)
 
     fun stop() = main.stop()
     fun isRunning(): Boolean = main.isRunning()
@@ -285,13 +285,27 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         socks: LocalSocks,
         dns: List<String>,
         debug: Boolean = false,
-        startTimeoutMs: Long = CoreBridge.START_TIMEOUT_MS
+        startTimeoutMs: Long = CoreBridge.START_TIMEOUT_MS,
+        upstream: LocalSocks? = null
     ): Result<Unit> {
         stop()
         conf.problem()?.let {
             return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_masque_endpoint)))
         }
-        Log.i(TAG, "Starting MASQUE: ${conf.label} -> ${conf.endpoint}${if (conf.sni.isNotEmpty()) " SNI " + conf.sni else ""}, SOCKS ${socks.host}:${socks.port}")
+        Log.i(TAG, "Starting MASQUE: ${conf.label} -> ${conf.endpoint}${if (conf.sni.isNotEmpty()) " SNI " + conf.sni else ""}, SOCKS ${socks.host}:${socks.port}${if (upstream != null) ", through the previous layer (Xray)" else ""}")
+        // Behind a previous chain layer: Xray's MASQUE client, it can dial
+        // through a proxy. It connects on the first request.
+        if (upstream != null) return launch(
+            context = context,
+            coreName = conf.label,
+            binaryName = CoreBridge.XRAY_BINARY,
+            configName = "masque-xray.json",
+            config = XrayConfig.masque(conf, socks, dns, if (debug) "info" else "warning", upstream),
+            args = { path -> listOf("run", "-c", path) },
+            socks = socks,
+            readyMarker = null,
+            debug = debug
+        )
         return launch(
             context = context,
             coreName = conf.label,

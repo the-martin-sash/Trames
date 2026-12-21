@@ -1,6 +1,7 @@
 package app.slipnet.domain.model
 
 import app.slipnet.R
+import app.slipnet.trames.core.MasqueConf
 import app.slipnet.trames.core.ShareLinks
 import app.slipnet.util.tr
 
@@ -48,9 +49,10 @@ object ChainValidation {
     /** Trames: layers whose own connection is UDP, so the previous layer must relay UDP. */
     val NEEDS_UDP = setOf(TunnelType.AMNEZIAWG, TunnelType.HYSTERIA2)
 
-    /** [NEEDS_UDP] types, and Xray links on mKCP or XHTTP over HTTP/3. */
+    /** [NEEDS_UDP] types, Xray links on mKCP or XHTTP over HTTP/3, MASQUE over HTTP/3. */
     fun needsUdp(p: ServerProfile): Boolean = p.tunnelType in NEEDS_UDP ||
-        p.tunnelType == TunnelType.XRAY && ShareLinks.parseOrNull(p.shareLink)?.dialsUdp == true
+        p.tunnelType == TunnelType.XRAY && ShareLinks.parseOrNull(p.shareLink)?.dialsUdp == true ||
+        p.tunnelType == TunnelType.MASQUE && MasqueConf.parseOrNull(p.shareLink)?.http2 != true
 
     /** Tunnel types that can serve as an intermediate (non-final) layer. */
     val CAN_BE_INTERMEDIATE = setOf(
@@ -109,7 +111,8 @@ object ChainValidation {
         // Trames: Xray dials its server through the previous SOCKS5 (dialerProxy);
         // AmneziaWG sends its UDP through it; Hysteria 2's QUIC goes through
         // it via a local Xray UDP relay (both checked for UDP support in validate).
-        TunnelType.XRAY, TunnelType.AMNEZIAWG, TunnelType.HYSTERIA2 -> input == LayerOutput.SOCKS5
+        // WARP MASQUE runs in usque as layer 1 and in Xray behind another layer.
+        TunnelType.XRAY, TunnelType.AMNEZIAWG, TunnelType.HYSTERIA2, TunnelType.MASQUE -> input == LayerOutput.SOCKS5
         else -> false
     }
 
@@ -166,6 +169,9 @@ object ChainValidation {
             }
         }
 
+        // Trames: one WARP MASQUE per chain
+        if (profiles.count { it.tunnelType == TunnelType.MASQUE } > 1) return tr(R.string.trames_err_masque_chain)
+
         // Check intermediate layers can provide output
         for (i in 0 until profiles.size - 1) {
             val p = profiles[i]
@@ -177,12 +183,13 @@ object ChainValidation {
 
             // Check next layer can consume this output
             val next = profiles[i + 1]
-            // Trames: WARP MASQUE dials Cloudflare itself, only as layer 1
-            if (next.tunnelType == TunnelType.MASQUE) return tr(R.string.trames_err_masque_chain)
             if (!canConsumeInput(next.tunnelType, output)) {
                 return tr(R.string.trames_chain_through, next.name, next.tunnelType.displayName, p.name, p.tunnelType.displayName)
             }
             if (needsUdp(next) && p.tunnelType !in RELAYS_UDP) {
+                if (next.tunnelType == TunnelType.MASQUE) {
+                    return tr(R.string.trames_chain_masque_udp, next.name, p.name, p.tunnelType.displayName)
+                }
                 return tr(R.string.trames_chain_udp, next.name, next.tunnelType.displayName, p.name, p.tunnelType.displayName)
             }
         }

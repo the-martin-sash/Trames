@@ -130,7 +130,7 @@
     <string name="trames_err_masque_endpoint">Нет адреса Cloudflare для этого транспорта (для IPv6 по HTTP/2 его нужно вписать в конфиг)</string>
     <string name="trames_err_masque_timeout">Сервер MASQUE Cloudflare не ответил: похоже, соединение блокируют. Попробуйте HTTP/2, другой SNI или порт. Иногда помогает выключить и снова включить мобильные данные</string>
     <string name="trames_err_masque_refused">Cloudflare отказал в туннеле MASQUE (%1$s)</string>
-    <string name="trames_err_masque_chain">WARP MASQUE может быть только первым слоем цепочки</string>
+    <string name="trames_err_masque_chain">В цепочке может быть только один слой WARP MASQUE</string>
     <string name="trames_masque_config">Конфиг WARP MASQUE (usque)</string>
     <string name="trames_masque_config_hint">Ключи и адреса устройства WARP. Настройки ниже меняют только подключение</string>
     <string name="trames_masque_settings">Подключение</string>
@@ -236,4 +236,5 @@
     <string name="trames_chain_through">%1$s (%2$s) не может подключаться через %3$s (%4$s)</string>
     <string name="trames_chain_udp">%1$s (%2$s) нужен UDP, а %3$s (%4$s) его не пропускает. Поставьте перед ним Xray, Hysteria 2, AmneziaWG или WARP MASQUE</string>
     <string name="trames_chain_final">%1$s: %2$s не может быть последним слоем</string>
+    <string name="trames_chain_masque_udp">%1$s: WARP MASQUE по HTTP/3 нужен UDP, а %2$s (%3$s) его не пропускает. Переключите профиль WARP на HTTP/2 или поставьте перед ним слой с UDP</string>
 </resources>

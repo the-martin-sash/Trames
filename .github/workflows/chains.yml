@@ -9,6 +9,7 @@ on:
       - 'tools/cores/fetch-cores.sh'
       - 'app/src/main/java/app/slipnet/trames/core/CoreConfigs.kt'
       - 'app/src/main/java/app/slipnet/trames/core/ShareLinks.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/MasqueConf.kt'
       - '.github/workflows/chains.yml'
   workflow_dispatch:
 
@@ -64,12 +65,19 @@ jobs:
             /tmp/xray-next run -test -c /tmp/$m.json | tail -n 1
           done
 
-      - name: Build usque
-        if: always()
-        run: bash tools/usque/build-core.sh
-
-      - name: usque and Xray's MASQUE client on real WARP
+      - name: WARP MASQUE as the second layer on real WARP
         if: always()
         run: |
+          HV=$(sed -n 's/^HYSTERIA_VERSION="\(.*\)"/\1/p' tools/cores/fetch-cores.sh)
+          curl -fsSL --retry 3 -o /tmp/hysteria "https://github.com/apernet/hysteria/releases/download/${HV/\//%2F}/hysteria-linux-amd64"
+          chmod +x /tmp/hysteria
           java -cp /tmp/live.jar LiveTestKt register /tmp/masque.json
+          /tmp/xray-next run -test -c <(java -cp /tmp/live.jar LiveTestKt xraymasque /tmp/masque.json h3 11400 11480) -format json | tail -n 1
+          python3 tools/chains/masque_second.py /tmp/x/xray /tmp/hysteria /tmp/live.jar /tmp/masque.json
+
+      # 15 minutes; run by hand when a core changes
+      - name: Compare usque and Xray's MASQUE client
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          bash tools/usque/build-core.sh
           python3 tools/chains/masque_compare.py app/src/full/jniLibs/x86_64/libusque.so /tmp/x/xray /tmp/live.jar /tmp/masque.json

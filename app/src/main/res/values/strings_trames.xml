@@ -130,7 +130,7 @@
     <string name="trames_err_masque_endpoint">No Cloudflare address for this transport (IPv6 over HTTP/2 needs one entered in the config)</string>
     <string name="trames_err_masque_timeout">Cloudflare\'s MASQUE server did not answer: the connection is probably blocked. Try HTTP/2, another SNI or port. Turning mobile data off and on again sometimes helps</string>
     <string name="trames_err_masque_refused">Cloudflare refused the MASQUE tunnel (%1$s)</string>
-    <string name="trames_err_masque_chain">WARP MASQUE can only be the first layer of a chain</string>
+    <string name="trames_err_masque_chain">A chain can have only one WARP MASQUE layer</string>
     <string name="trames_masque_config">WARP MASQUE config (usque)</string>
     <string name="trames_masque_config_hint">Keys and addresses of the WARP device. Settings below change only the connection</string>
     <string name="trames_masque_settings">Connection</string>
@@ -236,4 +236,5 @@
     <string name="trames_chain_through">%1$s (%2$s) can\'t connect through %3$s (%4$s)</string>
     <string name="trames_chain_udp">%1$s (%2$s) needs UDP, which %3$s (%4$s) doesn\'t pass; put Xray, Hysteria 2, AmneziaWG or WARP MASQUE before it</string>
     <string name="trames_chain_final">%1$s: %2$s can\'t be the last layer</string>
+    <string name="trames_chain_masque_udp">%1$s: WARP MASQUE over HTTP/3 needs UDP, which %2$s (%3$s) doesn\'t pass. Switch the WARP profile to HTTP/2 or put a layer with UDP before it</string>
 </resources>

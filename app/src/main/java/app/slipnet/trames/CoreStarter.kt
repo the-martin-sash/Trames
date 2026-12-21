@@ -1,7 +1,6 @@
 package app.slipnet.trames
 
 import android.content.Context
-import app.slipnet.R
 import app.slipnet.domain.model.ServerProfile
 import app.slipnet.domain.model.TunnelType
 import app.slipnet.trames.core.AwgConf
@@ -10,7 +9,6 @@ import app.slipnet.trames.core.MasqueConf
 import app.slipnet.trames.core.ShareLinks
 import app.slipnet.tunnel.CoreBridge
 import app.slipnet.tunnel.CoreProcess
-import app.slipnet.util.tr
 
 /**
  * Trames: starts the right external core for a profile — the VPN's own core
@@ -56,12 +54,10 @@ object CoreStarter {
             val conf = MasqueConf.parseOrNull(profile.shareLink)
             when {
                 conf == null -> Result.failure(Exception("Bad MASQUE config"))
-                // usque has no way to send its connection through another proxy
-                upstream != null -> Result.failure(Exception(tr(R.string.trames_err_masque_chain)))
                 // usque retries a stalled handshake itself after ~5 s of silence:
                 // leave room for that second attempt
-                else -> process?.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, masqueStartMs)
-                    ?: CoreBridge.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, masqueStartMs)
+                else -> process?.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, masqueStartMs, upstream)
+                    ?: CoreBridge.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, masqueStartMs, upstream)
             }
         }
         else -> {

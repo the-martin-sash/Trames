@@ -129,7 +129,7 @@
     <string name="trames_cps_generate_explain">Replaces Jc/Jmin/Jmax and I1–I5 in the config. Keys, addresses, S1–S4/H1–H4 and the server stay. These packets are sent only by the phone, so they work with any server, WARP included. Save the profile afterwards.</string>
     <string name="trames_cps_apply">Replace</string>
     <string name="trames_err_masque_endpoint">No Cloudflare address for this transport (IPv6 over HTTP/2 needs one entered in the config)</string>
-    <string name="trames_err_masque_timeout">Cloudflare\'s MASQUE server did not answer: the connection is probably blocked. Try HTTP/2, another SNI or port</string>
+    <string name="trames_err_masque_timeout">Cloudflare\'s MASQUE server did not answer: the connection is probably blocked. Try HTTP/2, another SNI or port. Turning mobile data off and on again sometimes helps</string>
     <string name="trames_err_masque_refused">Cloudflare refused the MASQUE tunnel (%1$s)</string>
     <string name="trames_err_masque_chain">WARP MASQUE can only be the first layer of a chain</string>
     <string name="trames_masque_config">WARP MASQUE config (usque)</string>

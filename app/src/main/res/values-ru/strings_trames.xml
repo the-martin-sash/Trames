@@ -129,7 +129,7 @@
     <string name="trames_cps_generate_explain">Заменяет в конфиге Jc/Jmin/Jmax и I1–I5. Ключи, адреса, S1–S4/H1–H4 и сервер остаются. Эти пакеты отправляет только телефон, поэтому они работают с любым сервером, в том числе WARP. После замены сохраните профиль.</string>
     <string name="trames_cps_apply">Заменить</string>
     <string name="trames_err_masque_endpoint">Нет адреса Cloudflare для этого транспорта (для IPv6 по HTTP/2 его нужно вписать в конфиг)</string>
-    <string name="trames_err_masque_timeout">Сервер MASQUE Cloudflare не ответил: похоже, соединение блокируют. Попробуйте HTTP/2, другой SNI или порт</string>
+    <string name="trames_err_masque_timeout">Сервер MASQUE Cloudflare не ответил: похоже, соединение блокируют. Попробуйте HTTP/2, другой SNI или порт. Иногда помогает выключить и снова включить мобильные данные</string>
     <string name="trames_err_masque_refused">Cloudflare отказал в туннеле MASQUE (%1$s)</string>
     <string name="trames_err_masque_chain">WARP MASQUE может быть только первым слоем цепочки</string>
     <string name="trames_masque_config">Конфиг WARP MASQUE (usque)</string>

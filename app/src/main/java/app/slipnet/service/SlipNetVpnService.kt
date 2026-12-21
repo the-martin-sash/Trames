@@ -101,6 +101,16 @@ class SlipNetVpnService : VpnService() {
 
         // Auto-reconnect settings
         private const val AUTO_RECONNECT_MAX_RETRIES = 5
+        // Trames: a MASQUE start that falls back waits this long per variant
+        private const val MASQUE_FALLBACK_START_MS = 12_000L
+        // Trames: MASQUE keeps trying for about ten minutes - an operator's
+        // block on Cloudflare often lifts by itself (or after the user toggles
+        // mobile data), and giving up after 15 s left the phone without VPN.
+        private const val AUTO_RECONNECT_MAX_RETRIES_MASQUE = 12
+        private val AUTO_RECONNECT_DELAYS_MS_MASQUE = longArrayOf(3000, 5000, 10000, 20000, 30000, 60000)
+        // Trames: after a live check proves an idle tunnel works, the next one
+        // comes after about five minutes of silence.
+        private const val IDLE_RECHECK_SECONDS = 270L
         private val AUTO_RECONNECT_DELAYS_MS = longArrayOf(3000, 3000, 3000, 3000, 3000)
 
         // Seamless reconnect: try restarting just the proxy (keeping TUN + tun2socks alive)
@@ -166,6 +176,9 @@ class SlipNetVpnService : VpnService() {
     private var isAutoReconnecting = false
     private var autoReconnectJob: Job? = null
     private var autoReconnectAttempt = 0
+    // Trames: the tunnel type the auto-reconnect run started with - a failed
+    // attempt may leave currentTunnelType reset.
+    private var autoReconnectTunnelType: TunnelType? = null
     private var connectionWasSuccessful = false
 
     // Boot-triggered retry state (network may not be ready after device boot)
@@ -593,7 +606,7 @@ class SlipNetVpnService : VpnService() {
                 // If this was an auto-reconnect attempt and we can still retry, re-enter the retry loop
                 val autoReconnectEnabled = try { preferencesDataStore.autoReconnect.first() } catch (_: Exception) { false }
                 if (autoReconnectEnabled && connectionWasSuccessful && !isUserInitiatedDisconnect
-                    && autoReconnectAttempt < AUTO_RECONNECT_MAX_RETRIES) {
+                    && autoReconnectAttempt < maxAutoReconnects()) {
                     handleTunnelFailure("reconnect failed: ${e.message}")
                 } else {
                     connectionManager.onVpnError(e.message ?: "Unknown error")
@@ -3451,6 +3464,32 @@ class SlipNetVpnService : VpnService() {
      * login (VPN mode), so other apps on the phone can't use the tunnel or learn
      * the server's address through it.
      */
+    /**
+     * Trames: MASQUE variants to try when the profile's own endpoint does not
+     * connect - port 443, port 8443 (the two that passed on Russian mobile
+     * networks), then HTTP/2 over TCP on 443. Same keys, SNI and key exchange.
+     */
+    private fun masqueFallbacks(
+        profile: app.slipnet.domain.model.ServerProfile
+    ): List<Pair<String, app.slipnet.domain.model.ServerProfile>> {
+        val m = app.slipnet.trames.core.MasqueConf.parseOrNull(profile.shareLink) ?: return emptyList()
+        val out = ArrayList<Pair<String, app.slipnet.domain.model.ServerProfile>>()
+        val seen = HashSet<String>()
+        seen.add((if (m.http2) "h2:" else "h3:") + m.port)
+        fun add(http2: Boolean, port: Int) {
+            val key = (if (http2) "h2:" else "h3:") + port
+            if (!seen.add(key)) return
+            val text = m.withSettings(http2, m.sni, port, useIpv6 = m.useIpv6 && !http2, classicKex = m.classicKex)
+            val v = app.slipnet.trames.core.MasqueConf.parseOrNull(text) ?: return
+            if (v.problem() != null) return
+            out.add((if (http2) "HTTP/2" else "HTTP/3") + " on " + v.endpoint to profile.copy(shareLink = text))
+        }
+        add(false, 443)
+        add(false, 8443)
+        add(true, 443)
+        return out
+    }
+
     private suspend fun startCoreProxy(profile: app.slipnet.domain.model.ServerProfile): Result<Unit> {
         val proxyPort = preferencesDataStore.proxyListenPort.first()
         val proxyHost = preferencesDataStore.proxyListenAddress.first()
@@ -3465,6 +3504,9 @@ class SlipNetVpnService : VpnService() {
         val ipPref = preferencesDataStore.tramesServerIp.first()
         val socks = app.slipnet.trames.core.LocalSocks(proxyHost, proxyPort, user, pass)
         return withContext(Dispatchers.IO) {
+            // The profile that actually connected: a MASQUE fall back below may
+            // swap it for this session (the saved profile stays as it is).
+            var active = profile
             var started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref)
             if (started.isFailure && profile.tunnelType == TunnelType.MASQUE) {
                 // The handshake with Cloudflare can stall on some networks. A
@@ -3481,6 +3523,27 @@ class SlipNetVpnService : VpnService() {
                 CoreBridge.stop()
                 Thread.sleep(1_000)
                 started = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, retry, socks, debug, ipPref)
+                if (started.isSuccess) active = retry
+                // Still nothing: the operator may be blocking this port or QUIC
+                // itself for a while. Try the ports that pass most often, then
+                // HTTP/2 over TCP - for this session only, with a shorter wait.
+                if (started.isFailure) {
+                    for ((label, variant) in masqueFallbacks(retry)) {
+                        if (isUserInitiatedDisconnect) break
+                        Log.w(TAG, "MASQUE: trying $label for this session")
+                        CoreBridge.stop()
+                        Thread.sleep(500)
+                        started = app.slipnet.trames.CoreStarter.start(
+                            this@SlipNetVpnService, variant, socks, debug, ipPref,
+                            masqueStartMs = MASQUE_FALLBACK_START_MS
+                        )
+                        if (started.isSuccess) {
+                            Log.i(TAG, "MASQUE: connected with $label (the saved profile is unchanged)")
+                            active = variant
+                            break
+                        }
+                    }
+                }
             }
             if (started.isFailure) return@withContext started
 
@@ -3501,7 +3564,7 @@ class SlipNetVpnService : VpnService() {
                 Log.w(TAG, "MASQUE: tunnel up but no traffic (${first.error}); reconnecting once")
                 CoreBridge.stop()
                 Thread.sleep(2_000)
-                val again = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, profile, socks, debug, ipPref)
+                val again = app.slipnet.trames.CoreStarter.start(this@SlipNetVpnService, active, socks, debug, ipPref)
                 if (again.isFailure) return@withContext again
                 first = trafficPasses()
             }
@@ -3878,6 +3941,7 @@ class SlipNetVpnService : VpnService() {
         // Mark connection as successful for auto-reconnect eligibility
         connectionWasSuccessful = true
         autoReconnectAttempt = 0
+        autoReconnectTunnelType = null
         vpnRepository.setAutoReconnect(false)
         connectionEstablishedAt = System.currentTimeMillis()
 
@@ -4405,7 +4469,18 @@ class SlipNetVpnService : VpnService() {
                         Log.i(TAG, "Proxy unhealthy after Doze — reconnecting")
                         debouncedReconnect("doze mode exit")
                     } else {
-                        Log.d(TAG, "Proxy healthy after Doze — no reconnect needed")
+                        // Trames: for core tunnels "healthy" only meant the local
+                        // port is open - ask the tunnel itself.
+                        serviceScope.launch {
+                            when (coreTunnelAnswers()) {
+                                false -> {
+                                    Log.i(TAG, "Tunnel does not answer after Doze — reconnecting")
+                                    debouncedReconnect("doze mode exit: tunnel not answering")
+                                }
+                                true -> Log.d(TAG, "Tunnel answers after Doze — no reconnect needed")
+                                null -> Log.d(TAG, "Proxy healthy after Doze — no reconnect needed")
+                            }
+                        }
                     }
                 }
             }
@@ -5531,6 +5606,29 @@ class SlipNetVpnService : VpnService() {
      * Check if the current proxy is healthy.
      * When SSH is enabled, also checks SSH tunnel health.
      */
+    /**
+     * Trames: for the core tunnels (Xray, Hysteria 2, AmneziaWG, MASQUE) one
+     * real request through the tunnel, the same check as on connect. null for
+     * other tunnel types, which keep their own health logic. A local port that
+     * is open says nothing about a tunnel whose server stopped answering.
+     */
+    private suspend fun coreTunnelAnswers(): Boolean? {
+        if (currentTunnelType !in setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE)) return null
+        val host = preferencesDataStore.proxyListenAddress.first()
+        val port = preferencesDataStore.proxyListenPort.first()
+        return withContext(Dispatchers.IO) {
+            val user = app.slipnet.trames.CoreSession.username
+            val pass = app.slipnet.trames.CoreSession.password
+            // XDRIVE (an Xray transport) answers slowly: allow its timeout.
+            val first = app.slipnet.trames.CoreProbe.checkSocks(host, port, user, pass, 20_000)
+            if (first.ok) return@withContext true
+            delay(2_000)
+            val second = app.slipnet.trames.CoreProbe.checkSocks(host, port, user, pass, 20_000)
+            if (!second.ok) Log.w(TAG, "Live tunnel check failed: ${second.error ?: first.error}")
+            second.ok
+        }
+    }
+
     private fun isCurrentProxyHealthy(): Boolean {
         // If HTTP proxy is running, it must also be healthy
         if (HttpProxyServer.isRunning() && !HttpProxyServer.isHealthy()) {
@@ -5814,6 +5912,28 @@ class SlipNetVpnService : VpnService() {
                 // periods with zero tun2socks traffic are normal (especially on TV).
                 if (!isProxyOnly && currentTunnelType != TunnelType.DOH && current.totalBytes == 0L) {
                     zeroThroughputSeconds += interval / 1000
+                    // Trames: a phone lying idle relays nothing, especially right
+                    // after a background reconnect reset the counters. For the core
+                    // tunnels ask the tunnel before warning or disconnecting: if it
+                    // answers, nothing is wrong and the next check comes later.
+                    if (zeroThroughputSeconds >= ZERO_THROUGHPUT_WARNING_SECONDS) {
+                        val answers = coreTunnelAnswers()
+                        if (answers == true) {
+                            Log.i(TAG, "No relayed traffic for ${zeroThroughputSeconds}s, but the tunnel answers — idle, not broken")
+                            zeroThroughputSeconds = -IDLE_RECHECK_SECONDS
+                            if (tunnelHealthWarningShown) {
+                                tunnelHealthWarningShown = false
+                                connectionManager.setDnsWarning(null)
+                            }
+                            continue
+                        }
+                        if (answers == false) {
+                            Log.w(TAG, "No relayed traffic for ${zeroThroughputSeconds}s and the tunnel does not answer — reconnecting")
+                            zeroThroughputSeconds = 0L
+                            handleTunnelFailure("tunnel not responding")
+                            continue
+                        }
+                    }
                     if (!tunnelHealthWarningShown && zeroThroughputSeconds >= ZERO_THROUGHPUT_WARNING_SECONDS) {
                         tunnelHealthWarningShown = true
                         connectionManager.setDnsWarning("No data flowing — server may be unreachable or overloaded")
@@ -5886,6 +6006,7 @@ class SlipNetVpnService : VpnService() {
         autoReconnectJob = null
         isAutoReconnecting = false
         autoReconnectAttempt = 0
+        autoReconnectTunnelType = null
         connectionWasSuccessful = false
         vpnRepository.setAutoReconnect(false)
 
@@ -5989,7 +6110,7 @@ class SlipNetVpnService : VpnService() {
         } else {
             val autoReconnectEnabled = preferencesDataStore.autoReconnect.first()
             if (autoReconnectEnabled && connectionWasSuccessful && !isUserInitiatedDisconnect
-                && autoReconnectAttempt < AUTO_RECONNECT_MAX_RETRIES) {
+                && autoReconnectAttempt < maxAutoReconnects()) {
                 enterAutoReconnectMode(reason)
             } else {
                 connectionManager.onVpnError("VPN connection lost - $reason")
@@ -6040,10 +6161,26 @@ class SlipNetVpnService : VpnService() {
      * Enter auto-reconnect mode: tear down VPN (traffic flows directly during retry),
      * show reconnecting notification, and attempt reconnection with exponential backoff.
      */
+    /** Trames: MASQUE gets more and slower retries than the other tunnels. */
+    private fun reconnectingMasque(): Boolean =
+        currentTunnelType == TunnelType.MASQUE || autoReconnectTunnelType == TunnelType.MASQUE
+
+    private fun maxAutoReconnects(): Int =
+        if (reconnectingMasque()) AUTO_RECONNECT_MAX_RETRIES_MASQUE else AUTO_RECONNECT_MAX_RETRIES
+
+    private fun autoReconnectDelayMs(attempt: Int): Long {
+        val table = if (reconnectingMasque()) AUTO_RECONNECT_DELAYS_MS_MASQUE else AUTO_RECONNECT_DELAYS_MS
+        return table[(attempt - 1).coerceIn(0, table.size - 1)]
+    }
+
     private suspend fun enterAutoReconnectMode(reason: String) {
         autoReconnectAttempt++
         isAutoReconnecting = true
-        Log.i(TAG, "Auto-reconnect attempt $autoReconnectAttempt/$AUTO_RECONNECT_MAX_RETRIES: $reason")
+        // Before cleanup: it resets the current tunnel type.
+        if (autoReconnectTunnelType == null) autoReconnectTunnelType = currentTunnelType
+        val maxAttempts = maxAutoReconnects()
+        val delayMs = autoReconnectDelayMs(autoReconnectAttempt)
+        Log.i(TAG, "Auto-reconnect attempt $autoReconnectAttempt/$maxAttempts: $reason")
 
         // Capture profile info BEFORE cleanup resets currentProfileId
         val profileId = currentProfileId
@@ -6054,15 +6191,12 @@ class SlipNetVpnService : VpnService() {
 
         // Show auto-reconnect foreground notification to keep service alive
         val notification = notificationHelper.createAutoReconnectNotification(
-            profileName, autoReconnectAttempt, AUTO_RECONNECT_MAX_RETRIES
+            profileName, autoReconnectAttempt, maxAttempts
         )
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.notify(NotificationHelper.VPN_NOTIFICATION_ID, notification)
 
-        // Schedule reconnect with exponential backoff
-        val delayMs = AUTO_RECONNECT_DELAYS_MS[
-            (autoReconnectAttempt - 1).coerceAtMost(AUTO_RECONNECT_DELAYS_MS.size - 1)
-        ]
+        // Schedule reconnect with the backoff chosen above
         autoReconnectJob = serviceScope.launch {
             Log.d(TAG, "Auto-reconnect: waiting ${delayMs}ms before attempt $autoReconnectAttempt")
             delay(delayMs)
@@ -6306,6 +6440,7 @@ class SlipNetVpnService : VpnService() {
         autoReconnectJob = null
         isAutoReconnecting = false
         autoReconnectAttempt = 0
+        autoReconnectTunnelType = null
         connectionWasSuccessful = false
         vpnRepository.setAutoReconnect(false)
         vpnRepository.cancelPoolScan()

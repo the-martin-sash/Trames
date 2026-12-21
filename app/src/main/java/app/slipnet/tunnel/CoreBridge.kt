@@ -40,7 +40,9 @@ object CoreBridge {
     private val noise = listOf(
         "Routine:", "UAPI: Updating", "UAPI: Created", "UAPI: Adding allowedip",
         "UAPI: Removing all peers", "Sending keepalive packet", "Receiving keepalive packet",
-        "Interface up requested", "UDP bind has been updated"
+        "Interface up requested", "UDP bind has been updated",
+        // usque's userspace stack: harmless, about once a minute
+        "Martian packet dropped"
     )
 
     fun isNoise(line: String): Boolean = noise.any { line.contains(it) }

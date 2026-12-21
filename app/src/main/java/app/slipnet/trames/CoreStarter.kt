@@ -39,7 +39,8 @@ object CoreStarter {
         debug: Boolean,
         ipPreference: String,
         upstream: LocalSocks? = null,
-        process: CoreProcess? = null
+        process: CoreProcess? = null,
+        masqueStartMs: Long = MASQUE_START_MS
     ): Result<Unit> = when (profile.tunnelType) {
         TunnelType.AMNEZIAWG -> {
             val conf = try {
@@ -59,8 +60,8 @@ object CoreStarter {
                 upstream != null -> Result.failure(Exception(tr(R.string.trames_err_masque_chain)))
                 // usque retries a stalled handshake itself after ~5 s of silence:
                 // leave room for that second attempt
-                else -> process?.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, MASQUE_START_MS)
-                    ?: CoreBridge.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, MASQUE_START_MS)
+                else -> process?.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, masqueStartMs)
+                    ?: CoreBridge.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, masqueStartMs)
             }
         }
         else -> {

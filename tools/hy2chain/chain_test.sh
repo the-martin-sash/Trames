@@ -41,27 +41,27 @@ run_case() { # name link
   if [ $ok = 1 ] && grep -q "udp:127.0.0.1:19443" up-access.log; then
     echo "OK   $name: $(trace | grep -E '^(ip|warp)=' | tr '\n' ' ')(QUIC went through the previous layer)"
   else
-    echo "FAIL $name"; tail -5 client.log relay.log | sed 's/^/    /'; fails=$((fails+1))
+    echo "FAIL $name"; tail -n 5 client.log relay.log | sed 's/^/    /'; fails=$((fails+1))
   fi
 }
 stop_case() { kill $CLIENT $RELAY 2>/dev/null; wait $CLIENT $RELAY 2>/dev/null; : > up-access.log; }
 
-run_case "pinSHA256 + Salamander" "hysteria2://pw@hy.test:19443/?sni=hy.test&pinSHA256=$PIN&obfs=salamander&obfs-password=obfspw#pin"
+run_case "pinSHA256 + Salamander" "hysteria2://pw@hy.test:19443/?sni=hy.test&insecure=1&pinSHA256=$PIN&obfs=salamander&obfs-password=obfspw#pin"
 echo "--- server restart, the client must reconnect by itself"
 kill $SERVER; wait $SERVER 2>/dev/null; sleep 2; server
 t0=$(date +%s); back=0
 for i in $(seq 1 30); do trace 5 > /dev/null && { back=1; break; }; sleep 2; done
-if [ $back = 1 ]; then echo "OK   reconnected after $(( $(date +%s) - t0 )) s"; else echo "FAIL no reconnect"; tail -5 client.log; fails=$((fails+1)); fi
+if [ $back = 1 ]; then echo "OK   reconnected after $(( $(date +%s) - t0 )) s"; else echo "FAIL no reconnect"; tail -n 5 client.log; fails=$((fails+1)); fi
 echo "--- previous layer restart"
 kill $UP; wait $UP 2>/dev/null; sleep 1; "$X" run -c upstream.json > upstream.log 2>&1 & UP=$!
 t0=$(date +%s); back=0
 for i in $(seq 1 30); do trace 5 > /dev/null && { back=1; break; }; sleep 2; done
-if [ $back = 1 ]; then echo "OK   reconnected after $(( $(date +%s) - t0 )) s"; else echo "FAIL no reconnect"; tail -5 client.log; fails=$((fails+1)); fi
+if [ $back = 1 ]; then echo "OK   reconnected after $(( $(date +%s) - t0 )) s"; else echo "FAIL no reconnect"; tail -n 5 client.log; fails=$((fails+1)); fi
 stop_case
 
 run_case "insecure=1, IP address, no SNI" "hysteria2://pw@127.0.0.1:19443/?insecure=1&obfs=salamander&obfs-password=obfspw#insecure"
 stop_case
-run_case "port range in the link (first port used)" "hysteria2://pw@hy.test:19443,20000-20010/?sni=hy.test&pinSHA256=$PIN&obfs=salamander&obfs-password=obfspw#hop"
+run_case "port range in the link (first port used)" "hysteria2://pw@hy.test:19443,20000-20010/?sni=hy.test&insecure=1&pinSHA256=$PIN&obfs=salamander&obfs-password=obfspw#hop"
 stop_case
 
 kill $SERVER $UP 2>/dev/null

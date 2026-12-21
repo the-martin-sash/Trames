@@ -1,203 +1,236 @@
 #!/usr/bin/env python3
-"""Generate the Trames launcher, notification and widget icons.
+"""Generate the Trames launcher, notification and widget icons and the logo.
 
-Design: variant 3.2 "Wave" — the letter T laid out as footprint dots,
-with a wavy crossbar like a forest path and an amber dot where the path
-starts. The source shapes are the SVG paths of the approved mockup in a
-108x108 box; dots are placed along them the way an SVG stroke with
-`stroke-dasharray="1 12"` and round caps draws them.
+Design "3e+3f": a hand-drawn letter t whose tail turns into a trail of three
+boot prints ("trames" is Latin for paths, by-ways), on a white ground. The t
+has a teal-to-blue gradient, the prints are blue.
+
+The shapes live in a 160x160 box (the approved mockup). Boot prints are the
+same path placed three times with translate/rotate/mirror, flattened here into
+plain path data so Android vector drawables need no groups.
 
 Run from the repository root:  python3 tools/icon/generate_icon.py
-Needs Pillow (with WebP support) for the legacy bitmap icons.
+Needs Pillow (with WebP support) and rsvg-convert for the bitmaps.
 """
 import math
 import os
+import re
+import subprocess
+import tempfile
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 RES = os.path.join("app", "src", "main", "res")
+HERE = os.path.dirname(os.path.abspath(__file__))
 
-GROUND = "#0F3D3E"   # dark teal background
-TRAIL = "#E8F1EC"    # light path dots
-ACCENT = "#F2A541"   # amber start of the path
+GROUND = "#FFFFFF"
+BORDER = "#CFE3EE"          # hairline round the white tile (bitmaps, logo)
+GRAD_FROM = "#14B8A6"       # teal
+GRAD_TO = "#2563EB"         # blue
+PRINTS = "#2563EB"
+STROKE = 18.0               # the letter's stroke width in the 160 box
 
-DOT_R = 3.5          # stroke-width 7 with round caps
-DOT_STEP = 13.0      # dash 1 + gap 12
-ACCENT_DOT = ((54.0, 86.0), 6.0)
+# The letter t: stem with a tail to the right, and the crossbar.
+STEM = "M54 32 L54 112 C 54 130 66 136 84 132"
+BAR = "M32 60 L80 60"
 
-# Cubic Bezier segments: (p0, p1, p2, p3)
-CROSSBAR = [
-    ((22, 36), (30, 24), (42, 24), (50, 32)),
-    ((50, 32), (58, 40), (70, 42), (86, 28)),  # "S70 42 86 28": reflected control point
+# One boot print, pointing up, centred on (0, 0): sole with tread, then heel.
+BOOT = [
+    "M-5.5 -4 C -6.5 -11 -3 -15 0.5 -15 C 4.5 -15 6.5 -11 6 -5 C 5.6 -1 4 1 3.6 3 L -3.8 3 C -4.4 1 -5.2 -1 -5.5 -4 Z",
+    "M-3.8 6.5 C -3.8 5 3.6 5 3.6 6.5 L 3.4 12 C 3.2 14.5 -3.6 14.5 -3.8 12 Z",
 ]
-STEM = [
-    ((54, 33), (50, 46), (58, 58), (54, 70)),
-    ((54, 70), (52, 76), (54, 80), (54, 84)),
-]
+BOOT_SCALE = (1.25, 1.2)    # the mockup draws the 16x30 print at 20x36
+# (x, y, rotation in degrees, left foot?) - the prints walk up and away
+STEPS = [(110, 130, 55, False), (128, 96, 30, True), (128, 56, 8, False)]
 
 
-def bezier(seg, t):
-    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = seg
-    u = 1 - t
-    return (
-        u**3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t**3 * x3,
-        u**3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t**3 * y3,
-    )
+def _num(v):
+    s = f"{v:.2f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
 
 
-def dots_along(path):
-    """Centres of the dash dots along a path made of Bezier segments."""
-    pts = []
-    for seg in path:
-        n = 400
-        for i in range(n + 1 if not pts else n):
-            t = (i if not pts else i + 1) / n
-            pts.append(bezier(seg, t))
-    out, travelled, next_at = [], 0.0, 0.5
-    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-        d = math.hypot(bx - ax, by - ay)
-        while travelled + d >= next_at:
-            k = (next_at - travelled) / d
-            out.append((ax + (bx - ax) * k, ay + (by - ay) * k))
-            next_at += DOT_STEP
-        travelled += d
-    return out
+def transform_path(d, fn):
+    """Apply fn(x, y) -> (x, y) to every coordinate pair of an absolute path."""
+    out = []
+    for cmd, args in re.findall(r"([MLCZ])([^MLCZ]*)", d):
+        nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", args)]
+        pts = []
+        for i in range(0, len(nums), 2):
+            x, y = fn(nums[i], nums[i + 1])
+            pts.append(f"{_num(x)},{_num(y)}")
+        out.append(cmd + " ".join(pts))
+    return "".join(out)
 
 
-def _merge(bar, stem):
-    # Where the stem meets the crossbar two dots would overlap: keep the crossbar's.
-    keep = [p for p in stem
-            if all(math.hypot(p[0] - q[0], p[1] - q[1]) > DOT_R * 2.6 for q in bar)]
-    return bar + keep
+def step_paths():
+    data = []
+    for tx, ty, deg, mirror in STEPS:
+        a = math.radians(deg)
+        ca, sa = math.cos(a), math.sin(a)
+
+        def fn(u, v, tx=tx, ty=ty, ca=ca, sa=sa, mirror=mirror):
+            x, y = u * BOOT_SCALE[0], v * BOOT_SCALE[1]
+            if mirror:
+                x = -x
+            return tx + x * ca - y * sa, ty + x * sa + y * ca
+        data.extend(transform_path(p, fn) for p in BOOT)
+    return "".join(data)
 
 
-TRAIL_DOTS = _merge(dots_along(CROSSBAR), dots_along(STEM))
+def place(d, scale, dx, dy):
+    return transform_path(d, lambda x, y: (x * scale + dx, y * scale + dy))
 
 
-def bbox():
-    xs = [x for x, _ in TRAIL_DOTS] + [ACCENT_DOT[0][0]]
-    ys = [y for _, y in TRAIL_DOTS] + [ACCENT_DOT[0][1]]
-    r = max(DOT_R, ACCENT_DOT[1])
-    return min(xs) - r, min(ys) - r, max(xs) + r, max(ys) + r
+# Content box of the glyph in the 160 box, strokes included (measured once).
+CONTENT = (23.0, 23.0, 142.0, 145.0)
 
 
-def transform(fit_radius, out_center, out_scale=1.0, dot_scale=1.0):
-    """Map the design so all of it fits in a circle of fit_radius around out_center."""
-    x0, y0, x1, y1 = bbox()
+def fit(box_size, content_size):
+    """Scale and offset that centre the glyph in a box_size square."""
+    x0, y0, x1, y1 = CONTENT
+    s = content_size / max(x1 - x0, y1 - y0)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    far = max(math.hypot(x - cx, y - cy) + DOT_R for x, y in TRAIL_DOTS)
-    far = max(far, math.hypot(ACCENT_DOT[0][0] - cx, ACCENT_DOT[0][1] - cy) + ACCENT_DOT[1])
-    s = fit_radius / far * out_scale
-    ox, oy = out_center
-
-    def tf(p):
-        return ((p[0] - cx) * s + ox, (p[1] - cy) * s + oy)
-
-    trail = [(tf(p), DOT_R * s * dot_scale) for p in TRAIL_DOTS]
-    accent = (tf(ACCENT_DOT[0]), ACCENT_DOT[1] * s * dot_scale)
-    return trail, accent
+    return s, box_size / 2 - cx * s, box_size / 2 - cy * s
 
 
-def circle_path(c, r):
-    (x, y) = c
-    return (f"M{x - r:.2f},{y:.2f}a{r:.2f},{r:.2f} 0 1,0 {2 * r:.2f},0"
-            f"a{r:.2f},{r:.2f} 0 1,0 {-2 * r:.2f},0z")
+def glyph_svg(scale, dx, dy, mono=None):
+    stem, bar, steps = place(STEM, scale, dx, dy), place(BAR, scale, dx, dy), place(step_paths(), scale, dx, dy)
+    sw = _num(STROKE * scale)
+    if mono:
+        paint, prints = mono, mono
+        defs = ""
+    else:
+        gx0, gy0 = dx, dy
+        gx1, gy1 = 160 * scale + dx, 160 * scale + dy
+        defs = (f'<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="{_num(gx0)}" y1="{_num(gy0)}" '
+                f'x2="{_num(gx1)}" y2="{_num(gy1)}"><stop offset="0" stop-color="{GRAD_FROM}"/>'
+                f'<stop offset="1" stop-color="{GRAD_TO}"/></linearGradient></defs>')
+        paint, prints = "url(#g)", PRINTS
+    return (defs +
+            f'<path d="{stem}" fill="none" stroke="{paint}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{bar}" fill="none" stroke="{paint}" stroke-width="{sw}" stroke-linecap="round"/>'
+            f'<path d="{steps}" fill="{prints}"/>')
 
 
-def vector_xml(size_dp, viewport, groups, comment):
-    paths = "\n".join(
-        f'    <path\n        android:fillColor="{color}"\n        android:pathData="{data}" />'
-        for color, data in groups
-    )
-    return (f'<?xml version="1.0" encoding="utf-8"?>\n<!-- {comment}\n'
-            f'     Generated by tools/icon/generate_icon.py; edit the script, not this file. -->\n'
-            f'<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-            f'    android:width="{size_dp}dp"\n    android:height="{size_dp}dp"\n'
-            f'    android:viewportWidth="{viewport}"\n    android:viewportHeight="{viewport}">\n'
-            f'{paths}\n</vector>\n')
+def tile_svg(px, shape="square", border=True):
+    """The whole icon as SVG: white tile (rounded square or circle) and glyph."""
+    k = px / 160.0
+    if shape == "circle":
+        ground = f'<circle cx="{px / 2}" cy="{px / 2}" r="{px / 2 - 0.75 * k}" fill="{GROUND}"'
+        content = 104
+    else:
+        ground = (f'<rect x="{0.75 * k}" y="{0.75 * k}" width="{px - 1.5 * k}" height="{px - 1.5 * k}" '
+                  f'rx="{36 * k}" fill="{GROUND}"')
+        content = 116
+    ground += f' stroke="{BORDER}" stroke-width="{1.5 * k}"/>' if border else "/>"
+    s, dx, dy = fit(px, content * k)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{px}" height="{px}" viewBox="0 0 {px} {px}">'
+            + ground + glyph_svg(s, dx, dy) + "</svg>\n")
 
 
 def write(path, text):
-    with open(path, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
         f.write(text)
     print("wrote", path)
 
 
+def vector(size_dp, viewport, body, comment):
+    return ('<?xml version="1.0" encoding="utf-8"?>\n'
+            f"<!-- {comment}\n     Generated by tools/icon/generate_icon.py; edit the script, not this file. -->\n"
+            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+            '    xmlns:aapt="http://schemas.android.com/aapt"\n'
+            f'    android:width="{size_dp}dp"\n    android:height="{size_dp}dp"\n'
+            f'    android:viewportWidth="{viewport}"\n    android:viewportHeight="{viewport}">\n'
+            + body + "</vector>\n")
+
+
+def vector_glyph(viewport, content, mono=None):
+    s, dx, dy = fit(viewport, content)
+    stem, bar, steps = place(STEM, s, dx, dy), place(BAR, s, dx, dy), place(step_paths(), s, dx, dy)
+    sw = _num(STROKE * s)
+    if mono:
+        stroke_attr = f'        android:strokeColor="{mono}"\n'
+        stroke_grad = ""
+        fill = mono
+    else:
+        g0 = (_num(dx), _num(dy))
+        g1 = (_num(160 * s + dx), _num(160 * s + dy))
+        stroke_attr = ""
+        stroke_grad = ('        <aapt:attr name="android:strokeColor">\n'
+                       f'            <gradient android:type="linear" android:startX="{g0[0]}" android:startY="{g0[1]}"\n'
+                       f'                android:endX="{g1[0]}" android:endY="{g1[1]}"\n'
+                       f'                android:startColor="{GRAD_FROM}" android:endColor="{GRAD_TO}"/>\n'
+                       '        </aapt:attr>\n')
+        fill = PRINTS
+
+    def stroked(d):
+        return ("    <path\n"
+                f'        android:pathData="{d}"\n'
+                f"{stroke_attr}"
+                f'        android:strokeWidth="{sw}"\n'
+                '        android:strokeLineCap="round"\n'
+                '        android:strokeLineJoin="round"\n'
+                '        android:fillColor="#00000000">\n'
+                f"{stroke_grad}"
+                "    </path>\n")
+    return (stroked(stem) + stroked(bar) +
+            f'    <path\n        android:fillColor="{fill}"\n        android:pathData="{steps}" />\n')
+
+
 def adaptive_layers():
     # Adaptive icons: 108dp canvas, everything inside the 66dp safe circle.
-    trail, accent = transform(fit_radius=31.5, out_center=(54, 54))
-    trail_data = "".join(circle_path(c, r) for c, r in trail)
-    accent_data = circle_path(*accent)
     write(os.path.join(RES, "drawable", "ic_launcher_foreground_trames.xml"),
-          vector_xml(108, 108, [(TRAIL, trail_data), (ACCENT, accent_data)],
-                     "Trames launcher icon, foreground layer (variant 3.2 Wave)"))
+          vector(108, 108, vector_glyph(108, 62), "Trames launcher icon, foreground layer (3e+3f: t and boot prints)"))
     write(os.path.join(RES, "drawable", "ic_launcher_monochrome_trames.xml"),
-          vector_xml(108, 108, [("#FFFFFFFF", trail_data + accent_data)],
-                     "Trames themed (monochrome) icon for Android 13+"))
+          vector(108, 108, vector_glyph(108, 62, mono="#FFFFFFFF"), "Trames themed (monochrome) icon for Android 13+"))
+    write(os.path.join(RES, "values", "ic_launcher_background.xml"),
+          '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+          f'    <color name="ic_launcher_background">{GROUND}</color>\n</resources>\n')
 
 
 def glyph():
     # Small white glyph for the notification bar and the widget badge (tinted there).
-    trail, accent = transform(fit_radius=11.5, out_center=(12, 12), dot_scale=1.35)
-    data = "".join(circle_path(c, r) for c, r in trail) + circle_path(*accent)
     write(os.path.join(RES, "drawable", "ic_trames_glyph.xml"),
-          vector_xml(24, 24, [("@android:color/white", data)],
-                     "Trames glyph for notifications and widgets"))
+          vector(24, 24, vector_glyph(24, 22, mono="@android:color/white"), "Trames glyph for notifications and widgets"))
 
 
-def hex_rgb(h):
-    h = h.lstrip("#")
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+def rasterize(svg, px, out_png):
+    with tempfile.NamedTemporaryFile("w", suffix=".svg", delete=False) as f:
+        f.write(svg)
+        src = f.name
+    try:
+        subprocess.run(["rsvg-convert", "-w", str(px), "-h", str(px), "-o", out_png, src], check=True)
+    finally:
+        os.unlink(src)
 
 
 def legacy_bitmaps():
     # Bitmap icons for Android 7.x, which has no adaptive icons.
-    sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192, "ldpi": 36}
-    ss = 8
+    sizes = {"ldpi": 36, "mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
     for density, px in sizes.items():
-        for round_icon in (False, True):
-            big = px * ss
-            img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            k = big / 108.0
-            inset = 6 * k
-            if round_icon:
-                d.ellipse([inset, inset, big - inset, big - inset], fill=hex_rgb(GROUND))
-                trail, accent = transform(fit_radius=34, out_center=(54, 54))
-            else:
-                d.rounded_rectangle([inset, inset, big - inset, big - inset], radius=22 * k,
-                                    fill=hex_rgb(GROUND))
-                trail, accent = transform(fit_radius=38, out_center=(54, 54))
-            for (x, y), r in trail:
-                d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=hex_rgb(TRAIL))
-            (x, y), r = accent
-            d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=hex_rgb(ACCENT))
-            out = img.resize((px, px), Image.LANCZOS)
-            name = "ic_launcher_round.webp" if round_icon else "ic_launcher.webp"
-            path = os.path.join(RES, f"mipmap-{density}", name)
-            out.save(path, "WEBP", lossless=True)
-            print("wrote", path)
+        for name, shape in (("ic_launcher.webp", "square"), ("ic_launcher_round.webp", "circle")):
+            with tempfile.TemporaryDirectory() as tmp:
+                png = os.path.join(tmp, "i.png")
+                # Draw large, then shrink: thin borders stay crisp.
+                rasterize(tile_svg(px * 4, shape), px * 4, png)
+                img = Image.open(png).convert("RGBA").resize((px, px), Image.LANCZOS)
+                path = os.path.join(RES, f"mipmap-{density}", name)
+                img.save(path, "WEBP", lossless=True)
+                print("wrote", path)
 
 
-def preview(path, px=512):
-    """A preview image of the launcher icon (not used by the app)."""
-    ss = 4
-    big = px * ss
-    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    k = big / 108.0
-    d.rounded_rectangle([0, 0, big, big], radius=24 * k, fill=hex_rgb(GROUND))
-    trail, accent = transform(fit_radius=31.5 * 1.5, out_center=(54, 54))
-    for (x, y), r in trail:
-        d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=hex_rgb(TRAIL))
-    (x, y), r = accent
-    d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=hex_rgb(ACCENT))
-    img.resize((px, px), Image.LANCZOS).save(path)
-    print("wrote", path)
+def logo():
+    svg = tile_svg(512)
+    write(os.path.join(HERE, "trames-logo.svg"), svg)
+    os.makedirs("imgs", exist_ok=True)
+    rasterize(svg, 512, os.path.join("imgs", "trames-logo.png"))
+    print("wrote imgs/trames-logo.png")
+    rasterize(svg, 512, os.path.join(HERE, "preview.png"))
 
 
 if __name__ == "__main__":
     adaptive_layers()
     glyph()
     legacy_bitmaps()
-    preview(os.path.join("tools", "icon", "preview.png"))
+    logo()

@@ -131,3 +131,4 @@ app/src/full/jniLibs/*/libxray.so
 app/src/full/jniLibs/*/libhysteria.so
 app/src/full/jniLibs/*/libawg.so
 app/src/full/jniLibs/*/libusque.so
+__pycache__/

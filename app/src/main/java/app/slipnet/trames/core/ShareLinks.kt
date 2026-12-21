@@ -92,6 +92,19 @@ data class CoreLink(
 
     val hostIsIp: Boolean get() = isIpLiteral(host)
 
+    /**
+     * The server connection itself is UDP: Hysteria 2, mKCP, or XHTTP over
+     * HTTP/3 (Xray picks it when TLS ALPN is exactly "h3"). In a chain the
+     * previous layer must then relay UDP.
+     */
+    val dialsUdp: Boolean
+        get() = protocol == CoreProtocol.HYSTERIA2 || when (network) {
+            "kcp", "mkcp" -> true
+            "xhttp", "splithttp" -> security == "tls" &&
+                param("alpn").split(',').map { it.trim() }.filter { it.isNotEmpty() } == listOf("h3")
+            else -> false
+        }
+
     /** host:port for display, IPv6 bracketed. */
     val endpoint: String
         get() = if (network == XDrive.NETWORK && protocol == CoreProtocol.VLESS) XDrive.describe(this)

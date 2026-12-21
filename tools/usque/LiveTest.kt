@@ -103,5 +103,58 @@ fun main(args: Array<String>) {
         "relay" -> println(
             XrayConfig.udpRelay(args[1].toInt(), args[2], args[3].toInt(), LocalSocks("127.0.0.1", args[4].toInt(), args[5], args[6]), "info")
         )
+        // one Xray layer from a share link, optionally behind upPort
+        "xray" -> {
+            val link = ShareLinks.parse(args[1])
+            val up = args.getOrNull(3)?.let { LocalSocks("127.0.0.1", it.toInt(), "u", "p") }
+            System.err.println("dialsUdp=${link.dialsUdp}")
+            println(XrayConfig.build(link, link.host, LocalSocks("127.0.0.1", args[2].toInt(), "u", "p"), "info", up))
+        }
+        // The same WARP account in Xray's own MASQUE client (comparison only,
+        // the app doesn't use it): xraymasque <profile> <h2|h3> <socksPort> [upPort]
+        "xraymasque" -> {
+            val c = MasqueConf.parse(MasqueConf.parse(File(args[1]).readText()).withSettings(args[2] == "h2", "", 443, false))
+            val tls = linkedMapOf<String, Any?>(
+                "serverName" to MasqueConf.DEFAULT_SNI,
+                "alpn" to listOf(args[2]),
+                "curvePreferences" to listOf("CurveP256")
+            )
+            val stream = linkedMapOf<String, Any?>(
+                "network" to "masque", "security" to "tls", "tlsSettings" to tls,
+                "masqueSettings" to mapOf(
+                    "warp" to mapOf(
+                        "privateKey" to c.privateKey, "publicKey" to c.endpointPubKey,
+                        "address" to listOf(c.ipv4, c.ipv6).filter { it.isNotEmpty() }
+                    )
+                )
+            )
+            val up = args.getOrNull(4)
+            if (up != null) stream["sockopt"] = mapOf("dialerProxy" to "upstream")
+            val outbounds = arrayListOf<Any?>(
+                linkedMapOf(
+                    "tag" to "proxy", "protocol" to "masque",
+                    "settings" to mapOf("address" to c.endpointHost, "port" to c.port, "remoteDNS" to listOf("1.1.1.1", "1.0.0.1")),
+                    "streamSettings" to stream
+                )
+            )
+            if (up != null) outbounds += mapOf(
+                "tag" to "upstream", "protocol" to "socks",
+                "settings" to mapOf("address" to "127.0.0.1", "port" to up.toInt(), "user" to "u", "pass" to "p")
+            )
+            println(
+                MiniJson.write(
+                    mapOf(
+                        "log" to mapOf("loglevel" to "info"),
+                        "inbounds" to listOf(
+                            mapOf(
+                                "listen" to "127.0.0.1", "port" to args[3].toInt(), "protocol" to "socks",
+                                "settings" to mapOf("auth" to "password", "udp" to true, "accounts" to listOf(mapOf("user" to "u", "pass" to "p")))
+                            )
+                        ),
+                        "outbounds" to outbounds
+                    ), "  "
+                )
+            )
+        }
     }
 }

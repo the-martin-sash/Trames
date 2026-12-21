@@ -1,0 +1,75 @@
+name: Chains and MASQUE cores
+
+on:
+  push:
+    branches: [ main, 'trames/**' ]
+    paths:
+      - 'tools/chains/**'
+      - 'tools/usque/**'
+      - 'tools/cores/fetch-cores.sh'
+      - 'app/src/main/java/app/slipnet/trames/core/CoreConfigs.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/ShareLinks.kt'
+      - '.github/workflows/chains.yml'
+  workflow_dispatch:
+
+env:
+  # Xray main after 26.11.9: only flat outbound settings are accepted there
+  XRAY_NEXT: 900fb48
+
+jobs:
+  chains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile the app's config code with the test drivers
+        run: |
+          curl -fsSL -o /tmp/kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q /tmp/kotlinc.zip -d /tmp
+          C=app/src/main/java/app/slipnet/trames/core
+          CORE="$C/MasqueConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt $C/XDrive.kt"
+          /tmp/kotlinc/bin/kotlinc -d /tmp/live.jar -include-runtime $CORE tools/usque/LiveTest.kt
+          /tmp/kotlinc/bin/kotlinc -d /tmp/xd.jar -include-runtime $CORE tools/xdrive/XDriveTest.kt
+
+      - name: Xray (the app's version, and the next one from source)
+        run: |
+          XV=$(sed -n 's/^XRAY_VERSION="\(.*\)"/\1/p' tools/cores/fetch-cores.sh)
+          curl -fsSL --retry 3 -o /tmp/xray.zip "https://github.com/XTLS/Xray-core/releases/download/$XV/Xray-linux-64.zip"
+          unzip -qo /tmp/xray.zip -d /tmp/x && /tmp/x/xray version | head -1
+          git clone -q https://github.com/XTLS/Xray-core.git /tmp/xsrc
+          cd /tmp/xsrc && git checkout -q "$XRAY_NEXT" && go build -o /tmp/xray-next ./main && /tmp/xray-next version | head -1
+
+      - name: Every Xray protocol as a chain layer
+        run: python3 tools/chains/protocols_test.py /tmp/x/xray /tmp/live.jar /tmp/xray-next
+
+      - name: The next Xray also takes the UDP relay and XDRIVE configs
+        if: always()
+        run: |
+          java -cp /tmp/live.jar LiveTestKt relay 17444 192.0.2.1 443 11086 u p > /tmp/relay.json
+          /tmp/xray-next run -test -c /tmp/relay.json | tail -n 1
+          /tmp/x/xray vlessenc | sed -n '/X25519/,/^$/p' | sed -n 's/.*"encryption": "\(.*\)"/\1/p' | head -n 1 > /tmp/enc
+          for m in yadisk gdrive; do
+            java -cp /tmp/xd.jar XDriveTestKt client $m "$(cat /tmp/enc)" 21090 x > /tmp/$m.json
+            /tmp/xray-next run -test -c /tmp/$m.json | tail -n 1
+          done
+
+      - name: Build usque
+        if: always()
+        run: bash tools/usque/build-core.sh
+
+      - name: usque and Xray's MASQUE client on real WARP
+        if: always()
+        run: |
+          java -cp /tmp/live.jar LiveTestKt register /tmp/masque.json
+          python3 tools/chains/masque_compare.py app/src/full/jniLibs/x86_64/libusque.so /tmp/x/xray /tmp/live.jar /tmp/masque.json

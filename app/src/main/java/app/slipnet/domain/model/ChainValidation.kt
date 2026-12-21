@@ -1,6 +1,7 @@
 package app.slipnet.domain.model
 
 import app.slipnet.R
+import app.slipnet.trames.core.ShareLinks
 import app.slipnet.util.tr
 
 /**
@@ -46,6 +47,10 @@ object ChainValidation {
 
     /** Trames: layers whose own connection is UDP, so the previous layer must relay UDP. */
     val NEEDS_UDP = setOf(TunnelType.AMNEZIAWG, TunnelType.HYSTERIA2)
+
+    /** [NEEDS_UDP] types, and Xray links on mKCP or XHTTP over HTTP/3. */
+    fun needsUdp(p: ServerProfile): Boolean = p.tunnelType in NEEDS_UDP ||
+        p.tunnelType == TunnelType.XRAY && ShareLinks.parseOrNull(p.shareLink)?.dialsUdp == true
 
     /** Tunnel types that can serve as an intermediate (non-final) layer. */
     val CAN_BE_INTERMEDIATE = setOf(
@@ -177,7 +182,7 @@ object ChainValidation {
             if (!canConsumeInput(next.tunnelType, output)) {
                 return tr(R.string.trames_chain_through, next.name, next.tunnelType.displayName, p.name, p.tunnelType.displayName)
             }
-            if (next.tunnelType in NEEDS_UDP && p.tunnelType !in RELAYS_UDP) {
+            if (needsUdp(next) && p.tunnelType !in RELAYS_UDP) {
                 return tr(R.string.trames_chain_udp, next.name, next.tunnelType.displayName, p.name, p.tunnelType.displayName)
             }
         }

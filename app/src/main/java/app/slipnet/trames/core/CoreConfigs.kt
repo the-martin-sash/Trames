@@ -59,19 +59,7 @@ object XrayConfig {
                     }
                 },
                 mapOf("tag" to "block", "protocol" to "blackhole"),
-                upstream?.let { up ->
-                    linkedMapOf(
-                        "tag" to "upstream",
-                        "protocol" to "socks",
-                        "settings" to mapOf(
-                            "servers" to listOf(
-                                linkedMapOf<String, Any?>("address" to up.host, "port" to up.port).apply {
-                                    if (up.hasAuth) put("users", listOf(mapOf("user" to up.username, "pass" to up.password)))
-                                }
-                            )
-                        )
-                    )
-                }
+                upstream?.let { upstreamOutbound(it) }
             )
         )
         return MiniJson.write(config, "  ")
@@ -105,76 +93,46 @@ object XrayConfig {
                     )
                 )
             ),
-            "outbounds" to listOf(
-                linkedMapOf(
-                    "tag" to "upstream",
-                    "protocol" to "socks",
-                    "settings" to mapOf(
-                        "servers" to listOf(
-                            linkedMapOf<String, Any?>("address" to upstream.host, "port" to upstream.port).apply {
-                                if (upstream.hasAuth) put("users", listOf(mapOf("user" to upstream.username, "pass" to upstream.password)))
-                            }
-                        )
-                    )
-                )
-            )
+            "outbounds" to listOf(upstreamOutbound(upstream))
         )
         return MiniJson.write(config, "  ")
     }
 
+    /** The previous chain layer's SOCKS5. */
+    private fun upstreamOutbound(up: LocalSocks): Map<String, Any?> = linkedMapOf(
+        "tag" to "upstream",
+        "protocol" to "socks",
+        "settings" to linkedMapOf<String, Any?>("address" to up.host, "port" to up.port).apply {
+            if (up.hasAuth) {
+                put("user", up.username)
+                put("pass", up.password)
+            }
+        }
+    )
+
+    /**
+     * Settings are flat (address / port / credentials): Xray after 26.11.9
+     * refuses the old nested "vnext" / "servers" form.
+     */
     fun outbound(link: CoreLink, serverAddress: String): Map<String, Any?> {
-        val settings: Map<String, Any?> = when (link.protocol) {
-            CoreProtocol.VLESS -> mapOf(
-                "vnext" to listOf(
-                    mapOf(
-                        "address" to serverAddress,
-                        "port" to link.port,
-                        "users" to listOf(
-                            linkedMapOf<String, Any?>(
-                                "id" to link.id,
-                                "encryption" to link.param("encryption").ifEmpty { "none" },
-                                "level" to 0
-                            ).apply {
-                                val flow = link.param("flow")
-                                // XDRIVE takes no flow
-                                if (flow.isNotEmpty() && link.network != XDrive.NETWORK) put("flow", flow)
-                            }
-                        )
-                    )
-                )
-            )
-            CoreProtocol.VMESS -> mapOf(
-                "vnext" to listOf(
-                    mapOf(
-                        "address" to serverAddress,
-                        "port" to link.port,
-                        "users" to listOf(
-                            mapOf(
-                                "id" to link.id,
-                                "alterId" to (link.param("aid").toIntOrNull() ?: 0),
-                                "security" to link.method.ifEmpty { "auto" },
-                                "level" to 0
-                            )
-                        )
-                    )
-                )
-            )
-            CoreProtocol.TROJAN -> mapOf(
-                "servers" to listOf(
-                    mapOf("address" to serverAddress, "port" to link.port, "password" to link.password, "level" to 0)
-                )
-            )
-            CoreProtocol.SHADOWSOCKS -> mapOf(
-                "servers" to listOf(
-                    mapOf(
-                        "address" to serverAddress,
-                        "port" to link.port,
-                        "method" to link.method,
-                        "password" to link.password,
-                        "level" to 0
-                    )
-                )
-            )
+        val settings = linkedMapOf<String, Any?>("address" to serverAddress, "port" to link.port, "level" to 0)
+        when (link.protocol) {
+            CoreProtocol.VLESS -> {
+                settings["id"] = link.id
+                settings["encryption"] = link.param("encryption").ifEmpty { "none" }
+                val flow = link.param("flow")
+                // XDRIVE takes no flow
+                if (flow.isNotEmpty() && link.network != XDrive.NETWORK) settings["flow"] = flow
+            }
+            CoreProtocol.VMESS -> {
+                settings["id"] = link.id
+                settings["security"] = link.method.ifEmpty { "auto" }
+            }
+            CoreProtocol.TROJAN -> settings["password"] = link.password
+            CoreProtocol.SHADOWSOCKS -> {
+                settings["method"] = link.method
+                settings["password"] = link.password
+            }
             CoreProtocol.HYSTERIA2 -> throw IllegalArgumentException("Hysteria 2 runs in its own core")
         }
         val protocol = when (link.protocol) {

@@ -227,6 +227,13 @@ def logo():
     rasterize(svg, 512, os.path.join("imgs", "trames-logo.png"))
     print("wrote imgs/trames-logo.png")
     rasterize(svg, 512, os.path.join(HERE, "preview.png"))
+    # The store / web images next to the manifest (not packed into the APK)
+    main = os.path.dirname(RES.rstrip("/"))
+    rasterize(svg, 512, os.path.join(main, "ic_launcher-web.png"))
+    img = Image.open(os.path.join(main, "ic_launcher-web.png")).convert("RGBA")
+    flat = Image.new("RGBA", img.size, "#FFFFFF")
+    flat.alpha_composite(img)
+    flat.convert("RGB").save(os.path.join(main, "ic_launcher-playstore.png"))
 
 
 if __name__ == "__main__":

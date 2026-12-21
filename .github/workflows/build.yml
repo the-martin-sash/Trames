@@ -237,10 +237,10 @@ jobs:
         with:
           tag_name: test-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Trames ${{ needs.build.outputs.version }} test build ${{ github.run_number }} (${{ github.ref_name }})
+          name: Trames ${{ needs.build.outputs.version }} — тестовая сборка ${{ github.run_number }} (${{ github.ref_name }})
           body: |
-            Test build from branch `${{ github.ref_name }}`, commit ${{ github.sha }}.
-            Install `arm64-v8a` on a modern phone, or `universal` if unsure. It is a test build, not a stable release.
+            Тестовая сборка из ветки `${{ github.ref_name }}`, коммит ${{ github.sha }}.
+            Для современного телефона скачайте `arm64-v8a`, если не уверены — `universal`. Это тестовая сборка, а не стабильный релиз.
           files: ./artifacts/*.apk
           prerelease: true
           make_latest: false

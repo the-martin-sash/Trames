@@ -18,10 +18,6 @@ The original SlipNet README follows.
 
 
 <p align="center">
-  <img src="../imgs/icon.png" alt="SlipNet Logo" width="200">
-</p>
-
-<p align="center">
   <a href="https://oosmetrics.com/repo/anonvector/SlipNet"><img src="https://api.oosmetrics.com/api/v1/badge/achievement/c36a7332-cc55-4dfc-8b48-49678a659abe.svg" alt="oosmetrics"></a>
 </p>
 

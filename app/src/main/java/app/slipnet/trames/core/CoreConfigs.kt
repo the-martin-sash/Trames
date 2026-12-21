@@ -77,6 +77,51 @@ object XrayConfig {
         return MiniJson.write(config, "  ")
     }
 
+    /**
+     * UDP relay for a chained Hysteria 2 layer: the official client sends its
+     * QUIC to 127.0.0.1:[listenPort], Xray forwards it as SOCKS5 UDP through
+     * the previous layer ([upstream]) to the server. The official client
+     * keeps its own reconnects, insecure / pinSHA256 and Salamander.
+     */
+    fun udpRelay(
+        listenPort: Int,
+        destAddress: String,
+        destPort: Int,
+        upstream: LocalSocks,
+        logLevel: String = "warning"
+    ): String {
+        val config = linkedMapOf<String, Any?>(
+            "log" to mapOf("loglevel" to logLevel),
+            "inbounds" to listOf(
+                linkedMapOf<String, Any?>(
+                    "tag" to "relay",
+                    "listen" to "127.0.0.1",
+                    "port" to listenPort,
+                    "protocol" to "dokodemo-door",
+                    "settings" to linkedMapOf<String, Any?>(
+                        "address" to destAddress,
+                        "port" to destPort,
+                        "network" to "udp"
+                    )
+                )
+            ),
+            "outbounds" to listOf(
+                linkedMapOf(
+                    "tag" to "upstream",
+                    "protocol" to "socks",
+                    "settings" to mapOf(
+                        "servers" to listOf(
+                            linkedMapOf<String, Any?>("address" to upstream.host, "port" to upstream.port).apply {
+                                if (upstream.hasAuth) put("users", listOf(mapOf("user" to upstream.username, "pass" to upstream.password)))
+                            }
+                        )
+                    )
+                )
+            )
+        )
+        return MiniJson.write(config, "  ")
+    }
+
     fun outbound(link: CoreLink, serverAddress: String): Map<String, Any?> {
         val settings: Map<String, Any?> = when (link.protocol) {
             CoreProtocol.VLESS -> mapOf(
@@ -260,15 +305,22 @@ object XrayConfig {
  */
 object HysteriaConfig {
 
-    fun build(link: CoreLink, serverAddress: String, socks: LocalSocks): String {
+    /**
+     * [relayPort]: a chained layer; the client talks to the local UDP relay
+     * (XrayConfig.udpRelay) on one port, the TLS name stays the server's.
+     */
+    fun build(link: CoreLink, serverAddress: String, socks: LocalSocks, relayPort: Int? = null): String {
         require(link.protocol == CoreProtocol.HYSTERIA2) { "Not a Hysteria 2 link" }
         val hostPart = if (serverAddress.contains(':')) "[$serverAddress]" else serverAddress
         val config = linkedMapOf<String, Any?>(
-            "server" to "$hostPart:${link.portSpec}",
+            "server" to if (relayPort != null) "127.0.0.1:$relayPort" else "$hostPart:${link.portSpec}",
             "auth" to link.password
         )
         val tls = linkedMapOf<String, Any?>()
-        val sni = link.param("sni").ifEmpty { link.param("peer") }.ifEmpty { if (link.hostIsIp) "" else link.host }
+        val sni = link.param("sni").ifEmpty { link.param("peer") }.ifEmpty {
+            // Through the relay the certificate is checked against the real host (an IP too)
+            if (relayPort != null || !link.hostIsIp) link.host else ""
+        }
         if (sni.isNotEmpty()) tls["sni"] = sni
         if (link.param("insecure") == "1" || link.param("insecure").equals("true", true)) tls["insecure"] = true
         val pin = link.param("pinSHA256")

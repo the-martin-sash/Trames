@@ -69,7 +69,6 @@
     <string name="trames_auto_include">Use in automatic choice</string>
     <string name="trames_badge_no_auto">no auto</string>
     <string name="trames_tunnel_no_traffic">The core started, but no traffic passes through the tunnel (%1$s). The server may be unreachable or blocked, or the settings don\'t match the server.</string>
-    <string name="trames_err_hy2_chain">Hysteria 2 can\'t connect through another layer; put it first in the chain</string>
     <string name="trames_err_bad_link">Bad link: %1$s</string>
     <string name="trames_err_core_missing">The %1$s core is missing from this build</string>
     <string name="trames_err_port_busy">Local port %1$d is busy; change the proxy port in settings</string>
@@ -229,4 +228,12 @@
     <string name="trames_xdrive_err_template">Paste the template JSON</string>
     <string name="trames_xdrive_err_uuid">The UUID looks like 1b2c3d4e-…-…-…-… (36 characters)</string>
     <string name="trames_xdrive_err_encryption">XDRIVE needs the VLESS Encryption key from the server owner</string>
+    <string name="trames_chain_min">A chain needs at least 2 profiles</string>
+    <string name="trames_chain_max">A chain can\'t have more than 4 layers</string>
+    <string name="trames_chain_type">%1$s: %2$s can\'t be used in a chain</string>
+    <string name="trames_chain_duplicate">A chain can\'t have two profiles of the same type (%1$s)</string>
+    <string name="trames_chain_intermediate">%1$s: %2$s can\'t be an intermediate layer</string>
+    <string name="trames_chain_through">%1$s (%2$s) can\'t connect through %3$s (%4$s)</string>
+    <string name="trames_chain_udp">%1$s (%2$s) needs UDP, which %3$s (%4$s) doesn\'t pass; put Xray, Hysteria 2, AmneziaWG or WARP MASQUE before it</string>
+    <string name="trames_chain_final">%1$s: %2$s can\'t be the last layer</string>
 </resources>

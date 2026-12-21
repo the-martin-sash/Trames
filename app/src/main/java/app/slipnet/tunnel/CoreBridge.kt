@@ -125,6 +125,8 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
     @Volatile private var lastLines = ArrayDeque<String>()
     @Volatile var activeName: String? = null
         private set
+    /** Trames: the UDP relay of a chained Hysteria 2 layer. */
+    @Volatile private var relay: CoreProcess? = null
 
     /** Xray / Hysteria 2 for a share link. Blocking: call from Dispatchers.IO. */
     fun start(
@@ -136,9 +138,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         upstream: LocalSocks? = null
     ): Result<Unit> {
         stop()
-        if (upstream != null && !link.protocol.usesXray) {
-            return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_hy2_chain)))
-        }
+        if (upstream != null && !link.protocol.usesXray) return startHysteriaChained(context, link, socks, debug, ipPreference, upstream)
         val useXray = link.protocol.usesXray
         val coreName = if (useXray) "Xray" else "Hysteria 2"
         Log.i(TAG, "Starting $coreName: ${link.label} -> ${link.endpoint}, SOCKS ${socks.host}:${socks.port}")
@@ -170,6 +170,67 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
             readyMarker = null,
             debug = debug
         )
+    }
+
+    /**
+     * Hysteria 2 behind a previous layer. The official client can't use a
+     * proxy, so an Xray UDP relay on 127.0.0.1 forwards its QUIC as SOCKS5
+     * UDP through [upstream]. (Xray's own Hysteria 2 client was tried: through
+     * a proxy it never reconnects once its QUIC connection is gone.)
+     * One server port: port hopping isn't used in a chain.
+     */
+    private fun startHysteriaChained(
+        context: Context,
+        link: CoreLink,
+        socks: LocalSocks,
+        debug: Boolean,
+        ipPreference: String,
+        upstream: LocalSocks
+    ): Result<Unit> {
+        Log.i(TAG, "Starting Hysteria 2 through the previous layer: ${link.label} -> ${link.host}:${link.port}, SOCKS ${socks.host}:${socks.port}")
+        // Resolved here like AmneziaWG's endpoint; if local DNS fails the
+        // name goes to the previous layer
+        val serverAddress = try { CoreBridge.resolve(link.host, ipPreference) } catch (_: Exception) { link.host }
+        val relayPort = try {
+            java.net.DatagramSocket(0, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        } catch (e: Exception) {
+            return Result.failure(RuntimeException(e.message ?: "No free UDP port"))
+        }
+        val relayProcess = CoreProcess("$tag-relay")
+        val relayResult = relayProcess.launch(
+            context = context,
+            coreName = "Xray (UDP relay)",
+            binaryName = CoreBridge.XRAY_BINARY,
+            configName = "relay.json",
+            config = XrayConfig.udpRelay(relayPort, serverAddress, link.port, upstream, if (debug) "info" else "warning"),
+            args = { path -> listOf("run", "-c", path) },
+            socks = LocalSocks("127.0.0.1", relayPort),
+            readyMarker = "started",
+            debug = debug,
+            checkPort = false
+        )
+        if (relayResult.isFailure) return relayResult
+        relay = relayProcess
+        val config = try {
+            HysteriaConfig.build(link, serverAddress, socks, relayPort = relayPort)
+        } catch (e: Exception) {
+            stop()
+            return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_bad_link, e.message ?: "")))
+        }
+        val result = launch(
+            context = context,
+            coreName = "Hysteria 2",
+            binaryName = CoreBridge.HYSTERIA_BINARY,
+            configName = "hysteria.json",
+            config = config,
+            args = { path -> listOf("client", "-c", path, "--disable-update-check") },
+            socks = socks,
+            readyMarker = null,
+            debug = debug,
+            keepRelay = true
+        )
+        if (result.isFailure) stop()
+        return result
     }
 
     /** AmneziaWG / WireGuard. Ready only after a completed handshake. */
@@ -246,7 +307,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         )
     }
 
-    private fun launch(
+    internal fun launch(
         context: Context,
         coreName: String,
         binaryName: String,
@@ -257,16 +318,21 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         readyMarker: String?,
         debug: Boolean,
         startTimeoutMs: Long = CoreBridge.START_TIMEOUT_MS,
-        env: Map<String, String> = emptyMap()
+        env: Map<String, String> = emptyMap(),
+        // false: ready on the marker alone (a UDP-only relay has no TCP port)
+        checkPort: Boolean = true,
+        // true: the relay started just before belongs to this launch
+        keepRelay: Boolean = false
     ): Result<Unit> {
         val binary = File(context.applicationInfo.nativeLibraryDir, binaryName)
         if (!binary.exists()) {
             return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_core_missing, coreName)))
         }
         if (primary) killStale(context)
-        if (!waitForPortAvailable(socks.port)) {
+        if (checkPort && !waitForPortAvailable(socks.port)) {
             return Result.failure(RuntimeException(app.slipnet.util.tr(app.slipnet.R.string.trames_err_port_busy, socks.port)))
         }
+        if (!keepRelay) stopRelay()
         val dir = CoreBridge.coreDir(context)
         val configFile = File(dir, if (primary) configName else "$tag-$configName")
         configFile.writeText(config)
@@ -319,7 +385,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                     configFile.delete()
                     return Result.failure(RuntimeException("$coreName: ${explain(reason)}"))
                 }
-                if ((readyMarker == null || markerSeen.get()) && canConnect(socks.port)) {
+                if ((readyMarker == null || markerSeen.get()) && (!checkPort || canConnect(socks.port))) {
                     isReady = true
                     break
                 }
@@ -341,7 +407,14 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         }
     }
 
+    private fun stopRelay() {
+        val r = relay
+        relay = null
+        r?.stop()
+    }
+
     fun stop() {
+        stopRelay()
         val p = process
         process = null
         isReady = false
@@ -362,7 +435,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         }
     }
 
-    fun isRunning(): Boolean = process?.isAlive == true
+    fun isRunning(): Boolean = process?.isAlive == true && (relay?.isRunning() ?: true)
 
     fun isClientHealthy(): Boolean = isRunning() && isReady
 

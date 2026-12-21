@@ -1,5 +1,8 @@
 package app.slipnet.domain.model
 
+import app.slipnet.R
+import app.slipnet.util.tr
+
 /**
  * What a tunnel type provides when used as an intermediate layer in a chain.
  */
@@ -40,6 +43,9 @@ object ChainValidation {
 
     /** Trames: layers that pass UDP through their SOCKS5 (needed under AmneziaWG). */
     val RELAYS_UDP = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE)
+
+    /** Trames: layers whose own connection is UDP, so the previous layer must relay UDP. */
+    val NEEDS_UDP = setOf(TunnelType.AMNEZIAWG, TunnelType.HYSTERIA2)
 
     /** Tunnel types that can serve as an intermediate (non-final) layer. */
     val CAN_BE_INTERMEDIATE = setOf(
@@ -96,10 +102,9 @@ object ChainValidation {
         // to bridge endpoints is blocked but a DoH resolver is still reachable.
         TunnelType.SNOWFLAKE -> input == LayerOutput.SOCKS5
         // Trames: Xray dials its server through the previous SOCKS5 (dialerProxy);
-        // AmneziaWG sends its UDP through it (checked for UDP support in validate);
-        // the official Hysteria 2 client can't use a proxy.
-        TunnelType.XRAY, TunnelType.AMNEZIAWG -> input == LayerOutput.SOCKS5
-        TunnelType.HYSTERIA2 -> false
+        // AmneziaWG sends its UDP through it; Hysteria 2's QUIC goes through
+        // it via a local Xray UDP relay (both checked for UDP support in validate).
+        TunnelType.XRAY, TunnelType.AMNEZIAWG, TunnelType.HYSTERIA2 -> input == LayerOutput.SOCKS5
         else -> false
     }
 
@@ -135,13 +140,13 @@ object ChainValidation {
      * Validate a chain of profiles. Returns null if valid, or an error message.
      */
     fun validate(profiles: List<ServerProfile>): String? {
-        if (profiles.size < 2) return "Chain must have at least 2 profiles"
-        if (profiles.size > 4) return "Chain cannot have more than 4 layers"
+        if (profiles.size < 2) return tr(R.string.trames_chain_min)
+        if (profiles.size > 4) return tr(R.string.trames_chain_max)
 
         // Check all types are single-layer chainable
-        for ((i, p) in profiles.withIndex()) {
+        for (p in profiles) {
             if (p.tunnelType !in CHAINABLE_TYPES) {
-                return "${p.name}: ${p.tunnelType.displayName} cannot be used in a chain (use single-layer types)"
+                return tr(R.string.trames_chain_type, p.name, p.tunnelType.displayName)
             }
         }
 
@@ -152,7 +157,7 @@ object ChainValidation {
             if (group == "ssh" || group == "socks5") continue  // SSH and SOCKS5 support multiple instances
             if (p.tunnelType in RELAYS_UDP) continue  // Trames: one process per layer
             if (!groups.add(group)) {
-                return "Cannot have two profiles using the same tunnel type (${p.tunnelType.displayName})"
+                return tr(R.string.trames_chain_duplicate, p.tunnelType.displayName)
             }
         }
 
@@ -160,25 +165,27 @@ object ChainValidation {
         for (i in 0 until profiles.size - 1) {
             val p = profiles[i]
             if (p.tunnelType !in CAN_BE_INTERMEDIATE) {
-                return "${p.name}: ${p.tunnelType.displayName} cannot be used as intermediate layer"
+                return tr(R.string.trames_chain_intermediate, p.name, p.tunnelType.displayName)
             }
             val output = outputType(p.tunnelType)
-                ?: return "${p.name}: ${p.tunnelType.displayName} cannot provide output to next layer"
+                ?: return tr(R.string.trames_chain_intermediate, p.name, p.tunnelType.displayName)
 
             // Check next layer can consume this output
             val next = profiles[i + 1]
+            // Trames: WARP MASQUE dials Cloudflare itself, only as layer 1
+            if (next.tunnelType == TunnelType.MASQUE) return tr(R.string.trames_err_masque_chain)
             if (!canConsumeInput(next.tunnelType, output)) {
-                return "${next.name} (${next.tunnelType.displayName}) cannot connect through ${p.name} (${p.tunnelType.displayName})"
+                return tr(R.string.trames_chain_through, next.name, next.tunnelType.displayName, p.name, p.tunnelType.displayName)
             }
-            if (next.tunnelType == TunnelType.AMNEZIAWG && p.tunnelType !in RELAYS_UDP) {
-                return "${next.name} (AmneziaWG) needs UDP, which ${p.name} (${p.tunnelType.displayName}) doesn't pass; put Xray, Hysteria 2 or AmneziaWG before it"
+            if (next.tunnelType in NEEDS_UDP && p.tunnelType !in RELAYS_UDP) {
+                return tr(R.string.trames_chain_udp, next.name, next.tunnelType.displayName, p.name, p.tunnelType.displayName)
             }
         }
 
         // Check final layer
         val last = profiles.last()
         if (last.tunnelType !in CAN_BE_FINAL) {
-            return "${last.name}: ${last.tunnelType.displayName} cannot be used as final layer"
+            return tr(R.string.trames_chain_final, last.name, last.tunnelType.displayName)
         }
 
         return null

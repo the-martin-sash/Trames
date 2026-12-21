@@ -69,7 +69,6 @@
     <string name="trames_auto_include">Использовать в автовыборе</string>
     <string name="trames_badge_no_auto">без автовыбора</string>
     <string name="trames_tunnel_no_traffic">Ядро запустилось, но трафик через туннель не идёт (%1$s). Сервер недоступен или заблокирован, либо настройки не совпадают с сервером.</string>
-    <string name="trames_err_hy2_chain">Hysteria 2 не умеет подключаться через другой слой — поставьте её первой в цепочке</string>
     <string name="trames_err_bad_link">Неверная ссылка: %1$s</string>
     <string name="trames_err_core_missing">В этой сборке нет ядра %1$s</string>
     <string name="trames_err_port_busy">Локальный порт %1$d занят — смените порт прокси в настройках</string>
@@ -229,4 +228,12 @@
     <string name="trames_xdrive_err_template">Вставьте JSON шаблона</string>
     <string name="trames_xdrive_err_uuid">UUID выглядит как 1b2c3d4e-…-…-…-… (36 символов)</string>
     <string name="trames_xdrive_err_encryption">Для XDRIVE нужен ключ VLESS Encryption от владельца сервера</string>
+    <string name="trames_chain_min">В цепочке должно быть хотя бы 2 профиля</string>
+    <string name="trames_chain_max">В цепочке может быть не больше 4 слоёв</string>
+    <string name="trames_chain_type">%1$s: %2$s нельзя использовать в цепочке</string>
+    <string name="trames_chain_duplicate">В цепочке не может быть двух профилей одного типа (%1$s)</string>
+    <string name="trames_chain_intermediate">%1$s: %2$s не может быть промежуточным слоем</string>
+    <string name="trames_chain_through">%1$s (%2$s) не может подключаться через %3$s (%4$s)</string>
+    <string name="trames_chain_udp">%1$s (%2$s) нужен UDP, а %3$s (%4$s) его не пропускает. Поставьте перед ним Xray, Hysteria 2, AmneziaWG или WARP MASQUE</string>
+    <string name="trames_chain_final">%1$s: %2$s не может быть последним слоем</string>
 </resources>

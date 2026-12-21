@@ -7,6 +7,9 @@ on:
       - 'tools/usque/**'
       - 'app/src/main/java/app/slipnet/trames/core/MasqueConf.kt'
       - 'app/src/main/java/app/slipnet/trames/core/MiniJson.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/CoreConfigs.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/ShareLinks.kt'
+      - 'tools/hy2chain/**'
       - '.github/workflows/masque.yml'
   workflow_dispatch:
 
@@ -40,7 +43,7 @@ jobs:
         run: |
           C=app/src/main/java/app/slipnet/trames/core
           /tmp/kotlinc/bin/kotlinc -d /tmp/live.jar -include-runtime \
-            $C/MasqueConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt tools/usque/LiveTest.kt
+            $C/MasqueConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt $C/XDrive.kt tools/usque/LiveTest.kt
 
       - name: Live WARP over MASQUE (HTTP/3 and HTTP/2)
         run: |
@@ -110,6 +113,45 @@ jobs:
           ok=0; for n in 1 2 3; do python3 tools/usque/udp_check.py 11085 u p && { ok=1; break; }; done
           kill $pid; wait $pid 2>/dev/null || true
           [ $ok = 1 ] || { echo "--- usque log"; cat /tmp/udp.log; exit 1; }
+
+      - name: Linux Xray and Hysteria 2 (the versions the app ships)
+        if: always()
+        run: |
+          XV=$(grep -o 'XRAY_VERSION="[^"]*"' tools/cores/fetch-cores.sh | cut -d'"' -f2)
+          HV=$(grep -o 'HYSTERIA_VERSION="[^"]*"' tools/cores/fetch-cores.sh | cut -d'"' -f2)
+          curl -fsSL --retry 3 -o /tmp/xray.zip "https://github.com/XTLS/Xray-core/releases/download/$XV/Xray-linux-64.zip"
+          mkdir -p /tmp/x && unzip -qo /tmp/xray.zip -d /tmp/x
+          curl -fsSL --retry 3 -o /tmp/hysteria "https://github.com/apernet/hysteria/releases/download/${HV/\//%2F}/hysteria-linux-amd64"
+          chmod +x /tmp/hysteria /tmp/x/xray
+          /tmp/x/xray version | head -1; /tmp/hysteria version | grep -i '^version'
+
+      - name: Hysteria 2 behind a previous layer (Xray UDP relay + official client)
+        if: always()
+        run: bash tools/hy2chain/chain_test.sh /tmp/x/xray /tmp/hysteria /tmp/live.jar
+
+      - name: QUIC through WARP MASQUE via the relay (the way a chained Hysteria 2 goes)
+        if: always()
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --quiet aioquic
+          BIN=app/src/full/jniLibs/x86_64/libusque.so
+          sleep 3
+          mapfile -t args < <(java -cp /tmp/live.jar LiveTestKt args /tmp/masque.json h3 443 11086 u p)
+          "$BIN" "${args[@]}" > /tmp/q.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 40); do grep -q "Connected to MASQUE server" /tmp/q.log && break; sleep 0.5; done
+          IP=$(getent ahostsv4 www.cloudflare.com | awk 'NR==1{print $1}')
+          java -cp /tmp/live.jar LiveTestKt relay 17444 "$IP" 443 11086 u p > /tmp/relay.json
+          /tmp/x/xray run -c /tmp/relay.json > /tmp/relay.log 2>&1 &
+          rpid=$!
+          sleep 1
+          fails=0
+          # 1260: a Hysteria 2 first packet with Salamander; 1350 only reported
+          for size in 1200 1260 1350; do
+            if /tmp/venv/bin/python tools/hy2chain/quic_check.py 17444 www.cloudflare.com $size; then :;
+            else echo "FAIL packets of $size B"; [ $size -lt 1300 ] && fails=$((fails+1)); fi
+          done
+          kill $pid $rpid; wait $pid $rpid 2>/dev/null || true
+          [ $fails -eq 0 ] || { tail -15 /tmp/q.log; tail -10 /tmp/relay.log; exit 1; }
 
       - name: Scanner targets against Cloudflare (which MASQUE addresses answer)
         run: |

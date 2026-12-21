@@ -8,7 +8,14 @@
 //   targets <h2|h3>                       -> the scanner's quick target list
 //   scanargs <profile.json> <h2|h3> <target> <socksPort> -> usque arguments
 //                                            for one scanner check
+//   hy2chain <link> <server> <socksPort> <relayPort> <upPort> <user> <pass> <dir>
+//                                         -> relay.json + hysteria.json for a
+//                                            Hysteria 2 layer behind upPort
+//   relay <relayPort> <dest> <destPort> <upPort> <user> <pass> -> relay config
+import app.slipnet.trames.core.HysteriaConfig
 import app.slipnet.trames.core.LocalSocks
+import app.slipnet.trames.core.ShareLinks
+import app.slipnet.trames.core.XrayConfig
 import app.slipnet.trames.core.MasqueConf
 import app.slipnet.trames.core.MasqueEndpoints
 import app.slipnet.trames.core.MiniJson
@@ -83,5 +90,18 @@ fun main(args: Array<String>) {
             c2.socksArgs(args[1], LocalSocks("127.0.0.1", args[4].toInt(), args[5], args[6]), listOf("1.1.1.1", "1.0.0.1"))
                 .forEach { println(it) }
         }
+        "hy2chain" -> {
+            // the same calls as CoreProcess.startHysteriaChained
+            val link = ShareLinks.parse(args[1])
+            val relayPort = args[4].toInt()
+            val up = LocalSocks("127.0.0.1", args[5].toInt(), args[6], args[7])
+            File(args[8], "relay.json").writeText(XrayConfig.udpRelay(relayPort, args[2], link.port, up, "info"))
+            File(args[8], "hysteria.json").writeText(
+                HysteriaConfig.build(link, args[2], LocalSocks("127.0.0.1", args[3].toInt(), "u", "p"), relayPort = relayPort)
+            )
+        }
+        "relay" -> println(
+            XrayConfig.udpRelay(args[1].toInt(), args[2], args[3].toInt(), LocalSocks("127.0.0.1", args[4].toInt(), args[5], args[6]), "info")
+        )
     }
 }

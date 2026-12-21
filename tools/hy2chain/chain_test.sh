@@ -13,9 +13,10 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 
   -subj /CN=hy.test -addext subjectAltName=DNS:hy.test -keyout k.pem -out c.pem 2>/dev/null
 PIN=$(openssl x509 -in c.pem -noout -fingerprint -sha256 | cut -d= -f2)
 
+# sniGuard off: the IP case sends no SNI (Go never puts an IP there)
 cat > server.yaml <<Y
 listen: 127.0.0.1:19443
-tls: {cert: $W/c.pem, key: $W/k.pem}
+tls: {cert: $W/c.pem, key: $W/k.pem, sniGuard: disable}
 auth: {type: password, password: pw}
 obfs: {type: salamander, salamander: {password: obfspw}}
 Y

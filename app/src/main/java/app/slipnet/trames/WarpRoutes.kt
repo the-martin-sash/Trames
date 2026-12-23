@@ -4,6 +4,7 @@ import android.content.Context
 import app.slipnet.R
 import app.slipnet.domain.model.ServerProfile
 import app.slipnet.trames.core.CoreLink
+import app.slipnet.trames.core.HelloSplit
 import app.slipnet.trames.core.LocalSocks
 import app.slipnet.trames.core.MiniJson
 import app.slipnet.trames.core.Socks5Socket
@@ -26,13 +27,14 @@ import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
-/** Thrown when Cloudflare itself answered with an error: another route won't help. */
+/** Thrown when Cloudflare itself answered with an error: only a route with another address may help. */
 class CloudflareAnswerException(message: String) : RuntimeException(message)
 
 /**
  * Trames: ways to reach Cloudflare's WARP API, which some networks block:
  * under its newer name (api.devices.cloudflare.com), under the older one
- * (api.cloudflareclient.com) directly and with DNS over HTTPS, through
+ * (api.cloudflareclient.com) directly and with DNS over HTTPS, under both
+ * with the site name cut in two packets, through
  * the connected Trames tunnel, or through a working profile started just for
  * the registration.
  */
@@ -40,6 +42,8 @@ sealed class WarpRoute(val label: String) {
     object Devices : WarpRoute("direct, ${WarpApi.HOST_DEVICES}")
     object Direct : WarpRoute("direct")
     object DirectDoh : WarpRoute("direct + DoH")
+    /** Straight to Cloudflare with the ClientHello cut in the middle of the name. */
+    class Split(val host: String, val mode: HelloSplit.Mode) : WarpRoute("direct, cut hello ($mode), $host")
     class Socks(val socks: LocalSocks, label: String) : WarpRoute(label)
     class TempProfile(val profile: ServerProfile) : WarpRoute(profile.name)
 
@@ -47,8 +51,19 @@ sealed class WarpRoute(val label: String) {
         Devices -> tr(R.string.trames_route_devices)
         Direct -> tr(R.string.trames_route_direct)
         DirectDoh -> tr(R.string.trames_route_doh)
+        is Split -> tr(R.string.trames_route_split, host, if (mode == HelloSplit.Mode.RECORDS) 1 else 2)
         is Socks -> tr(R.string.trames_route_tunnel, label)
         is TempProfile -> tr(R.string.trames_route_profile, label)
+    }
+
+    /** Cloudflare sees the phone's own address: its "no" is the same on all of these. */
+    val ownAddress: Boolean get() = this !is Socks && this !is TempProfile
+
+    companion object {
+        /** Direct routes that hide the site name, for after the plain ones. */
+        val SPLIT: List<WarpRoute> = HelloSplit.Mode.entries.flatMap { m ->
+            listOf(Split(WarpApi.HOST_DEVICES, m), Split(WarpApi.HOST, m))
+        }
     }
 }
 
@@ -62,9 +77,10 @@ object WarpRoutes {
 
     /**
      * Runs [block] with an HTTP client for each route in turn until one gets
-     * through. Network errors move on to the next route; an answer from
-     * Cloudflare (even an error) ends the search, except on the newer API name:
-     * if that one refuses, the older one still gets its try.
+     * through. Errors move on to the next route. Cloudflare answering with an
+     * error (e.g. too many registrations) means the road is open and the
+     * phone's address is refused: after two such answers the other direct
+     * routes are skipped, and only those with another address are tried.
      */
     suspend fun <T> run(
         context: Context,
@@ -72,13 +88,16 @@ object WarpRoutes {
         block: suspend (OkHttpClient) -> T
     ): Outcome<T> = withContext(Dispatchers.IO) {
         val failures = ArrayList<String>()
+        var refusals = 0
         for (route in routes) {
+            if (route.ownAddress && refusals >= 2) continue
             var core: CoreProcess? = null
             try {
                 val client = when (route) {
                     WarpRoute.Devices -> viaDevicesHost()
                     WarpRoute.Direct -> base().build()
                     WarpRoute.DirectDoh -> base().dns(DohDns).build()
+                    is WarpRoute.Split -> viaSplit(route)
                     is WarpRoute.Socks -> viaSocks(route.socks)
                     is WarpRoute.TempProfile -> {
                         val port = ServerSocket(0).use { it.localPort }
@@ -98,7 +117,10 @@ object WarpRoutes {
                 Log.w(TAG, why)
                 failures += why
             } catch (e: RuntimeException) {
-                if (route != WarpRoute.Devices || e is CancellationException) throw e
+                if (e is CancellationException) throw e
+                if (e is CloudflareAnswerException) {
+                    if (route.ownAddress) refusals++
+                } else if (route != WarpRoute.Devices) throw e
                 val why = "${route.title()}: ${e.message}"
                 Log.w(TAG, why)
                 failures += why
@@ -121,11 +143,7 @@ object WarpRoutes {
      */
     private fun viaDevicesHost(): OkHttpClient = base()
         .connectTimeout(5, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            val req = chain.request()
-            if (req.url.host != WarpApi.HOST) chain.proceed(req)
-            else chain.proceed(req.newBuilder().url(req.url.newBuilder().host(WarpApi.HOST_DEVICES).build()).build())
-        }
+        .toDevicesHost()
         .dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
                 val system = try { Dns.SYSTEM.lookup(hostname) } catch (_: UnknownHostException) { emptyList() }
@@ -134,6 +152,26 @@ object WarpRoutes {
             }
         })
         .build()
+
+    private fun OkHttpClient.Builder.toDevicesHost() = addInterceptor { chain ->
+        val req = chain.request()
+        if (req.url.host != WarpApi.HOST) chain.proceed(req)
+        else chain.proceed(req.newBuilder().url(req.url.newBuilder().host(WarpApi.HOST_DEVICES).build()).build())
+    }
+
+    private fun viaSplit(r: WarpRoute.Split): OkHttpClient {
+        val b = base()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .socketFactory(HelloSplit.factory(r.host, r.mode))
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> =
+                    if (hostname == WarpApi.HOST_DEVICES) WarpApi.DEVICES_ADDRESSES.map { InetAddress.getByName(it) }
+                    else DohDns.lookup(hostname).take(2)
+            })
+        return (if (r.host == WarpApi.HOST_DEVICES) b.toDevicesHost() else b).build()
+    }
 
     private fun viaSocks(s: LocalSocks): OkHttpClient = base()
         .socketFactory(Socks5Socket.factory(s.host, s.port, s.username, s.password))

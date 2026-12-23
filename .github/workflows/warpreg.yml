@@ -1,0 +1,41 @@
+name: WARP registration
+
+on:
+  push:
+    branches: [ main, 'trames/**' ]
+    paths:
+      - 'tools/warpreg/**'
+      - 'app/src/main/java/app/slipnet/trames/core/HelloSplit.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/WarpApi.kt'
+      - '.github/workflows/warpreg.yml'
+  workflow_dispatch:
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile with the OkHttp version the app uses
+        run: |
+          curl -fsSL -o /tmp/kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q /tmp/kotlinc.zip -d /tmp
+          V=$(sed -n 's/.*com.squareup.okhttp3:okhttp:\([0-9.]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          mkdir -p /tmp/dep && cat > /tmp/dep/pom.xml <<P
+          <project><modelVersion>4.0.0</modelVersion><groupId>t</groupId><artifactId>t</artifactId><version>1</version>
+          <dependencies><dependency><groupId>com.squareup.okhttp3</groupId><artifactId>okhttp-jvm</artifactId><version>$V</version></dependency></dependencies></project>
+          P
+          mvn -q -B -f /tmp/dep/pom.xml dependency:copy-dependencies -DoutputDirectory=/tmp/dep/lib
+          ls /tmp/dep/lib
+          C=app/src/main/java/app/slipnet/trames/core
+          /tmp/kotlinc/bin/kotlinc -nowarn -Xskip-metadata-version-check -cp "$(ls /tmp/dep/lib/*.jar | paste -sd:)" \
+            -d /tmp/split.jar $C/HelloSplit.kt $C/WarpApi.kt tools/warpreg/SplitTest.kt
+
+      - name: Cut ClientHello, on a local server and on Cloudflare's API
+        run: java -cp "/tmp/split.jar:$(ls /tmp/dep/lib/*.jar | paste -sd:)" SplitTestKt

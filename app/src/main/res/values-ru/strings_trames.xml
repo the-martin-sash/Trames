@@ -155,13 +155,14 @@
     <string name="trames_route_devices">напрямую, новый адрес Cloudflare</string>
     <string name="trames_route_direct">напрямую</string>
     <string name="trames_route_doh">напрямую, DNS через HTTPS</string>
+    <string name="trames_route_split">напрямую к %1$s, имя сайта разрезано на два пакета (способ %2$d)</string>
     <string name="trames_route_tunnel">через подключённый профиль «%1$s»</string>
     <string name="trames_route_profile">через профиль «%1$s» (запущен на время регистрации)</string>
     <string name="trames_block_dns">имя не находится (DNS заблокирован или подменён)</string>
     <string name="trames_block_tls">соединение обрывают на TLS (блокировка по имени сайта)</string>
     <string name="trames_block_timeout">нет ответа (адрес заблокирован или трафик отбрасывают)</string>
     <string name="trames_warp_created_via">Cloudflare доступен %1$s.</string>
-    <string name="trames_warp_unreachable">Не удалось достучаться до API WARP ни одним способом:\n%1$s</string>
+    <string name="trames_warp_unreachable">Не удалось зарегистрировать WARP ни одним способом:\n%1$s</string>
     <string name="trames_masque_classic">Классический обмен ключами (P-256)</string>
     <string name="trames_masque_classic_desc">Вместо постквантового ML-KEM: первое сообщение TLS маленькое и умещается в один пакет QUIC. Попробуйте, если HTTP/3 подключается через раз</string>
     <string name="trames_file_unreadable">Не удалось прочитать файл: %1$s</string>

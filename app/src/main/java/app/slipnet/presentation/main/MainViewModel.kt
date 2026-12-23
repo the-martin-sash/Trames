@@ -954,7 +954,7 @@ class MainViewModel @Inject constructor(
 
     /**
      * Trames: ways to reach Cloudflare's API, in order: directly, with DNS over
-     * HTTPS, through the connected tunnel, then through up to three working
+     * HTTPS, with the site name cut in two packets, through the connected tunnel, then through up to three working
      * profiles started only for the registration, and last through Opera Proxy.
      */
     private suspend fun warpRoutes(profiles: List<ServerProfile>): List<app.slipnet.trames.WarpRoute> {
@@ -963,6 +963,7 @@ class MainViewModel @Inject constructor(
             app.slipnet.trames.WarpRoute.Direct,
             app.slipnet.trames.WarpRoute.DirectDoh
         )
+        routes += app.slipnet.trames.WarpRoute.SPLIT
         val st = connectionManager.connectionState.value
         var connectedId: Long? = null
         if (st is ConnectionState.Connected) {

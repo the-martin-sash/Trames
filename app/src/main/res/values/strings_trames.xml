@@ -155,13 +155,14 @@
     <string name="trames_route_devices">directly, new Cloudflare address</string>
     <string name="trames_route_direct">directly</string>
     <string name="trames_route_doh">directly, DNS over HTTPS</string>
+    <string name="trames_route_split">directly to %1$s, site name cut in two packets (way %2$d)</string>
     <string name="trames_route_tunnel">through the connected profile «%1$s»</string>
     <string name="trames_route_profile">through profile «%1$s» (started for the registration)</string>
     <string name="trames_block_dns">the name does not resolve (DNS blocked or spoofed)</string>
     <string name="trames_block_tls">the connection is cut during TLS (blocking by site name)</string>
     <string name="trames_block_timeout">no answer (address blocked or traffic dropped)</string>
     <string name="trames_warp_created_via">Cloudflare was reached %1$s.</string>
-    <string name="trames_warp_unreachable">Could not reach Cloudflare\'s WARP API by any route:\n%1$s</string>
+    <string name="trames_warp_unreachable">Could not register with WARP by any route:\n%1$s</string>
     <string name="trames_masque_classic">Classic key exchange (P-256)</string>
     <string name="trames_masque_classic_desc">Instead of post-quantum ML-KEM: the first TLS packet is small and fits into one QUIC packet. Try it if HTTP/3 connects only now and then</string>
     <string name="trames_file_unreadable">Could not read the file: %1$s</string>

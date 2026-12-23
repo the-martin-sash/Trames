@@ -256,4 +256,5 @@
     <string name="trames_opera_server">Свой адрес прокси</string>
     <string name="trames_opera_server_hint">IP или IP:порт вместо сервера, который выдаёт Opera. Обычно пусто</string>
     <string name="trames_opera_bad">Проверьте отмеченные поля</string>
+    <string name="trames_chain_dns">DNS через эту цепочку не отвечает: сайты могут не открываться</string>
 </resources>

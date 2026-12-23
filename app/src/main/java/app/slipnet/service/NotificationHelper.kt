@@ -321,7 +321,8 @@ class NotificationHelper @Inject constructor(
 
     fun createDisconnectedNotification(
         profileName: String,
-        profileId: Long
+        profileId: Long,
+        chainId: Long = -1
     ): Notification {
         val mainIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -335,7 +336,8 @@ class NotificationHelper @Inject constructor(
 
         val reconnectIntent = Intent(context, SlipNetVpnService::class.java).apply {
             action = SlipNetVpnService.ACTION_CONNECT
-            putExtra(SlipNetVpnService.EXTRA_PROFILE_ID, profileId)
+            if (chainId > 0) putExtra(SlipNetVpnService.EXTRA_CHAIN_ID, chainId)
+            else putExtra(SlipNetVpnService.EXTRA_PROFILE_ID, profileId)
         }
         val reconnectPendingIntent = createServicePendingIntent(
             requestCode = REQUEST_CODE_RECONNECT_DISCONNECT,

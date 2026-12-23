@@ -977,7 +977,9 @@ class VpnRepositoryImpl @Inject constructor(
     suspend fun startTun2Socks(
         profile: ServerProfile,
         pfd: ParcelFileDescriptor,
-        socksPortOverride: Int? = null
+        socksPortOverride: Int? = null,
+        // Trames: [profile] is the last layer of a chain
+        chained: Boolean = false
     ): Result<Unit> {
         currentTunFd = pfd
 
@@ -1015,7 +1017,8 @@ class VpnRepositoryImpl @Inject constructor(
         // silent-drop timeouts. DOH is excluded because DohBridge forwards
         // non-DNS UDP directly via DatagramSocket. Opera Proxy carries TCP only,
         // so it is rejected there too.
-        val rejectNonDnsUdp = profile.tunnelType != TunnelType.DOH &&
+        // In a chain DohBridge must not send it past the other layers either.
+        val rejectNonDnsUdp = (profile.tunnelType != TunnelType.DOH || chained) &&
             profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2 &&
             profile.tunnelType != TunnelType.AMNEZIAWG && profile.tunnelType != TunnelType.MASQUE
 

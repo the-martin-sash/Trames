@@ -256,4 +256,5 @@
     <string name="trames_opera_server">Fixed proxy address</string>
     <string name="trames_opera_server_hint">IP or IP:port instead of the server Opera gives. Usually empty</string>
     <string name="trames_opera_bad">Check the marked fields</string>
+    <string name="trames_chain_dns">DNS doesn\'t answer through this chain: sites may not open</string>
 </resources>

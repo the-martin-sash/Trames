@@ -918,7 +918,9 @@ fun MainScreen(
             ConnectionStatusStrip(
                 connectionState = uiState.connectionState,
                 activeProfile = uiState.activeProfile,
-                activeChain = uiState.activeChain,
+                // Trames: the same choice the power button makes on this tab
+                activeChain = if (selectedTab == 1 && hasChains) uiState.activeChain else null,
+                targetName = uiState.targetName,
                 isProxyOnly = uiState.proxyOnlyMode,
                 snowflakeBootstrapProgress = uiState.snowflakeBootstrapProgress,
                 uploadSpeed = uiState.uploadSpeed,
@@ -2160,6 +2162,7 @@ private fun ConnectionStatusStrip(
     connectionState: ConnectionState,
     activeProfile: ServerProfile?,
     activeChain: ProfileChain? = null,
+    targetName: String? = null,
     isProxyOnly: Boolean,
     snowflakeBootstrapProgress: Int,
     uploadSpeed: Long = 0,
@@ -2237,6 +2240,7 @@ private fun ConnectionStatusStrip(
                                 connectionState.chainName ?: connectionState.profile.name
                             isError && connectionState is ConnectionState.Error ->
                                 connectionState.message
+                            isConnecting && targetName != null -> targetName
                             activeChain != null -> activeChain.name
                             activeProfile != null -> activeProfile.name
                             else -> tr(R.string.main_screen_no_profile_selected)

@@ -50,6 +50,10 @@ class VpnConnectionManager @Inject constructor(
     private var pendingProfile: ServerProfile? = null
     private var pendingChain: ProfileChain? = null
 
+    /** Trames: name of the profile or chain of the last connection attempt. */
+    private val _targetName = MutableStateFlow<String?>(null)
+    val targetName: StateFlow<String?> = _targetName.asStateFlow()
+
     init {
         // Observe VPN repository state
         scope.launch {
@@ -87,6 +91,8 @@ class VpnConnectionManager @Inject constructor(
         }
 
         pendingProfile = profile
+        pendingChain = null
+        _targetName.value = profile.name
         _connectionState.value = ConnectionState.Connecting
         _dnsWarning.value = null
 
@@ -114,6 +120,8 @@ class VpnConnectionManager @Inject constructor(
         }
 
         pendingProfile = profile
+        pendingChain = null
+        _targetName.value = profile.name
         _connectionState.value = ConnectionState.Connecting
         _dnsWarning.value = null
 
@@ -138,6 +146,7 @@ class VpnConnectionManager @Inject constructor(
 
         pendingProfile = firstProfile
         pendingChain = chain
+        _targetName.value = chain.name
         _connectionState.value = ConnectionState.Connecting
         _dnsWarning.value = null
 
@@ -146,6 +155,12 @@ class VpnConnectionManager @Inject constructor(
             putExtra(SlipNetVpnService.EXTRA_CHAIN_ID, chain.id)
         }
         ContextCompat.startForegroundService(context, intent)
+    }
+
+    /** Trames: before a chain is deleted; one that is connecting must not go on. */
+    fun stopIfChain(chainId: Long) {
+        val state = _connectionState.value
+        if (pendingChain?.id == chainId && (state is ConnectionState.Connecting || state is ConnectionState.Connected)) disconnect()
     }
 
     fun disconnect() {
@@ -189,6 +204,7 @@ class VpnConnectionManager @Inject constructor(
         }
         _dnsWarning.value = null
         pendingProfile = null
+        pendingChain = null
     }
 
     fun onVpnError(error: String) {

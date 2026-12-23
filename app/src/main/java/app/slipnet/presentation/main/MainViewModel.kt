@@ -68,6 +68,8 @@ data class MainUiState(
     val chains: List<ProfileChain> = emptyList(),
     val connectedProfileId: Long? = null,
     val connectedChainId: Long? = null,
+    // Trames: what is being connected right now (profile or chain name)
+    val targetName: String? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
     val exportedJson: String? = null,
@@ -169,6 +171,9 @@ class MainViewModel @Inject constructor(
     // ── Connection ──────────────────────────────────────────────────────
 
     private fun observeConnectionState() {
+        viewModelScope.launch {
+            connectionManager.targetName.collect { _uiState.value = _uiState.value.copy(targetName = it) }
+        }
         viewModelScope.launch {
             connectionManager.connectionState.collect { state ->
                 val connectedId = when (state) {
@@ -609,6 +614,7 @@ class MainViewModel @Inject constructor(
 
     fun deleteChain(chain: ProfileChain) {
         viewModelScope.launch {
+            connectionManager.stopIfChain(chain.id)
             chainRepository.deleteChain(chain.id)
         }
     }

@@ -9,6 +9,9 @@ on:
       - 'tools/cores/fetch-cores.sh'
       - 'app/src/main/java/app/slipnet/trames/core/CoreConfigs.kt'
       - 'app/src/main/java/app/slipnet/trames/core/ShareLinks.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/SocksCheck.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/FwdUdpCheck.kt'
+      - 'app/src/main/java/app/slipnet/tunnel/SshTunnelInstance.kt'
       - 'app/src/main/java/app/slipnet/trames/core/MasqueConf.kt'
       - '.github/workflows/chains.yml'
   workflow_dispatch:
@@ -53,6 +56,12 @@ jobs:
 
       - name: Every Xray protocol as a chain layer
         run: python3 tools/chains/protocols_test.py /tmp/x/xray /tmp/live.jar /tmp/xray-next
+
+      - name: A chain that ends in SSH (the app's own bridge, with DNS)
+        if: always()
+        run: |
+          sudo apt-get install -y -qq openssh-server >/dev/null && sudo mkdir -p /run/sshd
+          bash tools/chains/ssh_last.sh /tmp/x/xray /tmp/kotlinc/bin/kotlinc
 
       - name: The next Xray also takes the UDP relay and XDRIVE configs
         if: always()

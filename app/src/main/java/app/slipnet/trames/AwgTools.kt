@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import app.slipnet.trames.core.AwgConf
 import app.slipnet.trames.core.MiniJson
+import app.slipnet.trames.core.WarpApi
 import app.slipnet.trames.core.WarpEndpoints
 import app.slipnet.tunnel.CoreBridge
 import kotlinx.coroutines.Dispatchers
@@ -100,7 +101,7 @@ object AwgTools {
  * it into an AmneziaWG profile with client-side obfuscation.
  */
 object WarpRegistrar {
-    private const val API = "https://api.cloudflareclient.com/v0a5641"
+    private const val API = "https://${WarpApi.HOST}/${WarpApi.VERSION}"
     private const val USER_AGENT = "1.1.1.1/6.38.9-5641 (Android 16.0.0)"
     private const val CLIENT_VERSION = "a-6.38.9-5641"
 

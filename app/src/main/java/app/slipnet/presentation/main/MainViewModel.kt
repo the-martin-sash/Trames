@@ -941,7 +941,7 @@ class MainViewModel @Inject constructor(
     private fun createdMessage(licenseError: String?, route: app.slipnet.trames.WarpRoute): String {
         val base = if (licenseError != null) tr(R.string.trames_warp_created_license_failed, licenseError)
             else tr(R.string.trames_warp_created)
-        return if (route == app.slipnet.trames.WarpRoute.Direct) base
+        return if (route == app.slipnet.trames.WarpRoute.Devices || route == app.slipnet.trames.WarpRoute.Direct) base
             else base + " " + tr(R.string.trames_warp_created_via, route.title())
     }
 
@@ -952,6 +952,7 @@ class MainViewModel @Inject constructor(
      */
     private suspend fun warpRoutes(profiles: List<ServerProfile>): List<app.slipnet.trames.WarpRoute> {
         val routes = arrayListOf<app.slipnet.trames.WarpRoute>(
+            app.slipnet.trames.WarpRoute.Devices,
             app.slipnet.trames.WarpRoute.Direct,
             app.slipnet.trames.WarpRoute.DirectDoh
         )

@@ -7,9 +7,11 @@ import app.slipnet.trames.core.CoreLink
 import app.slipnet.trames.core.LocalSocks
 import app.slipnet.trames.core.MiniJson
 import app.slipnet.trames.core.Socks5Socket
+import app.slipnet.trames.core.WarpApi
 import app.slipnet.tunnel.CoreProcess
 import app.slipnet.util.AppLog as Log
 import app.slipnet.util.tr
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Dns
@@ -28,18 +30,21 @@ import javax.net.ssl.SSLException
 class CloudflareAnswerException(message: String) : RuntimeException(message)
 
 /**
- * Trames: ways to reach Cloudflare's WARP API (api.cloudflareclient.com),
- * which some networks block: directly, directly with DNS over HTTPS, through
+ * Trames: ways to reach Cloudflare's WARP API, which some networks block:
+ * under its newer name (api.devices.cloudflare.com), under the older one
+ * (api.cloudflareclient.com) directly and with DNS over HTTPS, through
  * the connected Trames tunnel, or through a working profile started just for
  * the registration.
  */
 sealed class WarpRoute(val label: String) {
+    object Devices : WarpRoute("direct, ${WarpApi.HOST_DEVICES}")
     object Direct : WarpRoute("direct")
     object DirectDoh : WarpRoute("direct + DoH")
     class Socks(val socks: LocalSocks, label: String) : WarpRoute(label)
     class TempProfile(val profile: ServerProfile) : WarpRoute(profile.name)
 
     fun title(): String = when (this) {
+        Devices -> tr(R.string.trames_route_devices)
         Direct -> tr(R.string.trames_route_direct)
         DirectDoh -> tr(R.string.trames_route_doh)
         is Socks -> tr(R.string.trames_route_tunnel, label)
@@ -58,7 +63,8 @@ object WarpRoutes {
     /**
      * Runs [block] with an HTTP client for each route in turn until one gets
      * through. Network errors move on to the next route; an answer from
-     * Cloudflare (even an error) ends the search.
+     * Cloudflare (even an error) ends the search, except on the newer API name:
+     * if that one refuses, the older one still gets its try.
      */
     suspend fun <T> run(
         context: Context,
@@ -70,6 +76,7 @@ object WarpRoutes {
             var core: CoreProcess? = null
             try {
                 val client = when (route) {
+                    WarpRoute.Devices -> viaDevicesHost()
                     WarpRoute.Direct -> base().build()
                     WarpRoute.DirectDoh -> base().dns(DohDns).build()
                     is WarpRoute.Socks -> viaSocks(route.socks)
@@ -90,6 +97,11 @@ object WarpRoutes {
                 val why = "${route.title()}: ${classify(e)}"
                 Log.w(TAG, why)
                 failures += why
+            } catch (e: RuntimeException) {
+                if (route != WarpRoute.Devices || e is CancellationException) throw e
+                val why = "${route.title()}: ${e.message}"
+                Log.w(TAG, why)
+                failures += why
             } finally {
                 core?.stop()
             }
@@ -101,6 +113,27 @@ object WarpRoutes {
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .callTimeout(40, TimeUnit.SECONDS)
+
+    /**
+     * The same requests to the API's newer name, by its published addresses
+     * (DNS only if none of them connects). A blocked address must not eat the
+     * time of the next one, hence the short connect timeout.
+     */
+    private fun viaDevicesHost(): OkHttpClient = base()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            val req = chain.request()
+            if (req.url.host != WarpApi.HOST) chain.proceed(req)
+            else chain.proceed(req.newBuilder().url(req.url.newBuilder().host(WarpApi.HOST_DEVICES).build()).build())
+        }
+        .dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val system = try { Dns.SYSTEM.lookup(hostname) } catch (_: UnknownHostException) { emptyList() }
+                if (hostname != WarpApi.HOST_DEVICES) return system.ifEmpty { throw UnknownHostException(hostname) }
+                return (WarpApi.DEVICES_ADDRESSES.map { InetAddress.getByName(it) } + system).distinct()
+            }
+        })
+        .build()
 
     private fun viaSocks(s: LocalSocks): OkHttpClient = base()
         .socketFactory(Socks5Socket.factory(s.host, s.port, s.username, s.password))

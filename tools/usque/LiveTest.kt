@@ -2,7 +2,7 @@
 // (MasqueConf.kt): register a device the way WarpRegistrar does, enroll a
 // MASQUE key, write the profile and print usque arguments for a transport.
 //
-//   register <out.json>                   -> profile text
+//   register <out.json> [api host]        -> profile text
 //   args <profile.json> <h2|h3> <port> <socksPort> <user> <pass>
 //                                         -> one argument per line
 //   targets <h2|h3>                       -> the scanner's quick target list
@@ -19,6 +19,7 @@ import app.slipnet.trames.core.XrayConfig
 import app.slipnet.trames.core.MasqueConf
 import app.slipnet.trames.core.MasqueEndpoints
 import app.slipnet.trames.core.MiniJson
+import app.slipnet.trames.core.WarpApi
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
@@ -28,7 +29,6 @@ import java.security.SecureRandom
 import java.time.Duration
 import java.util.Base64
 
-private const val API = "https://api.cloudflareclient.com/v0a5641"
 private const val USER_AGENT = "1.1.1.1/6.38.9-5641 (Android 16.0.0)"
 private const val CLIENT_VERSION = "a-6.38.9-5641"
 
@@ -50,9 +50,10 @@ private fun call(method: String, url: String, body: String, token: String? = nul
 fun main(args: Array<String>) {
     when (args[0]) {
         "register" -> {
+            val api = "https://${args.getOrNull(2) ?: WarpApi.HOST}/${WarpApi.VERSION}"
             val wg = Base64.getEncoder().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
             val reg = call(
-                "POST", "$API/reg",
+                "POST", "$api/reg",
                 MiniJson.write(
                     linkedMapOf(
                         "fcm_token" to "", "install_id" to "", "key" to wg, "locale" to "en_US",
@@ -65,7 +66,7 @@ fun main(args: Array<String>) {
             val id = root["id"] as String
             val token = root["token"] as String
             val key = MasqueConf.newDeviceKey()
-            val answer = call("PATCH", "$API/reg/$id", MasqueConf.enrollBody(key.publicKeyBase64, null), token)
+            val answer = call("PATCH", "$api/reg/$id", MasqueConf.enrollBody(key.publicKeyBase64, null), token)
             val text = MasqueConf.fromEnrollAnswer(answer, key, token)
             File(args[1]).writeText(text)
             val c = MasqueConf.parse(text)

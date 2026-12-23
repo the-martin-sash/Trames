@@ -39,7 +39,7 @@ jobs:
           curl -fsSL -o /tmp/kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
           unzip -q /tmp/kotlinc.zip -d /tmp
           C=app/src/main/java/app/slipnet/trames/core
-          CORE="$C/MasqueConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt $C/XDrive.kt"
+          CORE="$C/MasqueConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt $C/XDrive.kt $C/WarpApi.kt"
           /tmp/kotlinc/bin/kotlinc -d /tmp/live.jar -include-runtime $CORE tools/usque/LiveTest.kt
           /tmp/kotlinc/bin/kotlinc -d /tmp/xd.jar -include-runtime $CORE tools/xdrive/XDriveTest.kt
 

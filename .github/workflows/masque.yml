@@ -7,6 +7,7 @@ on:
       - 'tools/usque/**'
       - 'app/src/main/java/app/slipnet/trames/core/MasqueConf.kt'
       - 'app/src/main/java/app/slipnet/trames/core/MiniJson.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/WarpApi.kt'
       - 'app/src/main/java/app/slipnet/trames/core/CoreConfigs.kt'
       - 'app/src/main/java/app/slipnet/trames/core/ShareLinks.kt'
       - 'tools/hy2chain/**'
@@ -43,14 +44,16 @@ jobs:
         run: |
           C=app/src/main/java/app/slipnet/trames/core
           /tmp/kotlinc/bin/kotlinc -d /tmp/live.jar -include-runtime \
-            $C/MasqueConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt $C/XDrive.kt tools/usque/LiveTest.kt
+            $C/MasqueConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt $C/XDrive.kt $C/WarpApi.kt tools/usque/LiveTest.kt
 
       - name: Live WARP over MASQUE (HTTP/3 and HTTP/2)
         run: |
           set -u
           BIN=app/src/full/jniLibs/x86_64/libusque.so
           $BIN version
-          java -cp /tmp/live.jar LiveTestKt register /tmp/masque.json
+          # The account of the whole run comes from the API's newer name: the
+          # tunnels below prove that it registers a working MASQUE device
+          java -cp /tmp/live.jar LiveTestKt register /tmp/masque.json api.devices.cloudflare.com
           fails=0
           run() { # transport port
             local args
@@ -76,6 +79,10 @@ jobs:
           run h2 443
 
           [ $fails -eq 0 ] || { echo "$fails transport(s) failed"; exit 1; }
+
+      - name: WARP registration under the API's older name
+        if: always()
+        run: java -cp /tmp/live.jar LiveTestKt register /tmp/masque-old.json api.cloudflareclient.com
 
       - name: Classic key exchange (TRAMES_CLASSIC_KEX=1, one-packet ClientHello)
         if: always()

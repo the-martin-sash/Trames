@@ -152,6 +152,7 @@
     <string name="trames_warp_protocol_masque">MASQUE (HTTP/3 · HTTP/2)</string>
     <string name="trames_warp_protocol_masque_desc">Новый протокол WARP: всё соединение — настоящий HTTP/3 или HTTP/2 к Cloudflare. Экспериментально</string>
     <string name="trames_scan_masque_explain">Настоящие туннели MASQUE с ключами этого профиля по %1$s (быстрый: порт %2$d; полный: все порты). По несколько адресов сразу, поэтому занимает минуту-две</string>
+    <string name="trames_route_devices">напрямую, новый адрес Cloudflare</string>
     <string name="trames_route_direct">напрямую</string>
     <string name="trames_route_doh">напрямую, DNS через HTTPS</string>
     <string name="trames_route_tunnel">через подключённый профиль «%1$s»</string>

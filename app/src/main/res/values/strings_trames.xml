@@ -152,6 +152,7 @@
     <string name="trames_warp_protocol_masque">MASQUE (HTTP/3 · HTTP/2)</string>
     <string name="trames_warp_protocol_masque_desc">WARP\'s newer protocol: the whole connection is real HTTP/3 or HTTP/2 to Cloudflare. Experimental</string>
     <string name="trames_scan_masque_explain">Real MASQUE tunnels with this profile\'s keys over %1$s (quick: port %2$d; full: all ports). A few addresses at a time, so it takes a minute or two</string>
+    <string name="trames_route_devices">directly, new Cloudflare address</string>
     <string name="trames_route_direct">directly</string>
     <string name="trames_route_doh">directly, DNS over HTTPS</string>
     <string name="trames_route_tunnel">through the connected profile «%1$s»</string>

@@ -3,7 +3,7 @@
 
 live.py <opera> <xray> <test.jar>
 """
-import json, os, socket, struct, subprocess, sys, time
+import base64, json, os, socket, struct, subprocess, sys, time
 
 OPERA, XRAY, JAR = sys.argv[1:4]
 fails = 0
@@ -88,10 +88,12 @@ def run(name, sni, base, upstream=None, full=False):
         ok("DNS over UDP is answered inside the tunnel", isinstance(n, int) and n > 0, f"{n} answers")
         speed = curl(*px, "-o", "/dev/null", "-w", "%{http_code} %{speed_download}", "https://speed.cloudflare.com/__down?bytes=10000000")
         ok("10 MB download", speed.startswith("200"), speed)
-        body = json.dumps({"fcm_token": "", "install_id": "", "key": __import__("base64").b64encode(os.urandom(32)).decode(), "locale": "en_US",
-                           "model": "Pixel", "tos": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()), "serial_number": "",
-                           "os_version": "16", "key_type": "curve25519", "tunnel_type": "wireguard"})
         for host in ("api.devices.cloudflare.com", "api.cloudflareclient.com"):
+            # a new key each time: Cloudflare refuses one it already knows
+            key = base64.b64encode(os.urandom(32)).decode()
+            tos = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+            body = json.dumps({"fcm_token": "", "install_id": "", "key": key, "locale": "en_US", "model": "Pixel", "tos": tos,
+                               "serial_number": "", "os_version": "16", "key_type": "curve25519", "tunnel_type": "wireguard"})
             a = curl(*px, "-H", "CF-Client-Version: a-6.38.9-5641", "-H", "User-Agent: 1.1.1.1/6.38.9-5641 (Android 16.0.0)",
                      "-H", "Content-Type: application/json; charset=UTF-8", "-d", body, f"https://{host}/v0a5641/reg")
             try:

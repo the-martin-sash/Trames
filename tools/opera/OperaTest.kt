@@ -25,7 +25,7 @@ fun main(args: Array<String>) {
             check("SNI", OperaConf(sni = "wb.ru").problem(), null)
             check("API by name", OperaConf(apiAddress = "example.com").problem(), "api_address")
             for (s in listOf("1.2.3.4", "1.2.3.4:443", "[2001:db8::1]:443", "2001:db8::1")) check("server $s", OperaConf(server = s).problem(), null)
-            for (s in listOf("example.com", "1.2.3.4:0", "1.2.3.4:x", ":443")) check("bad server $s", OperaConf(server = s).problem(), "server")
+            for (s in listOf("example.com", "1.2.3.4:0", "1.2.3.4:x", ":443", "a:b:c")) check("bad server $s", OperaConf(server = s).problem(), "server")
             check("attempts", OperaConf().attempts("192.0.2.9"), listOf("" to "", "" to "192.0.2.9", "ozon.ru" to "", "wb.ru" to ""))
             check("attempts, own SNI", OperaConf(sni = "a.ru").attempts(null), listOf("a.ru" to ""))
             check("attempts, own API", OperaConf(apiAddress = "192.0.2.1").attempts("192.0.2.9").map { it.second }.distinct(), listOf("192.0.2.1"))

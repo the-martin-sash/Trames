@@ -27,7 +27,7 @@ data class OperaConf(
         country !in COUNTRIES -> "country"
         selection !in SELECTIONS -> "selection"
         sni.isNotEmpty() && !DOMAIN.matches(sni) -> "sni"
-        apiAddress.isNotEmpty() && !CoreLink.isIpLiteral(apiAddress) -> "api_address"
+        apiAddress.isNotEmpty() && !isIp(apiAddress) -> "api_address"
         server.isNotEmpty() && !isServer(server) -> "server"
         else -> null
     }
@@ -102,11 +102,15 @@ data class OperaConf(
 
         private val DOMAIN = Regex("^(?=.{4,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]$")
 
+        /** CoreLink's check takes any text with a colon for IPv6. */
+        private fun isIp(s: String) = if (s.contains(':')) IPV6.matches(s) && s.count { it == ':' } > 1 else CoreLink.isIpLiteral(s)
+        private val IPV6 = Regex("^[0-9A-Fa-f:.]+$")
+
         fun isServer(s: String): Boolean {
-            if (CoreLink.isIpLiteral(s)) return true
+            if (isIp(s)) return true
             val host = s.substringBeforeLast(':', "").removePrefix("[").removeSuffix("]")
             val port = s.substringAfterLast(':').toIntOrNull() ?: return false
-            return port in 1..65535 && CoreLink.isIpLiteral(host)
+            return port in 1..65535 && isIp(host)
         }
 
         fun looksLike(text: String): Boolean =

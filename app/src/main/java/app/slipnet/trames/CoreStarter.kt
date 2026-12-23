@@ -6,6 +6,7 @@ import app.slipnet.domain.model.TunnelType
 import app.slipnet.trames.core.AwgConf
 import app.slipnet.trames.core.LocalSocks
 import app.slipnet.trames.core.MasqueConf
+import app.slipnet.trames.core.OperaConf
 import app.slipnet.trames.core.ShareLinks
 import app.slipnet.tunnel.CoreBridge
 import app.slipnet.tunnel.CoreProcess
@@ -27,7 +28,8 @@ object CoreStarter {
     /** XDRIVE answers in hundreds of milliseconds to seconds: give its checks time. */
     const val XDRIVE_CHECK_MS = 30_000
 
-    fun checkTimeoutMs(profile: ServerProfile): Int = if (isXDrive(profile)) XDRIVE_CHECK_MS else 8_000
+    fun checkTimeoutMs(profile: ServerProfile): Int =
+        if (isXDrive(profile)) XDRIVE_CHECK_MS else if (profile.tunnelType == TunnelType.OPERA) 15_000 else 8_000
     const val MASQUE_START_MS = 25_000L
 
     fun start(
@@ -59,6 +61,12 @@ object CoreStarter {
                 else -> process?.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, masqueStartMs, upstream)
                     ?: CoreBridge.startMasque(context, conf, profile.shareLink, socks, MASQUE_DNS, debug, masqueStartMs, upstream)
             }
+        }
+        TunnelType.OPERA -> {
+            val conf = OperaConf.parseOrNull(profile.shareLink)
+            if (conf == null) Result.failure(Exception("Bad Opera Proxy settings"))
+            else process?.startOpera(context, conf, socks, debug, upstream)
+                ?: CoreBridge.startOpera(context, conf, socks, debug, upstream)
         }
         else -> {
             val link = ShareLinks.parseOrNull(profile.shareLink)

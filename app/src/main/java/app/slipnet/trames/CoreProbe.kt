@@ -21,7 +21,7 @@ import java.security.SecureRandom
  */
 object CoreProbe {
     /** Profile types the probe can start on its own. */
-    val PROBE_TYPES = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE)
+    val PROBE_TYPES = setOf(TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE, TunnelType.OPERA)
 
     private const val CHECK_TIMEOUT_MS = 8_000
 

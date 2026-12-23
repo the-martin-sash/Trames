@@ -229,7 +229,9 @@ enum class TunnelType(val value: String, val displayName: String) {
     // Trames: WireGuard / AmneziaWG 1.0–3.x through amneziawg-go (config text in shareLink)
     AMNEZIAWG("amneziawg", "AmneziaWG"),
     // Trames: Cloudflare WARP over MASQUE (HTTP/3 or HTTP/2) through usque (config JSON in shareLink)
-    MASQUE("masque", "WARP MASQUE");
+    MASQUE("masque", "WARP MASQUE"),
+    // Trames: Opera's free proxies through opera-proxy, TCP only (settings JSON in shareLink)
+    OPERA("opera", "Opera Proxy");
 
     companion object {
         fun fromValue(value: String): TunnelType {

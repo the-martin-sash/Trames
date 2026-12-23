@@ -483,6 +483,7 @@ class MainViewModel @Inject constructor(
         val p = st.profile
         val (protocol, endpoint) = when (p.tunnelType) {
             TunnelType.AMNEZIAWG -> app.slipnet.trames.core.AwgConf.parseOrNull(p.shareLink)?.let { it.label to it.endpoint }
+            TunnelType.OPERA -> app.slipnet.trames.core.OperaConf.parseOrNull(p.shareLink)?.let { it.label to it.endpoint }
             TunnelType.MASQUE -> app.slipnet.trames.core.MasqueConf.parseOrNull(p.shareLink)?.let {
                 (it.label + if (it.sni.isNotEmpty()) " · SNI ${it.sni}" else "") to it.endpoint
             }
@@ -948,7 +949,7 @@ class MainViewModel @Inject constructor(
     /**
      * Trames: ways to reach Cloudflare's API, in order: directly, with DNS over
      * HTTPS, through the connected tunnel, then through up to three working
-     * profiles started only for the registration.
+     * profiles started only for the registration, and last through Opera Proxy.
      */
     private suspend fun warpRoutes(profiles: List<ServerProfile>): List<app.slipnet.trames.WarpRoute> {
         val routes = arrayListOf<app.slipnet.trames.WarpRoute>(
@@ -981,6 +982,18 @@ class MainViewModel @Inject constructor(
             .sortedBy { order.indexOf(it.tunnelType) }
             .take(3)
             .forEach { routes += app.slipnet.trames.WarpRoute.TempProfile(it) }
+        // Last: Opera's free proxies, with the settings of an Opera profile if
+        // there is one. The request itself is HTTPS: Opera sees only the name.
+        if (!(st is ConnectionState.Connected && st.profile.tunnelType == TunnelType.OPERA)) {
+            val opera = profiles.firstOrNull {
+                it.tunnelType == TunnelType.OPERA && app.slipnet.trames.core.OperaConf.parseOrNull(it.shareLink) != null
+            } ?: ServerProfile(
+                name = TunnelType.OPERA.displayName,
+                tunnelType = TunnelType.OPERA,
+                shareLink = app.slipnet.trames.core.OperaConf().toText()
+            )
+            routes += app.slipnet.trames.WarpRoute.TempProfile(opera)
+        }
         return routes
     }
 
@@ -1120,7 +1133,9 @@ class MainViewModel @Inject constructor(
         private val PING_UNSUPPORTED_TYPES = setOf(
             TunnelType.SNOWFLAKE, TunnelType.SOAR, TunnelType.SOAR_SSH,
             // Trames: Hysteria 2, AmneziaWG and MASQUE are UDP, a TCP ping says nothing about them
-            TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE
+            TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE,
+            // Opera Proxy has no server of its own to ping
+            TunnelType.OPERA
         )
         private const val E2E_TEST_URL = "http://www.gstatic.com/generate_204"
         /** Per-resolver E2E test timeout. With HTTP verification removed and

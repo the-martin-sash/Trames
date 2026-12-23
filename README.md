@@ -65,12 +65,21 @@
 **Cloudflare WARP**
 
 - Регистрация аккаунта в один клик: через новый адрес Cloudflare
-  (`api.devices.cloudflare.com`), старый, старый с DNS-over-HTTPS, через уже подключённый VPN или временный профиль.
+  (`api.devices.cloudflare.com`), старый, старый с DNS-over-HTTPS, через уже подключённый VPN,
+  временный профиль или Opera Proxy.
 - Сканер эндпоинтов для AmneziaWG и MASQUE: проверка настоящим подключением.
 - Маскировка AmneziaWG (CPS, пакеты I1–I5): QUIC, STUN, DTLS, SIP, DNS и др.,
   плюс готовые наборы мусорных пакетов.
 - MASQUE: HTTP/3 (QUIC) или HTTP/2 (TCP), свой SNI и порт, IPv6, обмен ключами
   P-256 или пост-квантовый с автоматическим откатом.
+
+**Opera Proxy**
+
+- Бесплатные серверы браузера Opera без регистрации, отдельным профилем.
+- Свои настройки: регион, выбор сервера, SNI, адрес API и прокси. Если SNI не
+  задан, Trames сам пробует без имени, затем `ozon.ru` и `wb.ru`.
+- Только TCP: звонки в мессенджерах и часть игр через него не работают. DNS идёт
+  внутри туннеля.
 
 **Прочее**
 
@@ -92,6 +101,7 @@
 | WireGuard / AmneziaWG | UDP; маскировка Jc/Jmin/Jmax, S1–S4, H1–H4, I1–I5 | amneziawg-go |
 | WARP (AmneziaWG) | UDP; маски CPS, сканер эндпоинтов | amneziawg-go |
 | WARP MASQUE | HTTP/3 (QUIC) или HTTP/2 (TCP); SNI, порт, P-256 или X25519MLKEM768 | usque |
+| Opera Proxy | HTTPS-прокси Opera (только TCP); регион, SNI | opera-proxy + Xray-core |
 | XDRIVE | VLESS через S3 (Yandex Object Storage, VK Cloud и др.), Яндекс Диск (WebDAV), Google Drive, свой шаблон API | Xray-core |
 | DNSTT, NoizDNS, VayDNS | DNS (UDP, DoT, DoH); KCP + Noise; по желанию поверх SSH | SlipNet |
 | Soar | DNS через все резолверы сразу, TCP/53; по желанию поверх SSH | SlipNet (Soar) |
@@ -105,8 +115,8 @@
 Трафик приложений попадает в ядро через [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel)
 (TCP и UDP). Ядра — неизменённые официальные сборки Xray-core и Hysteria 2
 (CI скачивает их и сверяет SHA-256) и собранные в CI из исходников
-amneziawg-go и usque (последнему — небольшие патчи, они лежат в
-`tools/usque/`).
+amneziawg-go, usque и opera-proxy (последним двум — небольшие патчи, они лежат в
+`tools/usque/` и `tools/opera/`).
 
 ## Установка
 
@@ -124,7 +134,7 @@ amneziawg-go и usque (последнему — небольшие патчи, �
 
 Как у SlipNet (JDK 17, Android SDK, NDK, Rust, Go), плюс скрипты Trames:
 `tools/cores/fetch-cores.sh` (Xray, Hysteria 2), `awg-helper/` (AmneziaWG),
-`tools/usque/build-core.sh` (MASQUE). Порядок шагов — в
+`tools/usque/build-core.sh` (MASQUE), `tools/opera/build-core.sh` (Opera Proxy). Порядок шагов — в
 [.github/workflows/build.yml](.github/workflows/build.yml).
 
 ## Благодарности и лицензии
@@ -139,6 +149,7 @@ Trames распространяется под [GNU AGPL-3.0](LICENSE), как �
 | [Hysteria](https://github.com/apernet/hysteria) — apernet | Hysteria 2 | MIT |
 | [amneziawg-go](https://github.com/amnezia-vpn/amneziawg-go) — Amnezia | WireGuard и AmneziaWG | MIT |
 | [usque](https://github.com/Diniboy1123/usque) — Diniboy1123 | WARP MASQUE | MIT |
+| [opera-proxy](https://github.com/Alexey71/opera-proxy) — Snawoot, Alexey71 | Opera Proxy | MIT |
 | [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel) — heiher | TUN → SOCKS5 | MIT |
 | [wgcf](https://github.com/ViRb3/wgcf) — ViRb3 | регистрация WARP (идея) | MIT |
 | [warpscout](https://github.com/vernette/warpscout) — vernette | сканер эндпоинтов WARP (идея) | MIT |

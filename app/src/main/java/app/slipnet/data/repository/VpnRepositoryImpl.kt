@@ -988,9 +988,11 @@ class VpnRepositoryImpl @Inject constructor(
         // Trames: Xray / Hysteria 2 speak standard SOCKS5 UDP ASSOCIATE, not the
         // FWD_UDP-over-TCP extension the built-in bridges use.
         val enableUdpTunneling = profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2 &&
-            profile.tunnelType != TunnelType.AMNEZIAWG && profile.tunnelType != TunnelType.MASQUE
+            profile.tunnelType != TunnelType.AMNEZIAWG && profile.tunnelType != TunnelType.MASQUE &&
+            profile.tunnelType != TunnelType.OPERA
         val coreType = profile.tunnelType == TunnelType.XRAY || profile.tunnelType == TunnelType.HYSTERIA2 ||
-            profile.tunnelType == TunnelType.AMNEZIAWG || profile.tunnelType == TunnelType.MASQUE
+            profile.tunnelType == TunnelType.AMNEZIAWG || profile.tunnelType == TunnelType.MASQUE ||
+            profile.tunnelType == TunnelType.OPERA
         // Trames: cores use the per-session login from CoreSession
         val socksUsername = if (coreType) app.slipnet.trames.CoreSession.username
             else if (proxyAuthEnabled) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
@@ -1011,7 +1013,8 @@ class VpnRepositoryImpl @Inject constructor(
         // Reject non-DNS UDP at TUN level with ICMP Port Unreachable so apps
         // (e.g. WhatsApp) fall back to TCP instantly instead of waiting for
         // silent-drop timeouts. DOH is excluded because DohBridge forwards
-        // non-DNS UDP directly via DatagramSocket.
+        // non-DNS UDP directly via DatagramSocket. Opera Proxy carries TCP only,
+        // so it is rejected there too.
         val rejectNonDnsUdp = profile.tunnelType != TunnelType.DOH &&
             profile.tunnelType != TunnelType.XRAY && profile.tunnelType != TunnelType.HYSTERIA2 &&
             profile.tunnelType != TunnelType.AMNEZIAWG && profile.tunnelType != TunnelType.MASQUE
@@ -1134,7 +1137,7 @@ class VpnRepositoryImpl @Inject constructor(
                 SshTunnelBridge.stop()
                 SoarBridge.stopClient()
             }
-            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE -> {
+            TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE, TunnelType.OPERA -> {
                 Log.d(TAG, "Stopping core")
                 app.slipnet.tunnel.CoreBridge.stop()
             }

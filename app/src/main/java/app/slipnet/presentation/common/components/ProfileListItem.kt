@@ -298,6 +298,8 @@ fun ProfileListItem(
                                 app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)?.endpoint ?: profile.domain
                             TunnelType.AMNEZIAWG ->
                                 app.slipnet.trames.core.AwgConf.parseOrNull(profile.shareLink)?.endpoint ?: profile.domain
+                            TunnelType.OPERA ->
+                                app.slipnet.trames.core.OperaConf.parseOrNull(profile.shareLink)?.endpoint ?: profile.domain
                             TunnelType.MASQUE ->
                                 app.slipnet.trames.core.MasqueConf.parseOrNull(profile.shareLink)?.endpoint ?: profile.domain
                             else -> profile.domain
@@ -314,9 +316,10 @@ fun ProfileListItem(
                     text = when (profile.tunnelType) {
                         TunnelType.SNOWFLAKE -> EditProfileViewModel.detectBridgeType(profile.torBridgeLines).displayName
                         // Trames: protocol badge, e.g. "VLESS · Reality · XHTTP"
-                        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE -> {
+                        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE, TunnelType.OPERA -> {
                             val label = when (profile.tunnelType) {
                                 TunnelType.AMNEZIAWG -> app.slipnet.trames.core.AwgConf.parseOrNull(profile.shareLink)?.label
+                                TunnelType.OPERA -> app.slipnet.trames.core.OperaConf.parseOrNull(profile.shareLink)?.label
                                 TunnelType.MASQUE -> app.slipnet.trames.core.MasqueConf.parseOrNull(profile.shareLink)?.label
                                 else -> app.slipnet.trames.core.ShareLinks.parseOrNull(profile.shareLink)?.label
                             } ?: profile.tunnelType.displayName

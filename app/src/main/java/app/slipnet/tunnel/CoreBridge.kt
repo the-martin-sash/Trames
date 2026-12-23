@@ -6,6 +6,7 @@ import app.slipnet.trames.core.CoreLink
 import app.slipnet.trames.core.HysteriaConfig
 import app.slipnet.trames.core.LocalSocks
 import app.slipnet.trames.core.MasqueConf
+import app.slipnet.trames.core.OperaConf
 import app.slipnet.trames.core.XrayConfig
 import app.slipnet.util.AppLog as Log
 import java.io.BufferedReader
@@ -33,6 +34,9 @@ object CoreBridge {
     const val HYSTERIA_BINARY = "libhysteria.so"
     const val AWG_BINARY = "libawg.so"
     const val USQUE_BINARY = "libusque.so"
+    const val OPERA_BINARY = "libopera.so"
+    /** Every core that can be left behind by a crashed app process. */
+    internal val BINARIES = listOf(XRAY_BINARY, HYSTERIA_BINARY, AWG_BINARY, USQUE_BINARY, OPERA_BINARY)
     internal const val START_TIMEOUT_MS = 15_000L
     internal val ansi = Regex("\u001B\\[[0-9;]*m")
 
@@ -67,6 +71,10 @@ object CoreBridge {
         context: Context, conf: MasqueConf, configText: String, socks: LocalSocks, dns: List<String>,
         debug: Boolean = false, startTimeoutMs: Long = START_TIMEOUT_MS, upstream: LocalSocks? = null
     ) = main.startMasque(context, conf, configText, socks, dns, debug, startTimeoutMs, upstream)
+
+    fun startOpera(
+        context: Context, conf: OperaConf, socks: LocalSocks, debug: Boolean = false, upstream: LocalSocks? = null
+    ) = main.startOpera(context, conf, socks, debug, upstream)
 
     fun stop() = main.stop()
     fun isRunning(): Boolean = main.isRunning()
@@ -125,7 +133,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
     @Volatile private var lastLines = ArrayDeque<String>()
     @Volatile var activeName: String? = null
         private set
-    /** Trames: the UDP relay of a chained Hysteria 2 layer. */
+    /** Trames: the UDP relay of a chained Hysteria 2 layer, or opera-proxy behind its Xray. */
     @Volatile private var relay: CoreProcess? = null
 
     /** Xray / Hysteria 2 for a share link. Blocking: call from Dispatchers.IO. */
@@ -319,6 +327,82 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
             startTimeoutMs = startTimeoutMs,
             env = conf.coreEnv
         )
+    }
+
+    /**
+     * Opera's free proxies. opera-proxy asks Opera's API for servers, picks one
+     * and serves a local HTTP proxy on a random port with a per-session login;
+     * Xray in front of it gives the SOCKS5 the VPN needs, with DNS inside the
+     * tunnel. Several ways to reach Opera are tried (see [OperaConf.attempts]).
+     */
+    fun startOpera(
+        context: Context,
+        conf: OperaConf,
+        socks: LocalSocks,
+        debug: Boolean = false,
+        upstream: LocalSocks? = null
+    ): Result<Unit> {
+        stop()
+        Log.i(TAG, "Starting Opera Proxy: ${conf.label}, SOCKS ${socks.host}:${socks.port}")
+        val port = try {
+            ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        } catch (e: Exception) {
+            return Result.failure(RuntimeException(e.message ?: "No free port"))
+        }
+        val random = java.security.SecureRandom()
+        fun token() = ByteArray(12).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        val local = LocalSocks("127.0.0.1", port, token(), token())
+        val system = if (upstream != null || conf.apiAddress.isNotEmpty()) null
+            else try { CoreBridge.resolve(OperaConf.API_HOST, "v4") } catch (_: Exception) { null }
+
+        val opera = CoreProcess("$tag-opera")
+        relay = opera
+        var last: Result<Unit> = Result.failure(RuntimeException("no attempt"))
+        for ((sni, api) in conf.attempts(system)) {
+            // stop() was called meanwhile
+            if (relay !== opera) return Result.failure(RuntimeException("cancelled"))
+            Log.i(TAG, "Opera Proxy: trying ${if (sni.isEmpty()) "without SNI" else "SNI $sni"}${if (api.isNotEmpty()) ", API at $api" else ""}")
+            last = opera.launch(
+                context = context,
+                coreName = "Opera Proxy",
+                binaryName = CoreBridge.OPERA_BINARY,
+                configName = "opera.txt",
+                config = "",
+                args = { conf.args(port, sni, api, debug, upstream) },
+                socks = local,
+                readyMarker = OperaConf.READY_MARKER,
+                debug = debug,
+                startTimeoutMs = 60_000L,
+                env = mapOf(OperaConf.AUTH_ENV to "${local.username}:${local.password}")
+            )
+            if (last.isSuccess) break
+            Log.w(TAG, "Opera Proxy: ${last.exceptionOrNull()?.message}")
+        }
+        if (last.isFailure) {
+            stop()
+            return Result.failure(RuntimeException(
+                app.slipnet.util.tr(app.slipnet.R.string.trames_err_opera, last.exceptionOrNull()?.message ?: "")
+            ))
+        }
+        if (relay !== opera) {
+            opera.stop()
+            return Result.failure(RuntimeException("cancelled"))
+        }
+        val result = launch(
+            context = context,
+            coreName = conf.label,
+            binaryName = CoreBridge.XRAY_BINARY,
+            configName = "opera-xray.json",
+            config = XrayConfig.opera(local, socks, if (debug) "info" else "warning"),
+            args = { path -> listOf("run", "-c", path) },
+            socks = socks,
+            readyMarker = null,
+            debug = debug,
+            keepRelay = true
+        )
+        if (result.isFailure) stop()
+        else if (primary) opera.process?.let { appendPid(context, it) }
+        return result
     }
 
     internal fun launch(
@@ -527,18 +611,25 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         try { pidFile(context).writeText(pid.toString()) } catch (_: Exception) {}
     }
 
+    private fun appendPid(context: Context, proc: Process) {
+        val pid = CoreBridge.pidOf(proc) ?: return
+        try { pidFile(context).appendText("\n$pid") } catch (_: Exception) {}
+    }
+
     private fun killStale(context: Context) {
         val f = pidFile(context)
-        val pid = try { f.readText().trim().toInt() } catch (_: Exception) { null } ?: return
+        val pids = try { f.readLines().mapNotNull { it.trim().toIntOrNull() } } catch (_: Exception) { return }
         f.delete()
-        try {
-            val cmdline = File("/proc/$pid/cmdline").readText()
-            if (cmdline.contains(CoreBridge.XRAY_BINARY) || cmdline.contains(CoreBridge.HYSTERIA_BINARY) || cmdline.contains(CoreBridge.AWG_BINARY)) {
-                android.os.Process.killProcess(pid)
-                Log.w(TAG, "Killed stale core process $pid")
-                Thread.sleep(200)
+        for (pid in pids) {
+            try {
+                val cmdline = File("/proc/$pid/cmdline").readText()
+                if (CoreBridge.BINARIES.any { cmdline.contains(it) }) {
+                    android.os.Process.killProcess(pid)
+                    Log.w(TAG, "Killed stale core process $pid")
+                    Thread.sleep(200)
+                }
+            } catch (_: Exception) {
             }
-        } catch (_: Exception) {
         }
     }
 

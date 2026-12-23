@@ -148,6 +148,7 @@ class ConfigImporter @Inject constructor() {
         private const val MODE_HYSTERIA2 = "hysteria2"
         private const val MODE_AMNEZIAWG = "amneziawg"
         private const val MODE_MASQUE = "masque"
+        private const val MODE_OPERA = "opera"
     }
 
     /** Trames: profile for a WireGuard / AmneziaWG config text. */
@@ -234,6 +235,24 @@ class ConfigImporter @Inject constructor() {
             }
             return if (profiles.isEmpty()) ImportResult.Error("No usable XDRIVE profile in the JSON")
             else ImportResult.Success(profiles, emptyList())
+        }
+
+        // Trames: Opera Proxy settings
+        if (app.slipnet.trames.core.OperaConf.looksLike(expanded)) {
+            val conf = app.slipnet.trames.core.OperaConf.parseOrNull(expanded)
+                ?: return ImportResult.Error("Invalid Opera Proxy settings")
+            return ImportResult.Success(
+                listOf(
+                    ServerProfile(
+                        name = "Opera Proxy",
+                        domain = conf.endpoint,
+                        tunnelType = TunnelType.OPERA,
+                        shareLink = conf.toText(),
+                        subscriptionUrl = subscriptionUrl
+                    )
+                ),
+                emptyList()
+            )
         }
 
         // Trames: a usque (WARP MASQUE) config.json
@@ -410,6 +429,22 @@ class ConfigImporter @Inject constructor() {
             return when (val r = parseProfileInner(substituted, lineNum)) {
                 is ProfileParseResult.Success -> ProfileParseResult.Success(
                     r.profile.copy(tunnelType = TunnelType.MASQUE, domain = conf.endpointHost, shareLink = text)
+                )
+                else -> r
+            }
+        }
+        if (rawFields.size > 1 && rawFields[1] == MODE_OPERA) {
+            val text = try {
+                String(Base64.decode(rawFields.getOrNull(84) ?: "", Base64.NO_WRAP), Charsets.UTF_8)
+            } catch (e: Exception) {
+                ""
+            }
+            val conf = app.slipnet.trames.core.OperaConf.parseOrNull(text)
+                ?: return ProfileParseResult.Warning("Line $lineNum: Missing or invalid Opera Proxy settings, skipping")
+            val substituted = rawFields.toMutableList().also { it[1] = MODE_SOCKS5 }.joinToString(FIELD_DELIMITER)
+            return when (val r = parseProfileInner(substituted, lineNum)) {
+                is ProfileParseResult.Success -> ProfileParseResult.Success(
+                    r.profile.copy(tunnelType = TunnelType.OPERA, domain = conf.endpoint, shareLink = text)
                 )
                 else -> r
             }

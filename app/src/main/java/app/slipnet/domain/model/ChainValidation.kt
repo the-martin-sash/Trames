@@ -40,7 +40,7 @@ object ChainValidation {
         TunnelType.SSH, TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.DOH,
         TunnelType.SOCKS5,
         // Trames: external cores; each layer runs its own process
-        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE, TunnelType.OPERA
     )
 
     /** Trames: layers that pass UDP through their SOCKS5 (needed under AmneziaWG). */
@@ -59,7 +59,7 @@ object ChainValidation {
         TunnelType.DNSTT, TunnelType.NOIZDNS, TunnelType.VAYDNS, TunnelType.SOAR, TunnelType.SLIPSTREAM,
         TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.SOCKS5,
         TunnelType.SSH, TunnelType.DOH,
-        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE, TunnelType.OPERA
     )
 
     /** Tunnel types that can serve as the final (innermost) layer. */
@@ -67,7 +67,7 @@ object ChainValidation {
         TunnelType.SSH, TunnelType.DNSTT, TunnelType.NOIZDNS, TunnelType.VAYDNS, TunnelType.SOAR,
         TunnelType.SLIPSTREAM, TunnelType.NAIVE, TunnelType.SNOWFLAKE, TunnelType.DOH,
         TunnelType.SOCKS5,
-        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE, TunnelType.OPERA
     )
 
     /** What a tunnel type provides to the next layer in the chain. */
@@ -86,8 +86,8 @@ object ChainValidation {
         // with DoH name resolution, so the next layer (e.g. Tor) can CONNECT
         // through it to reach bridges/CDN endpoints that local DNS can't resolve.
         TunnelType.DOH -> LayerOutput.SOCKS5
-        // Trames: cores expose a local SOCKS5 (TCP + UDP)
-        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE -> LayerOutput.SOCKS5
+        // Trames: cores expose a local SOCKS5 (TCP + UDP; Opera Proxy TCP only)
+        TunnelType.XRAY, TunnelType.HYSTERIA2, TunnelType.AMNEZIAWG, TunnelType.MASQUE, TunnelType.OPERA -> LayerOutput.SOCKS5
         else -> null
     }
 
@@ -112,7 +112,7 @@ object ChainValidation {
         // AmneziaWG sends its UDP through it; Hysteria 2's QUIC goes through
         // it via a local Xray UDP relay (both checked for UDP support in validate).
         // WARP MASQUE runs in usque as layer 1 and in Xray behind another layer.
-        TunnelType.XRAY, TunnelType.AMNEZIAWG, TunnelType.HYSTERIA2, TunnelType.MASQUE -> input == LayerOutput.SOCKS5
+        TunnelType.XRAY, TunnelType.AMNEZIAWG, TunnelType.HYSTERIA2, TunnelType.MASQUE, TunnelType.OPERA -> input == LayerOutput.SOCKS5
         else -> false
     }
 

@@ -133,6 +133,43 @@ object XrayConfig {
         return MiniJson.write(config, "  ")
     }
 
+    /**
+     * Xray in front of opera-proxy, which is a local HTTP proxy for TCP only
+     * ([proxy]): the usual SOCKS5 with a login for the VPN, DNS answered over
+     * HTTPS through Opera, other UDP dropped (apps then use TCP).
+     */
+    fun opera(proxy: LocalSocks, socks: LocalSocks, logLevel: String = "warning"): String {
+        val config = linkedMapOf<String, Any?>(
+            "log" to mapOf("loglevel" to logLevel),
+            "dns" to linkedMapOf<String, Any?>(
+                "servers" to listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"),
+                "queryStrategy" to "UseIPv4"
+            ),
+            "inbounds" to listOf(socksInbound(socks)),
+            "outbounds" to listOf(
+                linkedMapOf<String, Any?>(
+                    "tag" to "proxy",
+                    "protocol" to "http",
+                    "settings" to linkedMapOf<String, Any?>("address" to proxy.host, "port" to proxy.port).apply {
+                        if (proxy.hasAuth) {
+                            put("user", proxy.username)
+                            put("pass", proxy.password)
+                        }
+                    }
+                ),
+                mapOf("tag" to "dns-out", "protocol" to "dns"),
+                mapOf("tag" to "block", "protocol" to "blackhole")
+            ),
+            "routing" to mapOf(
+                "rules" to listOf(
+                    mapOf("type" to "field", "inboundTag" to listOf("socks-in"), "port" to "53", "outboundTag" to "dns-out"),
+                    mapOf("type" to "field", "network" to "udp", "outboundTag" to "block")
+                )
+            )
+        )
+        return MiniJson.write(config, "  ")
+    }
+
     private fun socksInbound(socks: LocalSocks): Map<String, Any?> = linkedMapOf(
         "tag" to "socks-in",
         "listen" to socks.host,

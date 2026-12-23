@@ -1081,6 +1081,12 @@ fun MainScreen(
                                     }
                                 )
                                 AddMenuOption(
+                                    icon = Icons.Default.Language,
+                                    title = TunnelType.OPERA.displayName,
+                                    description = tr(R.string.trames_add_opera_desc),
+                                    onClick = { toProfile(TunnelType.OPERA.value) }
+                                )
+                                AddMenuOption(
                                     icon = Icons.Default.Dns,
                                     title = tr(R.string.trames_add_dns),
                                     description = "DNSTT, NoizDNS, VayDNS, Soar, Slipstream, DoH",

@@ -238,4 +238,22 @@
     <string name="trames_chain_udp">%1$s (%2$s) нужен UDP, а %3$s (%4$s) его не пропускает. Поставьте перед ним Xray, Hysteria 2, AmneziaWG или WARP MASQUE</string>
     <string name="trames_chain_final">%1$s: %2$s не может быть последним слоем</string>
     <string name="trames_chain_masque_udp">%1$s: WARP MASQUE по HTTP/3 нужен UDP, а %2$s (%3$s) его не пропускает. Переключите профиль WARP на HTTP/2 или поставьте перед ним слой с UDP</string>
+    <string name="trames_err_opera">Не удалось подключиться к серверам Opera: %1$s</string>
+    <string name="trames_add_opera_desc">Бесплатные серверы Opera, без регистрации</string>
+    <string name="trames_opera_settings">Настройки Opera Proxy</string>
+    <string name="trames_opera_about">Бесплатные прокси-серверы браузера Opera. Работает только TCP: звонки в мессенджерах и часть игр через них не пойдут.</string>
+    <string name="trames_opera_region">Регион</string>
+    <string name="trames_opera_eu">Европа</string>
+    <string name="trames_opera_am">Америка</string>
+    <string name="trames_opera_as">Азия</string>
+    <string name="trames_opera_selection">Выбор сервера</string>
+    <string name="trames_opera_fastest">Самый быстрый</string>
+    <string name="trames_opera_random">Случайный</string>
+    <string name="trames_opera_first">Первый в списке</string>
+    <string name="trames_opera_sni_hint">Имя сайта в TLS-рукопожатии. Пусто — Trames попробует сам: без имени, потом ozon.ru и wb.ru</string>
+    <string name="trames_opera_api">IP-адрес API Opera</string>
+    <string name="trames_opera_api_hint">Нужен, только если адрес api2.sec-tunnel.com не определяется. Обычно пусто</string>
+    <string name="trames_opera_server">Свой адрес прокси</string>
+    <string name="trames_opera_server_hint">IP или IP:порт вместо сервера, который выдаёт Opera. Обычно пусто</string>
+    <string name="trames_opera_bad">Проверьте отмеченные поля</string>
 </resources>

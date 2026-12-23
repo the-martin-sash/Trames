@@ -247,13 +247,16 @@ data class EditProfileUiState(
 ) {
     val isCoreLink: Boolean
         get() = tunnelType == TunnelType.XRAY || tunnelType == TunnelType.HYSTERIA2 || tunnelType == TunnelType.AMNEZIAWG ||
-            tunnelType == TunnelType.MASQUE
+            tunnelType == TunnelType.MASQUE || tunnelType == TunnelType.OPERA
 
     val isAwg: Boolean
         get() = tunnelType == TunnelType.AMNEZIAWG
 
     val isMasque: Boolean
         get() = tunnelType == TunnelType.MASQUE
+
+    val isOpera: Boolean
+        get() = tunnelType == TunnelType.OPERA
 
     val useSsh: Boolean
         get() = tunnelType == TunnelType.SSH || tunnelType == TunnelType.DNSTT_SSH || tunnelType == TunnelType.SLIPSTREAM_SSH || tunnelType == TunnelType.NAIVE_SSH || tunnelType == TunnelType.NOIZDNS_SSH || tunnelType == TunnelType.VAYDNS_SSH || tunnelType == TunnelType.SOAR_SSH
@@ -326,7 +329,11 @@ class EditProfileViewModel @Inject constructor(
     private var loadedProfile: ServerProfile? = null
 
     private val _uiState = MutableStateFlow(
-        EditProfileUiState(profileId = profileId, tunnelType = initialTunnelType)
+        if (initialTunnelType == TunnelType.OPERA && (profileId == null || profileId == 0L)) EditProfileUiState(
+            // Trames: works as it is, no account or server needed
+            profileId = profileId, tunnelType = initialTunnelType,
+            name = TunnelType.OPERA.displayName, shareLink = app.slipnet.trames.core.OperaConf().toText()
+        ) else EditProfileUiState(profileId = profileId, tunnelType = initialTunnelType)
     )
     val uiState: StateFlow<EditProfileUiState> = _uiState.asStateFlow()
 
@@ -510,6 +517,50 @@ class EditProfileViewModel @Inject constructor(
             shareLink = conf.withSettings(http2, sni, port, useIpv6, classicKex),
             shareLinkError = null
         )
+    }
+
+    /** Trames: change an Opera Proxy profile's settings (checked on save). */
+    fun applyOperaSettings(conf: app.slipnet.trames.core.OperaConf) {
+        _uiState.value = _uiState.value.copy(shareLink = conf.toText(), shareLinkError = null)
+    }
+
+    private fun saveOperaProfile() {
+        val state = _uiState.value
+        var hasError = false
+        if (state.name.isBlank()) {
+            _uiState.value = _uiState.value.copy(nameError = tr(R.string.edit_profile_view_model_name_is_required))
+            hasError = true
+        }
+        val conf = app.slipnet.trames.core.OperaConf.parseOrNull(state.shareLink)
+        if (conf == null) _uiState.value = _uiState.value.copy(shareLinkError = tr(R.string.trames_opera_bad))
+        if (hasError || conf == null) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true)
+            try {
+                val base = loadedProfile ?: ServerProfile(name = state.name.trim())
+                val savedId = saveProfileUseCase(
+                    base.copy(
+                        id = state.profileId ?: base.id,
+                        name = state.name.trim(),
+                        domain = conf.endpoint,
+                        tunnelType = TunnelType.OPERA,
+                        shareLink = conf.toText()
+                    )
+                )
+                setActiveProfileUseCase(savedId)
+                val connState = connectionManager.connectionState.value
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    saveSuccess = true,
+                    showRestartVpnMessage = connState is ConnectionState.Connected || connState is ConnectionState.Connecting
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    error = e.message ?: tr(R.string.edit_profile_view_model_failed_to_save_profile)
+                )
+            }
+        }
     }
 
     private fun saveMasqueProfile() {
@@ -733,6 +784,10 @@ class EditProfileViewModel @Inject constructor(
     private fun saveCoreProfile() {
         if (_uiState.value.isAwg) {
             saveAwgProfile()
+            return
+        }
+        if (_uiState.value.isOpera) {
+            saveOperaProfile()
             return
         }
         if (_uiState.value.isMasque) {

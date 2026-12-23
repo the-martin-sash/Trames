@@ -231,8 +231,9 @@ class AutoController @Inject constructor(
                 (it.boundDeviceId.isEmpty() || it.boundDeviceId == deviceId)
         }
         // XDRIVE (through a storage service) is slow and every check costs
-        // storage requests: a last resort after the DNS tunnels, like them
-        val xdrive = usable.filter { CoreStarter.isXDrive(it) }
+        // storage requests: a last resort after the DNS tunnels, like them.
+        // So is Opera Proxy: someone else's free servers, TCP only
+        val xdrive = usable.filter { CoreStarter.isXDrive(it) || it.tunnelType == TunnelType.OPERA }
         return usable.filter { it.tunnelType in CoreProbe.PROBE_TYPES && it !in xdrive } to
             (usable.filter { it.tunnelType in DNS_TUNNEL_TYPES } + xdrive)
     }

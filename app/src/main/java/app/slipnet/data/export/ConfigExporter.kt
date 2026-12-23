@@ -55,6 +55,7 @@ class ConfigExporter @Inject constructor() {
         const val MODE_HYSTERIA2 = "hysteria2"
         const val MODE_AMNEZIAWG = "amneziawg"
         const val MODE_MASQUE = "masque"
+        const val MODE_OPERA = "opera"
         private const val FIELD_DELIMITER = "|"
         private const val RESOLVER_DELIMITER = ","
         private const val RESOLVER_PART_DELIMITER = ":"
@@ -183,6 +184,7 @@ class ConfigExporter @Inject constructor() {
             TunnelType.HYSTERIA2 -> MODE_HYSTERIA2
             TunnelType.AMNEZIAWG -> MODE_AMNEZIAWG
             TunnelType.MASQUE -> MODE_MASQUE
+            TunnelType.OPERA -> MODE_OPERA
         }
 
         // When hideResolvers is true, leave position 4 empty so old versions (v1-v16)

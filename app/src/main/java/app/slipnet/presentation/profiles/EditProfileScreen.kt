@@ -3907,7 +3907,7 @@ private fun CoreLinkEditor(
     // Trames: Xray / Hysteria 2 profiles are their share link,
     // AmneziaWG profiles their wg-quick config text
     val parsedLink = remember(uiState.shareLink, uiState.isAwg) {
-        if (uiState.isAwg || uiState.isMasque) null else app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
+        if (uiState.isAwg || uiState.isMasque || uiState.isOpera) null else app.slipnet.trames.core.ShareLinks.parseOrNull(uiState.shareLink)
     }
     val parsedAwg = remember(uiState.shareLink, uiState.isAwg) {
         if (uiState.isAwg) app.slipnet.trames.core.AwgConf.parseOrNull(uiState.shareLink) else null
@@ -3934,7 +3934,8 @@ private fun CoreLinkEditor(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        // Opera Proxy: everything is in its settings card
+        if (!uiState.isOpera) OutlinedTextField(
             value = uiState.shareLink,
             onValueChange = { viewModel.updateShareLink(it) },
             label = {
@@ -4009,6 +4010,9 @@ private fun CoreLinkEditor(
         if (parsedAwg != null) {
             ObfuscationSection(viewModel = viewModel)
         }
+        if (uiState.isOpera) {
+            OperaSettingsSection(uiState = uiState, viewModel = viewModel)
+        }
         if (parsedMasque != null) {
             MasqueSettingsSection(conf = parsedMasque, viewModel = viewModel)
         }
@@ -4017,6 +4021,86 @@ private fun CoreLinkEditor(
         }
         if (parsedAwg != null && parsedAwg.isWarp) {
             WarpScannerSection(uiState = uiState, viewModel = viewModel)
+        }
+    }
+}
+
+/** Trames: Opera Proxy settings (stored as the profile's config text). */
+@Composable
+private fun OperaSettingsSection(uiState: EditProfileUiState, viewModel: EditProfileViewModel) {
+    val oc = app.slipnet.trames.core.OperaConf
+    // Edited here as typed; the profile text follows, and is checked on save
+    var conf by remember(uiState.profileId) { mutableStateOf(oc.parseOrNull(uiState.shareLink) ?: app.slipnet.trames.core.OperaConf()) }
+    var loaded by remember(uiState.profileId) { mutableStateOf(uiState.shareLink.isNotEmpty()) }
+    androidx.compose.runtime.LaunchedEffect(uiState.shareLink) {
+        if (!loaded && uiState.shareLink.isNotEmpty()) {
+            oc.parseOrNull(uiState.shareLink)?.let { conf = it }
+            loaded = true
+        }
+    }
+    fun set(c: app.slipnet.trames.core.OperaConf) {
+        conf = c
+        viewModel.applyOperaSettings(c)
+    }
+    val bad = conf.problem()
+    @Composable
+    fun <T> Choice(title: Int, options: List<Pair<T, Int>>, current: T, onPick: (T) -> Unit) {
+        Text(tr(title), style = MaterialTheme.typography.titleSmall)
+        for ((value, name) in options) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { onPick(value) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = current == value, onClick = { onPick(value) })
+                Text(tr(name), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+    @Composable
+    fun Field(value: String, label: Int, hint: Int, placeholder: String, error: Boolean, onChange: (String) -> Unit) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onChange(it.trim()) },
+            label = { Text(tr(label)) },
+            placeholder = { Text(placeholder) },
+            isError = error,
+            supportingText = { Text(tr(hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr(R.string.trames_opera_settings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                tr(R.string.trames_opera_about),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Choice(
+                R.string.trames_opera_region,
+                listOf("EU" to R.string.trames_opera_eu, "AM" to R.string.trames_opera_am, "AS" to R.string.trames_opera_as),
+                conf.country
+            ) { set(conf.copy(country = it)) }
+            Choice(
+                R.string.trames_opera_selection,
+                listOf(
+                    "fastest" to R.string.trames_opera_fastest,
+                    "random" to R.string.trames_opera_random,
+                    "first" to R.string.trames_opera_first
+                ),
+                conf.selection
+            ) { set(conf.copy(selection = it)) }
+            Field(conf.sni, R.string.trames_masque_sni, R.string.trames_opera_sni_hint, "ozon.ru", bad == "sni") { set(conf.copy(sni = it)) }
+            Field(conf.apiAddress, R.string.trames_opera_api, R.string.trames_opera_api_hint, "", bad == "api_address") { set(conf.copy(apiAddress = it)) }
+            Field(conf.server, R.string.trames_opera_server, R.string.trames_opera_server_hint, "", bad == "server") { set(conf.copy(server = it)) }
+            uiState.shareLinkError?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
         }
     }
 }

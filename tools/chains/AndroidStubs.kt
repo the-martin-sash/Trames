@@ -10,3 +10,7 @@ object Log {
     @JvmStatic fun e(t: String?, m: String?) = p("E", t, m)
     @JvmStatic fun e(t: String?, m: String?, e: Throwable?) = p("E", t, m, e)
 }
+object Base64 {
+    const val NO_WRAP = 2
+    @JvmStatic fun encodeToString(b: ByteArray, flags: Int): String = java.util.Base64.getEncoder().encodeToString(b)
+}

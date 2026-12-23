@@ -14,7 +14,7 @@ CP=$(ls "$W"/*.jar | paste -sd:)
 { echo 'package app.slipnet.domain.model'; sed -n '/^enum class SshAuthType/,/^}/p' "$S/domain/model/ServerProfile.kt"; } > "$W/A.kt"
 { echo 'package app.slipnet.data.local.datastore'; sed -n '/^enum class DomainRoutingMode/,/^}/p' "$S/data/local/datastore/PreferencesDataStore.kt"; } > "$W/B.kt"
 "$K" -nowarn -d "$W/t.jar" -include-runtime -cp "$CP" "$W/A.kt" "$W/B.kt" "$T"/AndroidStubs.kt "$T"/AndroidContextStub.kt "$T"/SshChainTest.kt \
-  "$S"/tunnel/{SshTunnelInstance,NaiveSocksProxy,LocalProxyAuth,DomainRouter,DnsUtils,RateLimiter}.kt "$S"/util/AppLog.kt \
+  "$S"/tunnel/{SshTunnelInstance,PayloadSocketFactory,TlsSocketFactory,ProxyHttpConnect,ProxyWebSocket,ProtocolSniffer,NaiveSocksProxy,LocalProxyAuth,DomainRouter,DnsUtils,RateLimiter}.kt "$S"/util/AppLog.kt \
   "$S"/trames/core/{SocksCheck,FwdUdpCheck,ShareLinks,MiniJson,XDrive,CoreConfigs,MasqueConf}.kt
 [ -z "${3:-}" ] || { echo compiled; exit 0; }
 ssh-keygen -q -t ed25519 -N '' -f "$W/host"; ssh-keygen -q -t ed25519 -N '' -f "$W/id"

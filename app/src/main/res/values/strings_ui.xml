@@ -519,7 +519,6 @@
     <string name="main_screen_import_profiles">Import Profiles</string>
     <string name="main_screen_import_profiles_2">Import Profiles</string>
     <string name="main_screen_invalid_qr_code_not_a_trames">Invalid QR code: not a Trames config</string>
-    <string name="main_screen_join_slipnet_vpn_on_telegram_https">Join SlipNet VPN on Telegram:\nhttps://t.me/SlipNet_app</string>
     <string name="main_screen_later">Later</string>
     <string name="main_screen_layer_chain">%1$s-layer chain</string>
     <string name="main_screen_lock_for_distribution">Lock for distribution</string>
@@ -556,8 +555,6 @@
     <string name="main_screen_simple_ping">Simple Ping</string>
     <string name="main_screen_skip">Skip</string>
     <string name="main_screen_sleep">Sleep: %1$s</string>
-    <string name="main_screen_slipnet_telegram_channel">SlipNet Telegram channel</string>
-    <string name="main_screen_slipnet_vpn">SlipNet VPN</string>
     <string name="main_screen_sort_by_ping">Sort by Ping</string>
     <string name="main_screen_stop_real_ping">Stop Real Ping</string>
     <string name="main_screen_stop_simple_ping">Stop Simple Ping</string>

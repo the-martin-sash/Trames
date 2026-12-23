@@ -1175,10 +1175,6 @@ fun MainScreen(
                         onClick = { showShareDialog = false; shareGithubLink(context) },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(tr(R.string.main_screen_github_link)) }
-                    TextButton(
-                        onClick = { showShareDialog = false; shareTelegramLink(context) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(tr(R.string.main_screen_slipnet_telegram_channel)) }
                 }
             },
             confirmButton = {}
@@ -2575,15 +2571,6 @@ private fun shareGithubLink(context: Context) {
         putExtra(Intent.EXTRA_TEXT, tr(R.string.main_screen_download_trames_https_github_com_the))
     }
     context.startActivity(Intent.createChooser(intent, tr(R.string.main_screen_share_trames)))
-}
-
-private fun shareTelegramLink(context: Context) {
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, tr(R.string.main_screen_slipnet_vpn))
-        putExtra(Intent.EXTRA_TEXT, tr(R.string.main_screen_join_slipnet_vpn_on_telegram_https))
-    }
-    context.startActivity(Intent.createChooser(intent, tr(R.string.main_screen_share_slipnet)))
 }
 
 private fun shareApk(context: Context) {

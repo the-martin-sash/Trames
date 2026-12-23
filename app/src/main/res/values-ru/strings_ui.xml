@@ -519,7 +519,6 @@
     <string name="main_screen_import_profiles">Импортировать профили</string>
     <string name="main_screen_import_profiles_2">Импорт профилей</string>
     <string name="main_screen_invalid_qr_code_not_a_trames">Неверный QR-код: это не конфигурация Trames</string>
-    <string name="main_screen_join_slipnet_vpn_on_telegram_https">Канал SlipNet VPN в Telegram:\nhttps://t.me/SlipNet_app</string>
     <string name="main_screen_later">Позже</string>
     <string name="main_screen_layer_chain">Слоёв в цепочке: %1$s</string>
     <string name="main_screen_lock_for_distribution">Заблокировать для раздачи</string>
@@ -556,8 +555,6 @@
     <string name="main_screen_simple_ping">Простой пинг</string>
     <string name="main_screen_skip">Пропустить</string>
     <string name="main_screen_sleep">Сон: %1$s</string>
-    <string name="main_screen_slipnet_telegram_channel">Канал SlipNet в Telegram</string>
-    <string name="main_screen_slipnet_vpn">SlipNet VPN</string>
     <string name="main_screen_sort_by_ping">Сортировать по пингу</string>
     <string name="main_screen_stop_real_ping">Остановить реальный пинг</string>
     <string name="main_screen_stop_simple_ping">Остановить простой пинг</string>

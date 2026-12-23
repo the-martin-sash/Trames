@@ -42,17 +42,22 @@ data class OperaConf(
     /**
      * Arguments for one start of opera-proxy as an HTTP proxy on
      * 127.0.0.1:[port]. [sni] and [apiAddress] may differ from the profile's
-     * (see [attempts]). [upstream]: the previous chain layer.
+     * (see [attempts]). [upstream]: the previous chain layer. [stepSeconds]:
+     * the limit of one step (register, find servers); a blocked network hangs
+     * on the first one, a slow one still gets through them one by one.
      */
-    fun args(port: Int, sni: String, apiAddress: String, debug: Boolean, upstream: LocalSocks? = null): List<String> {
+    fun args(
+        port: Int, sni: String, apiAddress: String, debug: Boolean,
+        upstream: LocalSocks? = null, stepSeconds: Int = STEP_SECONDS
+    ): List<String> {
         val a = arrayListOf(
             "-bind-address", "127.0.0.1:$port",
             "-country", country,
             "-verbosity", if (debug) "20" else "30",
-            "-timeout", "10s",
+            "-timeout", "${stepSeconds}s",
             "-init-retries", "1",
             "-server-selection", selection,
-            "-server-selection-timeout", "20s",
+            "-server-selection-timeout", "${SELECTION_SECONDS}s",
             // enough to compare servers, not enough to matter on mobile data
             "-server-selection-dl-limit", "102400",
             "-fake-SNI", sni
@@ -75,20 +80,30 @@ data class OperaConf(
      * (SNI, API address) pairs to try in turn. With SNI left blank: no SNI as
      * Opera's own client, the same with the address from the system's DNS
      * ([systemAddress]), then two names Russian networks let through.
+     * [last]: the [key] of the attempt that worked last time, it goes first.
      */
-    fun attempts(systemAddress: String?): List<Pair<String, String>> {
+    fun attempts(systemAddress: String?, last: String? = null): List<Pair<String, String>> {
         val names = if (sni.isNotEmpty()) listOf(sni) else listOf("") + FALLBACK_SNI
         val out = arrayListOf(names[0] to apiAddress)
         if (apiAddress.isEmpty() && !systemAddress.isNullOrEmpty()) out += names[0] to systemAddress
         for (n in names.drop(1)) out += n to apiAddress
-        return out
+        return out.sortedByDescending { key(it) == last } // stable: the rest keep their order
     }
+
+    /** What to remember of a working attempt; the resolved address itself may change. */
+    fun key(attempt: Pair<String, String>): String =
+        attempt.first + "|" + if (attempt.second == apiAddress) "" else "system"
 
     companion object {
         const val TYPE = "opera-proxy"
         const val API_HOST = "api2.sec-tunnel.com"
         const val READY_MARKER = "READY opera-proxy"
         const val AUTH_ENV = "TRAMES_PROXY_AUTH"
+        const val STEP_SECONDS = 7
+        const val SELECTION_SECONDS = 10
+        /** One attempt, and all of them together. */
+        const val ATTEMPT_MS = 25_000L
+        const val TOTAL_MS = 60_000L
         const val DEFAULT_COUNTRY = "EU"
         const val DEFAULT_SELECTION = "fastest"
         /** Regions Opera offers. */

@@ -358,7 +358,15 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         val opera = CoreProcess("$tag-opera")
         relay = opera
         var last: Result<Unit> = Result.failure(RuntimeException("no attempt"))
-        for ((sni, api) in conf.attempts(system)) {
+        val prefs = context.getSharedPreferences("trames_opera", Context.MODE_PRIVATE)
+        // Behind another layer it is that layer's network, not the phone's
+        val attempts = conf.attempts(system, if (upstream == null) prefs.getString("last", null) else null)
+        val step = if (attempts.size > 2 && upstream == null) OperaConf.STEP_SECONDS else 10
+        val deadline = android.os.SystemClock.elapsedRealtime() + OperaConf.TOTAL_MS
+        for (attempt in attempts) {
+            val (sni, api) = attempt
+            val left = deadline - android.os.SystemClock.elapsedRealtime()
+            if (left < 5_000L) break
             // stop() was called meanwhile
             if (relay !== opera) return Result.failure(RuntimeException("cancelled"))
             Log.i(TAG, "Opera Proxy: trying ${if (sni.isEmpty()) "without SNI" else "SNI $sni"}${if (api.isNotEmpty()) ", API at $api" else ""}")
@@ -368,14 +376,17 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                 binaryName = CoreBridge.OPERA_BINARY,
                 configName = "opera.txt",
                 config = "",
-                args = { conf.args(port, sni, api, debug, upstream) },
+                args = { conf.args(port, sni, api, debug, upstream, step) },
                 socks = local,
                 readyMarker = OperaConf.READY_MARKER,
                 debug = debug,
-                startTimeoutMs = 60_000L,
+                startTimeoutMs = minOf(OperaConf.ATTEMPT_MS, left),
                 env = mapOf(OperaConf.AUTH_ENV to "${local.username}:${local.password}")
             )
-            if (last.isSuccess) break
+            if (last.isSuccess) {
+                if (upstream == null) prefs.edit().putString("last", conf.key(attempt)).apply()
+                break
+            }
             Log.w(TAG, "Opera Proxy: ${last.exceptionOrNull()?.message}")
         }
         if (last.isFailure) {

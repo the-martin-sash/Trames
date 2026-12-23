@@ -27,6 +27,9 @@ fun main(args: Array<String>) {
             for (s in listOf("1.2.3.4", "1.2.3.4:443", "[2001:db8::1]:443", "2001:db8::1")) check("server $s", OperaConf(server = s).problem(), null)
             for (s in listOf("example.com", "1.2.3.4:0", "1.2.3.4:x", ":443", "a:b:c")) check("bad server $s", OperaConf(server = s).problem(), "server")
             check("attempts", OperaConf().attempts("192.0.2.9"), listOf("" to "", "" to "192.0.2.9", "ozon.ru" to "", "wb.ru" to ""))
+            check("attempts, last one first", OperaConf().attempts("192.0.2.9", "ozon.ru|"), listOf("ozon.ru" to "", "" to "", "" to "192.0.2.9", "wb.ru" to ""))
+            check("attempts, last by the system's address", OperaConf().attempts("192.0.2.9", "|system").first(), "" to "192.0.2.9")
+            check("attempts, last one gone", OperaConf().attempts(null, "|system").first(), "" to "")
             check("attempts, own SNI", OperaConf(sni = "a.ru").attempts(null), listOf("a.ru" to ""))
             check("attempts, own API", OperaConf(apiAddress = "192.0.2.1").attempts("192.0.2.9").map { it.second }.distinct(), listOf("192.0.2.1"))
         }
@@ -34,6 +37,8 @@ fun main(args: Array<String>) {
             args[1].toInt(), args[2], "", true,
             args.getOrNull(3)?.let { LocalSocks("127.0.0.1", it.toInt(), "u", "p") }
         ).forEach { println(it) }
+        // the limits of a real attempt, against an API address that never answers
+        "blocked" -> OperaConf().args(args[1].toInt(), "", "192.0.2.1", true).forEach { println(it) }
         "xray" -> println(
             XrayConfig.opera(LocalSocks("127.0.0.1", args[1].toInt(), args[2], args[3]), LocalSocks("127.0.0.1", args[4].toInt(), "u", "p"), "info")
         )

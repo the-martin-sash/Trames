@@ -43,6 +43,7 @@ jobs:
         run: java -cp /tmp/opera.jar OperaTestKt unit
 
       - name: Live (Opera's servers, the app's Xray version)
+        if: always()
         run: |
           XV=$(sed -n 's/^XRAY_VERSION="\(.*\)"/\1/p' tools/cores/fetch-cores.sh)
           curl -fsSL --retry 3 -o /tmp/x.zip "https://github.com/XTLS/Xray-core/releases/download/$XV/Xray-linux-64.zip"

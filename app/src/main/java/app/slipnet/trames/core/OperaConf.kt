@@ -103,7 +103,7 @@ data class OperaConf(
         private val DOMAIN = Regex("^(?=.{4,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]$")
 
         /** CoreLink's check takes any text with a colon for IPv6. */
-        private fun isIp(s: String) = if (s.contains(':')) IPV6.matches(s) && s.count { it == ':' } > 1 else CoreLink.isIpLiteral(s)
+        private fun isIp(s: String) = if (s.contains(':')) IPV6.matches(s) && ("::" in s || s.count { it == ':' } == 7) else CoreLink.isIpLiteral(s)
         private val IPV6 = Regex("^[0-9A-Fa-f:.]+$")
 
         fun isServer(s: String): Boolean {

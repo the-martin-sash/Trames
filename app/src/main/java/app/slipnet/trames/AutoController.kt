@@ -2,9 +2,12 @@ package app.slipnet.trames
 
 import android.content.Context
 import app.slipnet.data.local.datastore.PreferencesDataStore
+import app.slipnet.domain.model.ChainValidation
 import app.slipnet.domain.model.ConnectionState
+import app.slipnet.domain.model.ProfileChain
 import app.slipnet.domain.model.ServerProfile
 import app.slipnet.domain.model.TunnelType
+import app.slipnet.domain.repository.ChainRepository
 import app.slipnet.domain.repository.ProfileRepository
 import app.slipnet.service.VpnConnectionManager
 import app.slipnet.util.AppLog as Log
@@ -44,12 +47,15 @@ import javax.inject.Singleton
  * - DNS tunnels are not probed (they can't run next to another tunnel) and are
  *   used only as a last resort, in list order; while on one, the others are
  *   re-probed every 2 minutes to get back to a normal connection.
+ * - The user's chains (such as WARP → own server) are a reserve too, before the
+ *   DNS tunnels: they help when the server's address itself is blocked.
  */
 @Singleton
 class AutoController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val connectionManager: VpnConnectionManager,
     private val profileRepository: ProfileRepository,
+    private val chainRepository: ChainRepository,
     private val prefs: PreferencesDataStore
 ) {
     enum class Phase { IDLE, PROBING, CONNECTING, ACTIVE, FALLBACK, NONE_ALIVE }
@@ -127,6 +133,18 @@ class AutoController @Inject constructor(
             }
 
             var fallback = false
+            var chainName: String? = null
+            if (connected == null) {
+                for ((chain, layers) in chains()) {
+                    if (connectToChain(chain, layers.first())) {
+                        // The last layer answers on the local port, so it is the one to check
+                        connected = layers.last()
+                        chainName = chain.name
+                        fallback = true
+                        break
+                    }
+                }
+            }
             if (connected == null) {
                 for (p in dns) {
                     if (connectTo(p)) {
@@ -151,11 +169,11 @@ class AutoController @Inject constructor(
 
             _state.value = _state.value.copy(
                 phase = if (fallback) Phase.FALLBACK else Phase.ACTIVE,
-                currentId = connected.id,
-                currentName = connected.name,
-                currentLatencyMs = results[connected.id]?.latencyMs
+                currentId = if (chainName == null) connected.id else null,
+                currentName = chainName ?: connected.name,
+                currentLatencyMs = if (chainName == null) results[connected.id]?.latencyMs else null
             )
-            when (val next = monitor(connected, fallback)) {
+            when (val next = monitor(connected, fallback, chainName)) {
                 Next.Stop -> return
                 Next.Rescan -> {}
                 is Next.Switch -> preferred = next.profile
@@ -163,7 +181,9 @@ class AutoController @Inject constructor(
         }
     }
 
-    private suspend fun monitor(current: ServerProfile, fallback: Boolean): Next {
+    /** [chainName]: [current] is the last layer of this chain, not a connection of its own. */
+    private suspend fun monitor(current: ServerProfile, fallback: Boolean, chainName: String? = null): Next {
+        val label = chainName ?: current.name
         var fails = 0
         var slowRounds = 0
         var lastFull = System.currentTimeMillis()
@@ -180,8 +200,8 @@ class AutoController @Inject constructor(
                     return Next.Stop
                 }
                 is ConnectionState.Error -> {
-                    Log.w(TAG, "Connection error on ${current.name}: switching")
-                    markDead(current)
+                    Log.w(TAG, "Connection error on $label: switching")
+                    if (chainName == null) markDead(current)
                     return Next.Rescan
                 }
                 else -> {}
@@ -191,19 +211,19 @@ class AutoController @Inject constructor(
             _state.value = _state.value.copy(currentLatencyMs = if (check.ok) check.latencyMs else null)
             if (check.ok) fails = 0 else fails++
             if (fails >= 2) {
-                Log.w(TAG, "${current.name} stopped answering (${check.error}): switching")
-                markDead(current)
+                Log.w(TAG, "$label stopped answering (${check.error}): switching")
+                if (chainName == null) markDead(current)
                 return Next.Rescan
             }
 
             if (System.currentTimeMillis() - lastFull >= fullEvery) {
                 lastFull = System.currentTimeMillis()
-                val others = candidates().first.filter { it.id != current.id }
+                val others = candidates().first.filter { chainName != null || it.id != current.id }
                 val results = probeAll(others)
                 val best = others.filter { results[it.id]?.ok == true }.minByOrNull { results[it.id]!!.latencyMs }
                 if (best != null) {
                     if (fallback) {
-                        Log.i(TAG, "Back from the DNS tunnel to ${best.name}")
+                        Log.i(TAG, "Back from the reserve ($label) to ${best.name}")
                         return Next.Switch(best)
                     }
                     val bestMs = results[best.id]!!.latencyMs
@@ -283,6 +303,39 @@ class AutoController @Inject constructor(
             return ok
         } finally {
             // let the state settle before monitoring reacts to it
+            delay(500)
+            switching = false
+        }
+    }
+
+    /** The user's chains that can run, with their layers, in list order. */
+    private suspend fun chains(): List<Pair<ProfileChain, List<ServerProfile>>> {
+        val deviceId = connectionManager.getDeviceId()
+        val profiles = profileRepository.getAllProfiles().first().associateBy { it.id }
+        return chainRepository.getAllChains().first().sortedBy { it.sortOrder }.mapNotNull { chain ->
+            val layers = chain.profileIds.mapNotNull { profiles[it] }
+            val usable = layers.size == chain.profileIds.size && layers.isNotEmpty() &&
+                layers.none { it.isExpired || it.boundDeviceId.isNotEmpty() && it.boundDeviceId != deviceId } &&
+                ChainValidation.validate(layers) == null
+            if (usable) chain to layers else null
+        }
+    }
+
+    private suspend fun connectToChain(chain: ProfileChain, first: ServerProfile): Boolean {
+        _state.value = _state.value.copy(phase = Phase.CONNECTING, currentId = null, currentName = chain.name)
+        switching = true
+        try {
+            withContext(Dispatchers.Main) { connectionManager.reconnectChain(chain, first) }
+            // Two layers start one after another, WARP alone may take 25 s
+            val result = withTimeoutOrNull(75_000) {
+                connectionManager.connectionState.first {
+                    (it is ConnectionState.Connected && it.chainId == chain.id) || it is ConnectionState.Error
+                }
+            }
+            val ok = result is ConnectionState.Connected
+            if (!ok) Log.w(TAG, "Could not connect the chain ${chain.name}: $result")
+            return ok
+        } finally {
             delay(500)
             switching = false
         }

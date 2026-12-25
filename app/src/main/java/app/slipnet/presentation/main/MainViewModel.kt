@@ -850,34 +850,96 @@ class MainViewModel @Inject constructor(
     }
 
     /**
-     * Replace the profiles of subscription [url] with [fresh]: keep profiles whose
-     * link is unchanged (same id, order, pin), add new ones, remove the rest —
+     * Bring the profiles of subscription [url] in line with [fresh]: profiles of
+     * the same connection are updated in place (same id, order, pin, so chains
+     * and exclusions stay valid), new ones are added, the rest are removed —
      * except the one currently connected.
      * @return added to removed
      */
     private suspend fun syncSubscription(url: String, fresh: List<ServerProfile>): Pair<Int, Int> {
         val existing = profileRepository.getAllProfiles().first().filter { it.subscriptionUrl == url }
-        val existingByLink = existing.associateBy { it.shareLink }
-        val freshLinks = fresh.map { it.shareLink }.toSet()
+        fun item(p: ServerProfile) = app.slipnet.trames.core.SubscriptionSync.Item(
+            p.tunnelType.value, p.shareLink, p.domain, p.name
+        )
+        val matches = app.slipnet.trames.core.SubscriptionSync.match(existing.map(::item), fresh.map(::item))
+        val kept = matches.filterNotNull().toSet()
         val connectedId = _uiState.value.connectedProfileId
         var removed = 0
         var added = 0
-        for (p in existing) {
-            if (p.shareLink !in freshLinks && p.id != connectedId) {
+        existing.forEachIndexed { i, p ->
+            if (i !in kept && p.id != connectedId) {
                 deleteProfileUseCase(p.id)
                 removed++
             }
         }
-        for (p in fresh.reversed()) {
-            val old = existingByLink[p.shareLink]
+        for (i in fresh.indices.reversed()) {
+            val old = matches[i]?.let { existing[it] }
             if (old == null) {
-                saveProfileUseCase(p.copy(subscriptionUrl = url))
+                saveProfileUseCase(fresh[i].copy(subscriptionUrl = url))
                 added++
-            } else if (old.name != p.name) {
-                saveProfileUseCase(old.copy(name = p.name))
+            } else {
+                val updated = updatedFromSubscription(old, fresh[i])
+                if (updated != old) saveProfileUseCase(updated)
             }
         }
         return added to removed
+    }
+
+    /**
+     * What the server decides (address, keys, logins, wire format) comes from
+     * [fresh]; what the user tunes on the phone (resolvers, query size, speed
+     * settings) stays as it is in [old].
+     */
+    private fun updatedFromSubscription(old: ServerProfile, fresh: ServerProfile): ServerProfile = old.copy(
+        name = fresh.name,
+        domain = fresh.domain,
+        shareLink = if (fresh.tunnelType == TunnelType.AMNEZIAWG) {
+            app.slipnet.trames.core.SubscriptionSync.mergeAwg(old.shareLink, fresh.shareLink)
+        } else fresh.shareLink,
+        dnsttPublicKey = fresh.dnsttPublicKey,
+        socksUsername = fresh.socksUsername,
+        socksPassword = fresh.socksPassword,
+        sshUsername = fresh.sshUsername,
+        sshPassword = fresh.sshPassword,
+        sshHost = fresh.sshHost,
+        sshPort = fresh.sshPort,
+        sshAuthType = fresh.sshAuthType,
+        sshPrivateKey = fresh.sshPrivateKey,
+        sshKeyPassphrase = fresh.sshKeyPassphrase,
+        vaydnsDnsttCompat = fresh.vaydnsDnsttCompat,
+        vaydnsRecordType = fresh.vaydnsRecordType,
+        vaydnsClientIdSize = fresh.vaydnsClientIdSize,
+        vaydnsIdleTimeout = fresh.vaydnsIdleTimeout,
+        vaydnsKeepalive = fresh.vaydnsKeepalive
+    )
+
+    /**
+     * Trames: a chain WARP MASQUE → own server, for when the server's address is
+     * blocked. The server layer must work over TCP: a REALITY profile of a
+     * subscription if there is one, else any other Xray profile of it.
+     */
+    fun createWarpChain() {
+        viewModelScope.launch {
+            val profiles = profileRepository.getAllProfiles().first()
+            val warp = profiles.firstOrNull { it.tunnelType == TunnelType.MASQUE }
+            if (warp == null) {
+                _uiState.value = _uiState.value.copy(error = tr(R.string.trames_warp_chain_no_warp))
+                return@launch
+            }
+            val server = profiles.filter {
+                it.tunnelType == TunnelType.XRAY && it.subscriptionUrl.isNotBlank() &&
+                    !app.slipnet.trames.CoreStarter.isXDrive(it) && !ChainValidation.needsUdp(it)
+            }.let { list -> list.firstOrNull { it.shareLink.contains("security=reality") } ?: list.firstOrNull() }
+            if (server == null) {
+                _uiState.value = _uiState.value.copy(error = tr(R.string.trames_warp_chain_no_server))
+                return@launch
+            }
+            val ids = listOf(warp.id, server.id)
+            if (chainRepository.getAllChains().first().none { it.profileIds == ids }) {
+                chainRepository.saveChain(ProfileChain(name = "WARP → ${server.name}", profileIds = ids))
+            }
+            _uiState.value = _uiState.value.copy(error = tr(R.string.trames_warp_chain_ready, "WARP → ${server.name}"))
+        }
     }
 
     /** Trames: register a free WARP device and add it as an AmneziaWG profile. */

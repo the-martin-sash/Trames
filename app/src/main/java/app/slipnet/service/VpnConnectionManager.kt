@@ -143,7 +143,11 @@ class VpnConnectionManager @Inject constructor(
             _connectionState.value is ConnectionState.Connecting) {
             return
         }
+        reconnectChain(chain, firstProfile)
+    }
 
+    /** Trames: like [reconnect], for a chain: the service stops the old connection itself. */
+    fun reconnectChain(chain: ProfileChain, firstProfile: ServerProfile) {
         pendingProfile = firstProfile
         pendingChain = chain
         _targetName.value = chain.name

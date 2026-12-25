@@ -299,12 +299,14 @@ data class AwgConf(
         /**
          * AmneziaVPN "vpn://" keys: base64url of Qt's qCompress (4-byte length + zlib)
          * around a JSON server description. Returns the wg-quick text of the first
-         * WireGuard / AmneziaWG container, or null.
+         * WireGuard / AmneziaWG container, or null. 3x-ui puts the plain wg-quick
+         * text into the same scheme; that text is returned as it is.
          */
         fun fromAmneziaKey(key: String): String? {
             val body = key.trim().removePrefix("vpn://").trim()
             val raw = try { Base64Lite.decode(body) } catch (_: Exception) { return null }
             val jsonText = qUncompress(raw) ?: String(raw, Charsets.UTF_8)
+            if (looksLikeConf(jsonText)) return jsonText.trim()
             val root = MiniJson.parseObject(jsonText) ?: return null
             val dns1 = (root["dns1"] as? String)?.takeIf { it.isNotBlank() } ?: "1.1.1.1"
             val dns2 = (root["dns2"] as? String)?.takeIf { it.isNotBlank() } ?: "1.0.0.1"

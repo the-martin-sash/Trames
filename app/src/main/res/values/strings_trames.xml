@@ -62,7 +62,11 @@
     <string name="trames_auto_connecting">Connecting: %1$s</string>
     <string name="trames_auto_active">Using %1$s</string>
     <string name="trames_auto_active_ms">Using %1$s · %2$d ms</string>
-    <string name="trames_auto_fallback">Reserve (DNS tunnel): %1$s; looking for a normal connection</string>
+    <string name="trames_auto_fallback">Reserve: %1$s; looking for a normal connection</string>
+    <string name="trames_warp_chain">Chain WARP → my server</string>
+    <string name="trames_warp_chain_ready">Chain ready: %1$s. It is in the chain list, and automatic choice uses it when the server cannot be reached directly</string>
+    <string name="trames_warp_chain_no_warp">Get WARP MASQUE first: menu → Get WARP config, MASQUE</string>
+    <string name="trames_warp_chain_no_server">The subscription has no suitable server connection (REALITY or XHTTP)</string>
     <string name="trames_auto_none">No working connection; retrying in a minute</string>
     <string name="trames_auto_no_profiles">No profiles for automatic choice: add Xray, Hysteria 2, AmneziaWG or DNS tunnel profiles</string>
     <string name="trames_auto_exclude">Leave out of automatic choice</string>

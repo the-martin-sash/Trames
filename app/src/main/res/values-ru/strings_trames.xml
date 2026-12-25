@@ -62,7 +62,11 @@
     <string name="trames_auto_connecting">Подключаюсь: %1$s</string>
     <string name="trames_auto_active">Работает: %1$s</string>
     <string name="trames_auto_active_ms">Работает: %1$s · %2$d мс</string>
-    <string name="trames_auto_fallback">Резерв (DNS-туннель): %1$s; ищу обычное подключение</string>
+    <string name="trames_auto_fallback">Резерв: %1$s; ищу обычное подключение</string>
+    <string name="trames_warp_chain">Цепочка WARP → мой сервер</string>
+    <string name="trames_warp_chain_ready">Цепочка готова: %1$s. Она есть в списке цепочек, а автовыбор возьмёт её, если до сервера не достучаться напрямую</string>
+    <string name="trames_warp_chain_no_warp">Сначала получите WARP MASQUE: меню → «Получить конфиг WARP», MASQUE</string>
+    <string name="trames_warp_chain_no_server">В подписке нет подходящего подключения к серверу (REALITY или XHTTP)</string>
     <string name="trames_auto_none">Нет рабочих подключений, повтор через минуту</string>
     <string name="trames_auto_no_profiles">Нет профилей для автовыбора: добавьте Xray, Hysteria 2, AmneziaWG или DNS-туннель</string>
     <string name="trames_auto_exclude">Не использовать в автовыборе</string>

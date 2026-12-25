@@ -635,6 +635,14 @@ fun MainScreen(
                                     },
                                     enabled = !uiState.subscriptionBusy
                                 )
+                                // Trames: a way to the own server when its address is blocked
+                                DropdownMenuItem(
+                                    text = { Text(tr(R.string.trames_warp_chain)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.createWarpChain()
+                                    }
+                                )
                             }
                             DropdownMenuItem(
                                 text = { Text(tr(R.string.main_screen_delete_duplicate_profiles)) },

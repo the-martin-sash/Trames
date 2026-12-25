@@ -240,6 +240,9 @@
     <string name="trames_chain_final">%1$s: %2$s can\'t be the last layer</string>
     <string name="trames_chain_masque_udp">%1$s: WARP MASQUE over HTTP/3 needs UDP, which %2$s (%3$s) doesn\'t pass. Switch the WARP profile to HTTP/2 or put a layer with UDP before it</string>
     <string name="trames_err_opera">Could not connect to Opera\'s servers: %1$s</string>
+    <string name="trames_err_opera_servers">Opera\'s servers do not answer: this network seems to block them. Try another network or the chain WARP MASQUE → Opera Proxy.</string>
+    <string name="trames_err_opera_servers_chain">Opera\'s servers do not answer through the previous layer of the chain.</string>
+    <string name="trames_err_opera_region">Opera has no servers for your network in this region: %1$s. Choose another region in the profile.</string>
     <string name="trames_add_opera_desc">Opera\'s free servers, no account needed</string>
     <string name="trames_opera_settings">Opera Proxy settings</string>
     <string name="trames_opera_about">Free proxy servers of the Opera browser. TCP only: messenger calls and some games will not work through them.</string>
@@ -251,7 +254,7 @@
     <string name="trames_opera_fastest">Fastest</string>
     <string name="trames_opera_random">Random</string>
     <string name="trames_opera_first">First in the list</string>
-    <string name="trames_opera_sni_hint">Site name in the TLS handshake. Empty = Trames tries by itself: no name, then ozon.ru and wb.ru</string>
+    <string name="trames_opera_sni_hint">Site name in the TLS handshake. Empty = Trames tries by itself: no name, then yandex.ru, ozon.ru and wb.ru</string>
     <string name="trames_opera_api">IP address of Opera\'s API</string>
     <string name="trames_opera_api_hint">Only needed when api2.sec-tunnel.com can\'t be resolved. Usually empty</string>
     <string name="trames_opera_server">Fixed proxy address</string>

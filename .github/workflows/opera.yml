@@ -7,6 +7,7 @@ on:
       - 'tools/opera/**'
       - 'app/src/main/java/app/slipnet/trames/core/OperaConf.kt'
       - 'app/src/main/java/app/slipnet/trames/core/CoreConfigs.kt'
+      - 'app/src/main/java/app/slipnet/trames/core/SocksCheck.kt'
       - 'tools/cores/fetch-cores.sh'
       - '.github/workflows/opera.yml'
   workflow_dispatch:
@@ -37,7 +38,7 @@ jobs:
           unzip -q /tmp/kotlinc.zip -d /tmp
           C=app/src/main/java/app/slipnet/trames/core
           /tmp/kotlinc/bin/kotlinc -d /tmp/opera.jar -include-runtime \
-            $C/OperaConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt $C/XDrive.kt $C/MasqueConf.kt tools/opera/OperaTest.kt
+            $C/OperaConf.kt $C/MiniJson.kt $C/ShareLinks.kt $C/CoreConfigs.kt $C/XDrive.kt $C/MasqueConf.kt $C/SocksCheck.kt tools/opera/OperaTest.kt
 
       - name: Settings
         run: java -cp /tmp/opera.jar OperaTestKt unit

@@ -992,10 +992,8 @@ class SlipNetVpnService : VpnService() {
                 app.slipnet.trames.core.SocksCheck.check(host, port, user, pass, 20_000, targetHost = target, targetPort = targetPort)
             var r = request(app.slipnet.trames.core.SocksCheck.TARGET_HOST, 80)
             if (!r.ok) r = request("www.gstatic.com", 80)
-            // Some servers forward only 443: any HTTP answer there will do
-            if (!r.ok) r = request(app.slipnet.trames.core.SocksCheck.TARGET_HOST, 443).let {
-                if (it.error?.startsWith("HTTP/1.") == true) it.copy(ok = true) else r
-            }
+            // Some servers forward only 443: the "400 Bad Request" there will do
+            if (!r.ok) r = request(app.slipnet.trames.core.SocksCheck.TARGET_HOST, 443).let { if (it.ok) it else r }
             if (!r.ok) return@withContext r.error ?: "no answer"
             Log.i(TAG, "Chain traffic check passed (${r.latencyMs} ms)")
             val dns = (1..3).any {
@@ -3633,7 +3631,12 @@ class SlipNetVpnService : VpnService() {
             } else {
                 Log.w(TAG, "Tunnel check failed: ${first.error}")
                 CoreBridge.stop()
-                Result.failure(Exception(app.slipnet.util.tr(app.slipnet.R.string.trames_tunnel_no_traffic, first.error ?: "")))
+                // With a fixed, first or random server opera-proxy starts without trying it
+                val silent = profile.tunnelType == TunnelType.OPERA && first.error == "timeout"
+                Result.failure(Exception(
+                    if (silent) app.slipnet.util.tr(app.slipnet.R.string.trames_err_opera_servers)
+                    else app.slipnet.util.tr(app.slipnet.R.string.trames_tunnel_no_traffic, first.error ?: "")
+                ))
             }
         }
     }

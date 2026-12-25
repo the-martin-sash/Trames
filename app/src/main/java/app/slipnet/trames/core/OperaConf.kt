@@ -79,7 +79,7 @@ data class OperaConf(
     /**
      * (SNI, API address) pairs to try in turn. With SNI left blank: no SNI as
      * Opera's own client, the same with the address from the system's DNS
-     * ([systemAddress]), then two names Russian networks let through.
+     * ([systemAddress]), then names Russian networks let through.
      * [last]: the [key] of the attempt that worked last time, it goes first.
      */
     fun attempts(systemAddress: String?, last: String? = null): List<Pair<String, String>> {
@@ -93,6 +93,8 @@ data class OperaConf(
     /** What to remember of a working attempt; the resolved address itself may change. */
     fun key(attempt: Pair<String, String>): String =
         attempt.first + "|" + if (attempt.second == apiAddress) "" else "system"
+
+    enum class Failure { NO_REGION, NO_SERVER, OTHER }
 
     companion object {
         const val TYPE = "opera-proxy"
@@ -109,7 +111,15 @@ data class OperaConf(
         /** Regions Opera offers. */
         val COUNTRIES = listOf("EU", "AM", "AS")
         val SELECTIONS = listOf("fastest", "random", "first")
-        val FALLBACK_SNI = listOf("ozon.ru", "wb.ru")
+        val FALLBACK_SNI = listOf("yandex.ru", "ozon.ru", "wb.ru")
+
+        /** How far a failed start got, by opera-proxy's own [output]. */
+        fun failure(output: List<String>): Failure = when {
+            // 801: Opera has no servers in this region for this client
+            output.any { it.contains("discover API returned 801") || it.contains("empty endpoints list") } -> Failure.NO_REGION
+            output.any { it.contains("Server selection failed") } -> Failure.NO_SERVER
+            else -> Failure.OTHER
+        }
 
         /** By address only: Go can't read Android's DNS settings. */
         const val BOOTSTRAP_DNS =

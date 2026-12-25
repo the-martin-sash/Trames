@@ -72,7 +72,8 @@ def run(name, sni, base, upstream=None, full=False):
         time.sleep(2)
         px = ["--socks5-hostname", f"u:p@127.0.0.1:{sp}"]
         code = curl(*px, "-o", "/dev/null", "-w", "%{http_code}", "http://cp.cloudflare.com/generate_204")
-        ok(f"{name}: the app's traffic check (port 80)", code == "204", code)
+        a = kt("check", sp).strip()
+        ok(f"{name}: the app's traffic check", a.startswith("ok"), f"{a}, HTTP {code}")
         trace = dict(l.split("=", 1) for l in curl(*px, "https://www.cloudflare.com/cdn-cgi/trace").splitlines() if "=" in l)
         ok(f"{name}: HTTPS", "ip" in trace, f"exit {trace.get('loc')} {trace.get('colo')}")
         if not full:
@@ -109,6 +110,7 @@ def run(name, sni, base, upstream=None, full=False):
 
 
 run("no SNI", "", 21000, full=True)
+run("SNI yandex.ru", "yandex.ru", 21050)
 run("SNI ozon.ru", "ozon.ru", 21010)
 run("SNI wb.ru", "wb.ru", 21020)
 open("/tmp/up.json", "w").write(kt("socks", 21099))
@@ -122,5 +124,10 @@ u.terminate()
 t = time.time()
 r = subprocess.run([OPERA, *kt("blocked", 21040).split("\n")[:-1]], capture_output=True, text=True, timeout=60)
 ok("blocked API: gives up within one step", r.returncode != 0 and time.time() - t < 10, f"{time.time() - t:.1f} s")
+# Servers that never answer, after a registration that worked: the app's message
+a = kt("args", 21060, "yandex.ru").split("\n")[:-1]
+r = subprocess.run([OPERA, *a, "-server-selection-timeout", "1ms"], capture_output=True, text=True, timeout=60)
+kind = subprocess.run(["java", "-cp", JAR, "OperaTestKt", "failure"], input=r.stdout + r.stderr, capture_output=True, text=True).stdout.strip()
+ok("silent servers are recognised", kind == "NO_SERVER", kind)
 print(subprocess.run([OPERA, "-list-countries", "-verbosity", "40"], capture_output=True, text=True, timeout=60).stdout)
 sys.exit(1 if fails else 0)

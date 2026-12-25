@@ -363,8 +363,13 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         val attempts = conf.attempts(system, if (upstream == null) prefs.getString("last", null) else null)
         val step = if (attempts.size > 2 && upstream == null) OperaConf.STEP_SECONDS else 10
         val deadline = android.os.SystemClock.elapsedRealtime() + OperaConf.TOTAL_MS
+        // SNIs with which Opera gave its servers, but none of them answered
+        val noServer = hashSetOf<String>()
+        var noRegion = false
         for (attempt in attempts) {
             val (sni, api) = attempt
+            // Another API address would give the same servers
+            if (sni in noServer) continue
             val left = deadline - android.os.SystemClock.elapsedRealtime()
             if (left < 5_000L) break
             // stop() was called meanwhile
@@ -388,12 +393,26 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
                 break
             }
             Log.w(TAG, "Opera Proxy: ${last.exceptionOrNull()?.message}")
+            when (OperaConf.failure(opera.recentOutput())) {
+                OperaConf.Failure.NO_REGION -> noRegion = true
+                OperaConf.Failure.NO_SERVER -> noServer += sni
+                OperaConf.Failure.OTHER -> {}
+            }
+            if (noRegion) break // Opera answered: another way to ask changes nothing
         }
         if (last.isFailure) {
             stop()
-            return Result.failure(RuntimeException(
-                app.slipnet.util.tr(app.slipnet.R.string.trames_err_opera, last.exceptionOrNull()?.message ?: "")
-            ))
+            return Result.failure(RuntimeException(when {
+                noRegion -> app.slipnet.util.tr(app.slipnet.R.string.trames_err_opera_region, app.slipnet.util.tr(when (conf.country) {
+                    "AM" -> app.slipnet.R.string.trames_opera_am
+                    "AS" -> app.slipnet.R.string.trames_opera_as
+                    else -> app.slipnet.R.string.trames_opera_eu
+                }))
+                noServer.isNotEmpty() -> app.slipnet.util.tr(
+                    if (upstream == null) app.slipnet.R.string.trames_err_opera_servers else app.slipnet.R.string.trames_err_opera_servers_chain
+                )
+                else -> app.slipnet.util.tr(app.slipnet.R.string.trames_err_opera, last.exceptionOrNull()?.message ?: "")
+            }))
         }
         if (relay !== opera) {
             opera.stop()

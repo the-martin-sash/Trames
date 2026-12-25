@@ -4095,7 +4095,7 @@ private fun OperaSettingsSection(uiState: EditProfileUiState, viewModel: EditPro
                 ),
                 conf.selection
             ) { set(conf.copy(selection = it)) }
-            Field(conf.sni, R.string.trames_masque_sni, R.string.trames_opera_sni_hint, "ozon.ru", bad == "sni") { set(conf.copy(sni = it)) }
+            Field(conf.sni, R.string.trames_masque_sni, R.string.trames_opera_sni_hint, "yandex.ru", bad == "sni") { set(conf.copy(sni = it)) }
             Field(conf.apiAddress, R.string.trames_opera_api, R.string.trames_opera_api_hint, "", bad == "api_address") { set(conf.copy(apiAddress = it)) }
             Field(conf.server, R.string.trames_opera_server, R.string.trames_opera_server_hint, "", bad == "server") { set(conf.copy(server = it)) }
             uiState.shareLinkError?.let {

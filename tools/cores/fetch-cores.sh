@@ -7,14 +7,14 @@
 # (Xray: <asset>.zip.dgst, line SHA2-256; Hysteria: hashes.txt), commit.
 set -euo pipefail
 
-XRAY_VERSION="v26.11.9"
+XRAY_VERSION="v26.12.22"
 HYSTERIA_VERSION="app/v2.13.0"
 
 # abi | Xray asset | sha256 of the zip
 XRAY_ASSETS=(
-  "arm64-v8a|Xray-android-arm64-v8a.zip|edcefc25b9b3195b11e18624c8269a969d6aabc39c6298a9a5ab29de15d46f3b"
-  "armeabi-v7a|Xray-linux-arm32-v7a.zip|19c51e08a6562705fb1cb032a84fd87df21d7e27b194f035be7e754dbe3a97b3"
-  "x86_64|Xray-android-amd64.zip|48c266cdb9660dade968814e2f91d84e6aff534b7c3762ca3e385fb8aa475bd8"
+  "arm64-v8a|Xray-android-arm64-v8a.zip|ba5dd0993cb79f43f061cdc786d1b01bd7476782696d787b4e43388daf129373"
+  "armeabi-v7a|Xray-linux-arm32-v7a.zip|e3cc6a228c80c19083cb5a4499d84c060bfa27f8273af22ef88a74ca0aa3cfe6"
+  "x86_64|Xray-android-amd64.zip|f64de50be70dbb916ffc1f780e1e69f633026be41939856c6e06039c8bc1d9c3"
 )
 # abi | Hysteria asset | sha256 of the binary
 HYSTERIA_ASSETS=(

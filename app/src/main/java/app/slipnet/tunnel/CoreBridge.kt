@@ -152,7 +152,7 @@ class CoreProcess(private val tag: String, private val primary: Boolean = false)
         Log.i(TAG, "Starting $coreName: ${link.label} -> ${link.endpoint}, SOCKS ${socks.host}:${socks.port}")
         val serverIp = try {
             // Through a previous chain layer the name is resolved at its far end
-            // XDRIVE's address is never dialled (traffic goes to the storage)
+            // XDRIVE goes to the storage instead (XDrive.dialAddress)
             if (upstream != null || link.network == app.slipnet.trames.core.XDrive.NETWORK) link.host
             else CoreBridge.resolve(link.host, ipPreference)
         } catch (e: Exception) {

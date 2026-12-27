@@ -25,6 +25,11 @@ object CoreStarter {
         profile.tunnelType == TunnelType.XRAY &&
             ShareLinks.parseOrNull(profile.shareLink)?.let { app.slipnet.trames.core.XDrive.isXDrive(it) } == true
 
+    /** The core runs, but a request through the tunnel failed with [error]. */
+    fun noTraffic(profile: ServerProfile, error: String?): String =
+        app.slipnet.util.tr(app.slipnet.R.string.trames_tunnel_no_traffic, error ?: "") +
+            if (isXDrive(profile) && ShareLinks.parseOrNull(profile.shareLink)?.let { app.slipnet.trames.core.XDrive.needsNewServer(it) } == true) " " + app.slipnet.util.tr(app.slipnet.R.string.trames_xdrive_version, app.slipnet.trames.core.XDrive.SERVER_XRAY) else ""
+
     /** XDRIVE answers in hundreds of milliseconds to seconds: give its checks time. */
     const val XDRIVE_CHECK_MS = 30_000
 

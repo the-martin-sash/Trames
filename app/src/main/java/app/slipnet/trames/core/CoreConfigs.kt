@@ -200,7 +200,8 @@ object XrayConfig {
      * refuses the old nested "vnext" / "servers" form.
      */
     fun outbound(link: CoreLink, serverAddress: String): Map<String, Any?> {
-        val settings = linkedMapOf<String, Any?>("address" to serverAddress, "port" to link.port, "level" to 0)
+        val (address, port) = if (link.network == XDrive.NETWORK) XDrive.dialAddress(link) else serverAddress to link.port
+        val settings = linkedMapOf<String, Any?>("address" to address, "port" to port, "level" to 0)
         when (link.protocol) {
             CoreProtocol.VLESS -> {
                 settings["id"] = link.id
@@ -232,10 +233,7 @@ object XrayConfig {
             "protocol" to protocol,
             "settings" to settings,
             "streamSettings" to streamSettings(link)
-        ).apply {
-            // Xray refuses an XDRIVE client without Mux.Cool carrying everything
-            if (link.network == XDrive.NETWORK) put("mux", XDrive.MUX)
-        }
+        )
     }
 
     private fun streamSettings(link: CoreLink): Map<String, Any?> {

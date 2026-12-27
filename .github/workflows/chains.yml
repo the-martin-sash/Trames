@@ -17,8 +17,8 @@ on:
   workflow_dispatch:
 
 env:
-  # Xray main after 26.11.9: only flat outbound settings are accepted there
-  XRAY_NEXT: 900fb48
+  # Xray main after 26.12.22: shows early what the next version refuses
+  XRAY_NEXT: c2a7926
 
 jobs:
   chains:

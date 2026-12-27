@@ -1,10 +1,30 @@
 // Trames CI: client configs for the XDRIVE transport built by the app's code
 // (XDrive.kt, ShareLinks.kt, CoreConfigs.kt), for a real Xray to run.
+//   unit  -> which address Xray gets for each storage
 //   client <local|s3|yadisk|gdrive|json> <encryption> <socksPort> <arg>  -> Xray config on stdout
 import app.slipnet.trames.core.*
 import java.io.File
 
+private fun unit() {
+    fun link(service: String, extra: Map<String, Any?>) = ShareLinks.parse(XDrive.buildLink(
+        XDrive.Fields("t", "11111111-2222-3333-4444-555555555555", "k", service, "f", listOf("a", "b"), extra, false, "203.0.113.5")))
+    fun s3(e: String, path: Boolean) = XDrive.s3Extra(e, "r", "bkt", path)
+    for ((l, want) in listOf(
+        link("s3", s3("https://storage.yandexcloud.net", true)) to ("storage.yandexcloud.net" to 443),
+        link("s3", s3("https://s3.example.com/", false)) to ("bkt.s3.example.com" to 443),
+        link("s3", s3("http://10.0.0.2:9000", true)) to ("10.0.0.2" to 9000),
+        link("s3", s3("http://[2001:db8::1]:9000", true)) to ("2001:db8::1" to 9000),
+        link("google-drive", emptyMap()) to ("www.googleapis.com" to 443),
+        link("template", XDrive.templateExtra(XDrive.YANDEX_DISK_TEMPLATE)) to ("203.0.113.5" to 443)
+    )) {
+        val got = XDrive.dialAddress(l)
+        check(got == want) { "address: got $got, want $want" }
+        println("OK   ${XDrive.service(l)}: $got")
+    }
+}
+
 fun main(a: Array<String>) {
+    if (a[0] == "unit") return unit()
     val uuid = "11111111-2222-3333-4444-555555555555"
     val enc = a[2]
     val link = when (a[1]) {

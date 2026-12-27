@@ -12,11 +12,18 @@ import java.net.URLEncoder
  * (remoteFolder), secrets (comma-separated), extra (the other xdriveSettings
  * as JSON). Trames adds xpoll=eco for slower idle polling.
  *
- * Xray requires VLESS Encryption, no flow and Mux.Cool on the client; the
- * link's address and port are required by VLESS but not used.
+ * Xray requires VLESS Encryption and no flow; it multiplexes XDRIVE by itself.
+ * The link's address and port are required by VLESS but Trames does not use
+ * them: see [dialAddress].
+ *
+ * The files' layout changed between Xray 26.11.9 and 26.12.22: through a
+ * template (Yandex Disk) the two do not understand each other, and Google
+ * Drive's change is marked as breaking, so there the server must not be older
+ * than [SERVER_XRAY]. S3 works with either.
  */
 object XDrive {
     const val NETWORK = "xdrive"
+    const val SERVER_XRAY = "26.12.22"
     val SERVICES = listOf("s3", "template", "google-drive", "local")
 
     const val YANDEX_S3_ENDPOINT = "https://storage.yandexcloud.net"
@@ -44,6 +51,8 @@ object XDrive {
     )
 
     fun isXDrive(link: CoreLink): Boolean = link.protocol == CoreProtocol.VLESS && link.network == NETWORK
+
+    fun needsNewServer(link: CoreLink): Boolean = service(link) in setOf("template", "google-drive")
 
     fun service(link: CoreLink): String = link.param("service").ifEmpty { "s3" }
 
@@ -105,6 +114,30 @@ object XDrive {
         return null
     }
 
+    /**
+     * What Xray connects to. Since 26.12.22 it dials the outbound's address for
+     * every service but a template, where 26.11.9 took the storage's own URL.
+     * Links often carry something else there (the VLESS server, a placeholder),
+     * so the storage's address is always put in.
+     */
+    fun dialAddress(link: CoreLink): Pair<String, Int> {
+        when (service(link)) {
+            "google-drive" -> return "www.googleapis.com" to 443
+            "s3" -> {
+                @Suppress("UNCHECKED_CAST")
+                val s3 = extra(link)["s3"] as? Map<String, Any?>
+                val uri = try { java.net.URI((s3?.get("endpoint") as? String).orEmpty().trim()) } catch (_: Exception) { null }
+                val host = uri?.host
+                if (uri != null && host != null) {
+                    val port = if (uri.port > 0) uri.port else if (uri.scheme.equals("http", true)) 80 else 443
+                    val name = if (s3?.get("pathStyle") == true) host else "${s3?.get("bucket")}.$host"
+                    return name.removePrefix("[").removeSuffix("]") to port
+                }
+            }
+        }
+        return link.host to link.port
+    }
+
     /** xdriveSettings for Xray's stream settings. */
     fun settings(link: CoreLink): Map<String, Any?> {
         val x = linkedMapOf<String, Any?>(
@@ -116,9 +149,6 @@ object XDrive {
         if (link.param("xpoll") == "eco" && "maxPollIntervalMs" !in x) x["maxPollIntervalMs"] = ECO_MAX_POLL_MS
         return x
     }
-
-    /** Mux.Cool as Xray requires it on an XDRIVE client. */
-    val MUX: Map<String, Any?> = linkedMapOf("enabled" to true, "concurrency" to 8, "xudpConcurrency" to 16)
 
     // ── building links (the profile editor) ──────────────────────────────
 

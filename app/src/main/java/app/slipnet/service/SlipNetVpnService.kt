@@ -1445,7 +1445,7 @@ class SlipNetVpnService : VpnService() {
                 Result.success(Unit)
             } else {
                 CoreBridge.stop()
-                Result.failure(Exception(app.slipnet.util.tr(app.slipnet.R.string.trames_tunnel_no_traffic, check.error ?: "")))
+                Result.failure(Exception(app.slipnet.trames.CoreStarter.noTraffic(profile, check.error)))
             }
         }
     }
@@ -3635,7 +3635,7 @@ class SlipNetVpnService : VpnService() {
                 val silent = profile.tunnelType == TunnelType.OPERA && first.error == "timeout"
                 Result.failure(Exception(
                     if (silent) app.slipnet.util.tr(app.slipnet.R.string.trames_err_opera_servers)
-                    else app.slipnet.util.tr(app.slipnet.R.string.trames_tunnel_no_traffic, first.error ?: "")
+                    else app.slipnet.trames.CoreStarter.noTraffic(profile, first.error)
                 ))
             }
         }

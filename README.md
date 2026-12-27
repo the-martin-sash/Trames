@@ -128,7 +128,7 @@
 | WARP (AmneziaWG) | UDP; маски CPS, сканер эндпоинтов | amneziawg-go |
 | WARP MASQUE | HTTP/3 (QUIC) или HTTP/2 (TCP); SNI, порт, P-256 или X25519MLKEM768 | usque; в цепочке после другого слоя — Xray-core |
 | Opera Proxy | HTTPS-прокси Opera (только TCP); регион, SNI | opera-proxy + Xray-core |
-| XDRIVE | VLESS через S3 (Yandex Object Storage, VK Cloud и др.), Яндекс Диск (WebDAV), Google Drive, свой шаблон API | Xray-core |
+| XDRIVE | VLESS через S3 (Yandex Object Storage, VK Cloud и др.), Яндекс Диск (WebDAV), Google Drive, свой шаблон API. Для Яндекс Диска, Google Drive и шаблона на сервере нужен Xray 26.12.22 или новее | Xray-core |
 | DNSTT, NoizDNS, VayDNS | DNS (UDP, DoT, DoH); KCP + Noise; по желанию поверх SSH | SlipNet |
 | Soar | DNS через все резолверы сразу, TCP/53; по желанию поверх SSH | SlipNet (Soar) |
 | Slipstream | QUIC поверх DNS; по желанию поверх SSH | SlipNet (slipstream) |

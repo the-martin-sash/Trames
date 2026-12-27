@@ -192,6 +192,7 @@
     <string name="trames_import_supported">Trames понимает: ссылки vless, vmess, trojan, ss, hysteria2; подписки https с такими ссылками (текстом или base64); конфиги WireGuard / AmneziaWG; ключи Amnezia vpn://; конфиги WARP MASQUE (usque); JSON Xray с XDRIVE; профили slipnet://. Конфиги Clash (YAML) и sing-box / Xray (JSON) без XDRIVE пока не поддерживаются.</string>
     <string name="trames_add_xdrive">XDRIVE (через облачное хранилище)</string>
     <string name="trames_add_xdrive_desc">VLESS через файлы в S3, Яндекс Диске, Google Drive — проходит белые списки</string>
+    <string name="trames_xdrive_version">Проверьте версию Xray на сервере: для Яндекс Диска и Google Drive нужна %1$s или новее.</string>
     <string name="trames_xdrive_title">VLESS · XDRIVE</string>
     <string name="trames_xdrive_explain">Сервер и телефон обмениваются трафиком файлами в облачном хранилище и не соединяются напрямую, поэтому это проходит белые списки по IP. Работает медленно (сотни миллисекунд на запрос-ответ): это крайний вариант. На сервере должен быть Xray с XDRIVE-входом на то же хранилище; его владелец даёт вам UUID и ключ VLESS Encryption.</string>
     <string name="trames_xdrive_name">Название профиля</string>

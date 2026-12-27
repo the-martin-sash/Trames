@@ -87,8 +87,10 @@ def run(name, sni, base, upstream=None, full=False):
         except Exception as e:
             n = repr(e)
         ok("DNS over UDP is answered inside the tunnel", isinstance(n, int) and n > 0, f"{n} answers")
-        speed = curl(*px, "-o", "/dev/null", "-w", "%{http_code} %{speed_download}", "https://speed.cloudflare.com/__down?bytes=10000000")
-        ok("10 MB download", speed.startswith("200"), speed)
+        speed = curl(*px, "-o", "/dev/null", "-w", "%{http_code} %{size_download} %{speed_download}", "-L",
+                     # not Cloudflare: it refuses some of Opera's exit addresses
+                     "https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-linux-64.zip")
+        ok("17 MB download", speed.startswith("200 17"), speed)
         for host in ("api.devices.cloudflare.com", "api.cloudflareclient.com"):
             # a new key each time: Cloudflare refuses one it already knows
             key = base64.b64encode(os.urandom(32)).decode()
